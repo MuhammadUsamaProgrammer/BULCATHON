@@ -227,3 +227,31 @@ describe('public link hygiene', () => {
     }
   });
 });
+
+describe('preview banner', () => {
+  it('warns testers while live registration is disabled', async () => {
+    renderApp('/');
+    expect(await screen.findByRole('note', { name: 'Preview build' })).toHaveTextContent(
+      'please don’t enter real personal or payment details',
+    );
+  });
+
+  it('disappears once live registration is enabled with approved payment details', async () => {
+    const content = contentWith((c) => {
+      c.registration.liveRegistrationEnabled = true;
+      c.payment.methods = [
+        {
+          kind: 'bank',
+          label: 'Bank transfer',
+          accountTitle: 'Test Account',
+          accountNumber: '0000-TEST',
+          bankName: null,
+          instructions: null,
+        },
+      ];
+    });
+    renderApp('/', servicesWith(content));
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByRole('note', { name: 'Preview build' })).not.toBeInTheDocument();
+  });
+});

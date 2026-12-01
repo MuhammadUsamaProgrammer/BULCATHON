@@ -1,10 +1,13 @@
 import { useEffect, useRef } from 'react';
 import { Outlet, ScrollRestoration, useLocation } from 'react-router';
+import { useEventContent } from '@/hooks/useEventContent';
 import { Footer } from './Footer';
 import { Header } from './Header';
+import { PreviewBanner } from './PreviewBanner';
 
 /** Shared shell for all public routes: skip link, header, main and footer. */
 export function PublicLayout() {
+  const { content } = useEventContent();
   return (
     <div className="flex min-h-dvh flex-col">
       <a
@@ -13,6 +16,7 @@ export function PublicLayout() {
       >
         Skip to main content
       </a>
+      {!content.registration.liveRegistrationEnabled && <PreviewBanner />}
       <Header />
       <MainRegion />
       <Footer />
