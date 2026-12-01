@@ -1,1 +1,154 @@
 @import 'tailwindcss';
+
+/*
+ * BULCATHON design tokens.
+ * Colours are approximations sampled from the supplied event banner, not
+ * officially approved brand values (see DECISIONS.md).
+ */
+@theme {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display:
+    'Space Grotesk Variable', 'Inter Variable', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
+
+  /* Surfaces */
+  --color-canvas: #07081e;
+  --color-canvas-alt: #160b2d;
+  --color-surface: #11132c;
+  --color-surface-2: #181a3a;
+  --color-surface-3: #20234a;
+  --color-line: #30304d;
+  --color-line-strong: #4a4a72;
+
+  /* Text */
+  --color-fg: #f4f5fa;
+  --color-fg-muted: #aeb5cc;
+  --color-fg-subtle: #8c92ad;
+
+  /* Brand accents */
+  --color-cyan: #00d8ed;
+  --color-blue: #635bff;
+  --color-violet: #a34bff;
+  --color-magenta: #f414bd;
+
+  /* Status (paired with icons/text, never colour alone) */
+  --color-success: #3ddc97;
+  --color-warning: #fbbf24;
+  --color-danger: #ff6b8b;
+  --color-info: #5ad8f0;
+
+  --radius-card: 1.25rem;
+  --radius-control: 0.75rem;
+
+  --shadow-glow-cyan: 0 0 0 1px rgb(0 216 237 / 0.35), 0 10px 40px -12px rgb(0 216 237 / 0.45);
+  --shadow-glow-violet: 0 0 0 1px rgb(163 75 255 / 0.4), 0 12px 48px -16px rgb(163 75 255 / 0.55);
+  --shadow-card: 0 1px 0 0 rgb(255 255 255 / 0.04) inset, 0 20px 50px -30px rgb(0 0 0 / 0.8);
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --animate-fade-up: fade-up 0.6s var(--ease-out-expo) both;
+  --animate-drift: drift 24s ease-in-out infinite alternate;
+
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes drift {
+    from {
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+    to {
+      transform: translate3d(2%, -3%, 0) scale(1.06);
+    }
+  }
+}
+
+:root {
+  --gradient-brand: linear-gradient(90deg, #00d8ed 0%, #635bff 38%, #a34bff 68%, #f414bd 100%);
+  /* Deeper stops keep white button text above 4.5:1 contrast. */
+  --gradient-action: linear-gradient(120deg, #5a50f5 0%, #9038f0 55%, #c81aa8 100%);
+  --header-height: 4.5rem;
+  color-scheme: dark;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    scroll-padding-top: calc(var(--header-height) + 1rem);
+  }
+
+  body {
+    @apply bg-canvas font-sans text-fg antialiased;
+    min-height: 100dvh;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-display tracking-tight text-balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  ::selection {
+    background: rgb(163 75 255 / 0.45);
+    color: #fff;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-cyan);
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+
+  [id] {
+    scroll-margin-top: calc(var(--header-height) + 1rem);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* Gradient text for selective accents (decorative words, not body copy). */
+@utility text-gradient {
+  background-image: var(--gradient-brand);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+
+@utility bg-action {
+  background-image: var(--gradient-action);
+}
+
+@utility bg-brand {
+  background-image: var(--gradient-brand);
+}
+
+/* Faint circuit-board grid used behind hero and section backgrounds. */
+@utility bg-circuit {
+  background-image:
+    linear-gradient(rgb(99 91 255 / 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(99 91 255 / 0.07) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+}
