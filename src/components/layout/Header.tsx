@@ -55,12 +55,9 @@ export function Header() {
       )}
     >
       <Container className="flex h-[var(--header-height)] items-center justify-between gap-4">
-        <Link
-          to="/"
-          className="inline-flex min-h-11 items-center rounded-md text-lg sm:text-xl"
-          aria-label={`${content.event.name} ${content.event.edition} home`}
-        >
+        <Link to="/" className="inline-flex min-h-11 items-center rounded-md text-lg sm:text-xl">
           <Wordmark edition={content.event.edition} />
+          <span className="sr-only">, home</span>
         </Link>
 
         <nav aria-label="Primary" className="hidden lg:block">

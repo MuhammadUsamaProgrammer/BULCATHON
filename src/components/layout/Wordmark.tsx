@@ -14,7 +14,7 @@ export function Wordmark({ edition, className }: { edition: number; className?: 
     >
       <span>
         BULC<span className="text-gradient">A</span>THON
-      </span>
+      </span>{' '}
       <span className="text-[0.7em] font-semibold tracking-normal text-cyan">{edition}</span>
     </span>
   );

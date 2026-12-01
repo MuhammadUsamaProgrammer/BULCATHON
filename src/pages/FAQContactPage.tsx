@@ -138,7 +138,10 @@ export function FAQContactPage() {
             ) : (
               <p className="mt-3 text-fg-muted">
                 Society Instagram links will be added once the societies share them. Meanwhile,{' '}
-                <Link to="/societies" className="text-cyan hover:text-white">
+                <Link
+                  to="/societies"
+                  className="text-cyan underline underline-offset-4 hover:text-white"
+                >
                   meet the societies
                 </Link>
                 .

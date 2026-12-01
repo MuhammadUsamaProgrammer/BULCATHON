@@ -34,12 +34,13 @@ export function DemoScenarioPanel({ demo }: { demo: DemoControls }) {
             <Button
               size="sm"
               variant="secondary"
+              aria-label={`Apply: ${scenario.title}`}
               onClick={() => {
                 demo.applyScenario(scenario.id);
                 setMessage(`Applied: ${scenario.title}.`);
               }}
             >
-              Apply<span className="sr-only">: {scenario.title}</span>
+              Apply
             </Button>
           </li>
         ))}

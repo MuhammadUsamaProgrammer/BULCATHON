@@ -113,7 +113,10 @@ export function CompetitionDetailPage() {
               <SocietyLogo society={society} size="sm" />
               <span>
                 {competition.societyCredit === 'powered' ? 'Powered by' : 'Organized by'}{' '}
-                <Link to="/societies" className="font-semibold text-fg hover:text-cyan">
+                <Link
+                  to="/societies"
+                  className="font-semibold text-fg underline decoration-line-strong underline-offset-4 hover:text-cyan"
+                >
                   {society.name}
                 </Link>
               </span>
