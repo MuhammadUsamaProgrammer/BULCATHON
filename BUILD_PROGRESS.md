@@ -12,7 +12,7 @@ Phase 2 begins only after explicit owner approval of Phase 1.
 | 1.1  | Repository setup and architecture                                  | COMPLETE    |
 | 1.2  | Public website and design system                                   | COMPLETE    |
 | 1.3  | Registration domain logic and wizard                               | COMPLETE    |
-| 1.4  | Admin frontend and demo integration                                | IN PROGRESS |
+| 1.4  | Admin frontend and demo integration                                | COMPLETE    |
 | 1.5  | Phase 1 quality assurance and handover (STOP for approval)         | NOT STARTED |
 | 2.1  | Confirm production decisions and set up development infrastructure | NOT STARTED |
 | 2.2  | Firestore schema, event content and repositories                   | NOT STARTED |
@@ -264,6 +264,53 @@ with safe retry, double-click submit producing one record, and no `fetch` calls.
 
 ### Step 1.4 — Admin frontend and demo integration
 
-- **Status:** IN PROGRESS
-- **Started:** 2026-12-01
+- **Status:** COMPLETE
+- **Date:** 2026-12-01
 - **Branch:** `phase/1-frontend` (from checkpoint `6d43f1b`)
+
+**Implemented**
+
+- Admin domain rules with tests: search (ID, name, email, phone, team members),
+  competition/status filters, sorting, pagination, status counts, per-competition
+  CSV columns with RFC 4180 quoting, BOM and formula neutralization, settings
+  validation (no cap below holds) and Asia/Karachi deadline conversion.
+- Admin and auth service contracts with Phase 1 mocks on the shared demo store:
+  session-checked operations, pending → confirmed/rejected only, required
+  rejection reason, status history, one simulated email per decision, seat and
+  clash release on rejection, exports and settings that the public site and
+  wizard respect immediately.
+- Screens: labelled demo sign-in with route guard and sign-out; dashboard with
+  status totals, CTF seat meter, per-competition breakdown and CSV downloads, and
+  a searchable, filterable, sortable, paginated registration list; registration
+  review with participant/team/extras, fee snapshot, payment evidence (metadata
+  only), status history, email events and approve/reject in modal dialogs;
+  settings for global switch, deadline, per-competition toggles and caps, plus
+  read-only clash groups, a content-source note and demo reset.
+- Reusable modal dialog (native `<dialog>`), icon-plus-text status badges.
+- README: demo walkthrough, documented CSV columns, privacy notes.
+
+**Gate results** (all run on 2026-12-01)
+
+| Check               | Command / method                                                                                                                            | Result                                                                                                                                                           |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Formatting          | `npm run format:check`                                                                                                                      | Pass                                                                                                                                                             |
+| Lint                | `npm run lint`                                                                                                                              | Pass, 0 problems                                                                                                                                                 |
+| Types               | `npm run typecheck`                                                                                                                         | Pass                                                                                                                                                             |
+| Tests               | `npm test` (run three times) and `npm run check`                                                                                            | 25 files, 299 tests passed every run                                                                                                                             |
+| Build               | `npm run build`                                                                                                                             | Pass, no size warning                                                                                                                                            |
+| Browser walkthrough | Playwright + Chrome at 1440 and 320 px: wizard submit → "Open the organizer demo" → sign in → find → approve → CSV → settings → public page | Entry found and approved; dialog modal, focus returned on Escape; CSV has BOM and the entry; closing CTF shows on the public page; no overflow; 0 console errors |
+
+Gate criteria verified: a public submission appears in admin; approval confirms
+it and keeps its seat; rejection releases the seat (public count 22 → 23) and the
+clash lock (same identity can register again); CTF availability updates; filters,
+search, pagination and CSV outputs work; competition toggles, global switch and
+deadline close registration on the public site and wizard; caps below holds are
+refused; the admin is visibly labelled as a non-production demo.
+
+**Limitations / carried forward**
+
+- Demo state is in memory; reloading resets it (use in-app links).
+- Screenshot preview shows metadata only, by design for Phase 1.
+- Role/society-scoped access, audit logs and content editing are Phase 2 (Q18).
+
+**Next step:** 1.5 — Phase 1 quality assurance and handover.

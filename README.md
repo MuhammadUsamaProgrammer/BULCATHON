@@ -98,8 +98,52 @@ updates every page.
   IDs, broken society references, impossible fees, invalid team sizes, bad
   timestamps and unknown FAQ tokens.
 
+## Demo walkthrough
+
+1. Open a competition (for example `/competitions/ctf`) and choose
+   **Register for this competition**.
+2. Pick a participant type, use **Fill synthetic sample details**, continue
+   through the steps, then on the payment step use **Use a synthetic ID** and
+   choose any non-sensitive image.
+3. On the confirmation screen, choose **Open the organizer demo** and
+   **Continue as demo organizer**.
+4. Find the registration on the dashboard, open it, and approve or reject the
+   payment. Seat counts and clash checks update across the site immediately.
+5. Under **Settings**, close a competition, change the deadline or adjust caps;
+   the public pages and registration form follow the new settings.
+
+The **Demo scenarios** panel on the registration page sets up edge cases
+(CTF last seat or sold out, a clash, closed registration, deadline passed, a
+failed submission, a fee change). **Reset demo data** restores the initial
+synthetic state.
+
+Demo data lives in memory: reloading the page or typing a URL resets it, so use
+the in-app links to move between the public site and the organizer demo.
+
+## Organizer CSV exports
+
+Exports are per competition (or all registrations, or social tickets only),
+UTF-8 with a byte-order mark so Excel shows Urdu and other scripts correctly.
+Values that a spreadsheet could treat as a formula (starting with `=`, `+`, `-`,
+`@`) are prefixed with an apostrophe.
+
+| Column                                                                                                             | Included for                                  |
+| ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------- |
+| Registration ID, Status, Submitted (PKT), Affiliation                                                              | All                                           |
+| Full name (Captain name for teams), Email, WhatsApp, University, Department / program, Semester, Enrollment number | All                                           |
+| Competition                                                                                                        | "All registrations" and social-ticket exports |
+| Team / Squad name, Team size, Other members (name, WhatsApp, university)                                           | Launchpad Live, PUBG Mobile                   |
+| Captain in-game ID, Member in-game IDs                                                                             | PUBG Mobile                                   |
+| Member emails, Startup / idea, Description                                                                         | Launchpad Live                                |
+| In-game handle                                                                                                     | Chess, Tekken, FIFA                           |
+| Prior MUN experience, Portfolio preference                                                                         | MUN                                           |
+| Social ticket, Amount (PKR), Transaction ID                                                                        | All                                           |
+
+Payment screenshots and student ID images are never exported.
+
 ## Demo data and privacy
 
 Phase 1 uses synthetic data only. The registration and admin screens are
 clearly labelled demos: do not enter real personal or payment information.
-No data is sent to any server.
+No data is sent to any server, selected images never leave the browser, and the
+organizer sign-in is a demo session, not authentication.
