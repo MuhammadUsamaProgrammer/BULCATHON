@@ -10,7 +10,7 @@ Phase 2 begins only after explicit owner approval of Phase 1.
 | Step | Title                                                              | Status      |
 | ---- | ------------------------------------------------------------------ | ----------- |
 | 1.1  | Repository setup and architecture                                  | COMPLETE    |
-| 1.2  | Public website and design system                                   | NOT STARTED |
+| 1.2  | Public website and design system                                   | IN PROGRESS |
 | 1.3  | Registration domain logic and wizard                               | NOT STARTED |
 | 1.4  | Admin frontend and demo integration                                | NOT STARTED |
 | 1.5  | Phase 1 quality assurance and handover (STOP for approval)         | NOT STARTED |
@@ -109,3 +109,9 @@ conflicts; `cn()` now uses `tailwind-merge`.
 - Voice-note requirements (DECISIONS Q1) still unconfirmed.
 
 **Next step:** 1.2 — Public website and design system.
+
+### Step 1.2 — Public website and design system
+
+- **Status:** IN PROGRESS
+- **Started:** 2026-12-01
+- **Branch:** `phase/1-frontend` (from checkpoint `d4fec29`)
