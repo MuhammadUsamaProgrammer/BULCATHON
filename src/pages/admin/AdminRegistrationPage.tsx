@@ -1,18 +1,390 @@
-import { useParams } from 'react-router';
+import { ArrowLeft, Check, ImageOff, Mail, X } from 'lucide-react';
+import { useCallback, useState, type ReactNode } from 'react';
+import { Link, useParams } from 'react-router';
+import { StatusBadge } from '@/components/admin/StatusBadge';
+import { QuoteBreakdown } from '@/components/registration/QuoteBreakdown';
 import { PageMeta } from '@/components/layout/PageMeta';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { Dialog } from '@/components/ui/Dialog';
+import { ErrorState, LoadingState } from '@/components/ui/feedback';
+import { TextAreaField } from '@/components/ui/form';
 import { Notice } from '@/components/ui/Notice';
+import { formatPktTimestamp } from '@/domain/admin/export';
+import { AFFILIATION_LABELS } from '@/domain/feeDisplay';
+import { formatPKR } from '@/domain/money';
+import { REGISTRATION_STATUS_LABELS } from '@/domain/registration/types';
+import { useAdminQuery } from '@/hooks/useAdminQuery';
+import { useEventContent } from '@/hooks/useEventContent';
+import { useServices } from '@/hooks/useServices';
+
+const EMAIL_LABELS = {
+  registration_received: 'Registration received',
+  registration_confirmed: 'Registration confirmed',
+  registration_rejected: 'Registration rejected',
+} as const;
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <Card className="p-5 sm:p-6">
+      <h2 className="text-lg font-semibold text-fg">{title}</h2>
+      <div className="mt-4">{children}</div>
+    </Card>
+  );
+}
+
+function Field({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <div>
+      <dt className="text-xs text-fg-subtle">{label}</dt>
+      <dd className="mt-0.5 break-words text-fg">
+        {value || <span className="text-fg-subtle">—</span>}
+      </dd>
+    </div>
+  );
+}
+
+function formatBytes(bytes: number) {
+  return bytes < 1024 * 1024
+    ? `${Math.round(bytes / 1024)} KB`
+    : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 export function AdminRegistrationPage() {
-  const { id } = useParams();
+  const { id = '' } = useParams();
+  const { admin } = useServices();
+  const { content } = useEventContent();
+  const load = useCallback(() => admin.getRegistration(id), [admin, id]);
+  const detail = useAdminQuery(load);
+  const [dialog, setDialog] = useState<'approve' | 'reject' | null>(null);
+  const [reason, setReason] = useState('');
+  const [reasonError, setReasonError] = useState<string | undefined>();
+  const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState<{ tone: 'success' | 'danger'; text: string } | null>(
+    null,
+  );
+
+  if (detail.status === 'loading' && !detail.data)
+    return <LoadingState label="Loading registration…" />;
+  if (!detail.data) {
+    return (
+      <div className="space-y-6">
+        <PageMeta title="Registration not found" />
+        <h1 className="text-3xl font-bold">Registration not found</h1>
+        <ErrorState
+          title="We couldn’t find that registration"
+          message={detail.status === 'error' ? detail.error.message : undefined}
+        />
+        <Link to="/admin" className="inline-flex min-h-11 items-center gap-2 text-cyan">
+          <ArrowLeft aria-hidden className="size-4" /> Back to dashboard
+        </Link>
+      </div>
+    );
+  }
+
+  const { record, emailEvents } = detail.data;
+  const competition = content.competitions.find((c) => c.id === record.competitionId);
+  const p = record.participant;
+  const pending = record.status === 'pending_verification';
+
+  const decide = async () => {
+    if (!dialog) return;
+    setBusy(true);
+    const result = await admin.verifyPayment(
+      record.id,
+      dialog === 'approve' ? { decision: 'approve' } : { decision: 'reject', reason },
+    );
+    setBusy(false);
+    if (!result.ok) {
+      if (result.error.fieldErrors?.reason) {
+        setReasonError(result.error.fieldErrors.reason);
+        return;
+      }
+      setDialog(null);
+      setFeedback({ tone: 'danger', text: result.error.message });
+      return;
+    }
+    setDialog(null);
+    setReason('');
+    setReasonError(undefined);
+    setFeedback({
+      tone: 'success',
+      text:
+        result.data.status === 'confirmed'
+          ? 'Payment approved. The registration is confirmed and a confirmation email event was recorded (simulated).'
+          : 'Payment rejected. The seat and clash lock were released and a status email event was recorded (simulated).',
+    });
+  };
 
   return (
     <div className="space-y-6">
-      <PageMeta title="Registration review" />
-      <h1 className="text-3xl font-bold">Registration review</h1>
-      <p className="font-mono text-sm text-fg-muted">{id}</p>
-      <Notice tone="demo" title="Demo data only">
-        Payment review tools are coming soon.
-      </Notice>
+      <PageMeta title={`Registration ${record.id}`} />
+      <Link
+        to="/admin"
+        className="inline-flex min-h-11 items-center gap-2 text-sm text-fg-muted hover:text-fg"
+      >
+        <ArrowLeft aria-hidden className="size-4" /> Back to dashboard
+      </Link>
+
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p className="text-sm text-fg-subtle">Registration</p>
+          <h1 className="font-mono text-2xl font-bold break-all text-fg sm:text-3xl">
+            {record.id}
+          </h1>
+          <p className="mt-2 text-fg-muted">
+            {competition?.name ?? 'Social ticket only'} · submitted{' '}
+            {formatPktTimestamp(record.createdAt)} PKT
+          </p>
+        </div>
+        <StatusBadge status={record.status} />
+      </div>
+
+      {record.isDemo && (
+        <Notice tone="demo" title="Demo record">
+          Synthetic data. Decisions here only change this tab’s demo state; no email is sent.
+        </Notice>
+      )}
+
+      <div role="status" aria-live="polite">
+        {feedback && <Notice tone={feedback.tone}>{feedback.text}</Notice>}
+      </div>
+
+      {pending && (
+        <Card className="flex flex-col gap-3 border-warning/40 p-5 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-fg-muted">
+            Check the transaction ID and screenshot, then record your decision.
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <Button
+              onClick={() => setDialog('approve')}
+              leadingIcon={<Check aria-hidden className="size-4" />}
+            >
+              Approve payment
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => setDialog('reject')}
+              leadingIcon={<X aria-hidden className="size-4" />}
+            >
+              Reject payment
+            </Button>
+          </div>
+        </Card>
+      )}
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Section title={record.team ? 'Captain' : 'Participant'}>
+          <dl className="grid gap-4 sm:grid-cols-2">
+            <Field label="Full name" value={p.fullName} />
+            <Field label="Affiliation" value={AFFILIATION_LABELS[record.affiliation]} />
+            <Field label="Email" value={p.email} />
+            <Field label="WhatsApp" value={p.phone} />
+            <Field label="University" value={p.university} />
+            <Field label="Department / program" value={p.department} />
+            <Field label="Semester" value={p.semester} />
+            {record.affiliation === 'bulc' && (
+              <Field label="Enrollment number" value={p.enrollmentNumber} />
+            )}
+            {record.affiliation === 'outsider' && (
+              <Field
+                label="Student ID card"
+                value={
+                  record.studentIdFile
+                    ? `${record.studentIdFile.name} (not stored in demo)`
+                    : 'Not provided'
+                }
+              />
+            )}
+          </dl>
+        </Section>
+
+        <Section title="Payment evidence">
+          <dl className="grid gap-4">
+            <Field
+              label="Transaction ID"
+              value={<span className="font-mono">{record.payment.transactionId}</span>}
+            />
+          </dl>
+          <div className="mt-4 flex items-center gap-4 rounded-xl border border-dashed border-line-strong p-4">
+            <span className="inline-flex size-16 shrink-0 items-center justify-center rounded-lg bg-surface-3 text-fg-subtle">
+              <ImageOff aria-hidden className="size-7" />
+            </span>
+            <div className="min-w-0 text-sm">
+              <p className="truncate font-medium text-fg">{record.payment.screenshot.name}</p>
+              <p className="text-fg-subtle">
+                {formatBytes(record.payment.screenshot.size)} · {record.payment.screenshot.type}
+              </p>
+              <p className="mt-1 text-fg-muted">
+                Demo preview: screenshots never leave the registrant’s browser in Phase 1. Phase 2
+                shows the private image to authorized organizers only.
+              </p>
+            </div>
+          </div>
+        </Section>
+
+        {record.team && (
+          <Section
+            title={`${record.team.teamName || 'Team'} (${record.team.members.length + 1} members)`}
+          >
+            <ul className="space-y-3">
+              {record.team.members.map((member, index) => (
+                <li
+                  key={`${member.name}-${index}`}
+                  className="rounded-lg border border-line p-3 text-sm"
+                >
+                  <p className="font-medium text-fg">
+                    Member {index + 2}: {member.name}
+                  </p>
+                  <p className="text-fg-muted">
+                    {[
+                      member.phone,
+                      member.email,
+                      member.university,
+                      AFFILIATION_LABELS[member.affiliation],
+                      member.inGameId && `ID: ${member.inGameId}`,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
+                </li>
+              ))}
+            </ul>
+            {record.team.captainInGameId && (
+              <p className="mt-3 text-sm text-fg-muted">
+                Captain in-game ID: {record.team.captainInGameId}
+              </p>
+            )}
+            {record.team.startupName && (
+              <div className="mt-3 text-sm">
+                <p className="font-medium text-fg">{record.team.startupName}</p>
+                <p className="text-fg-muted">{record.team.startupDescription}</p>
+              </div>
+            )}
+          </Section>
+        )}
+
+        {Object.keys(record.extras).length > 0 && (
+          <Section title="Competition details">
+            <dl className="grid gap-4">
+              {record.extras.gamingHandle && (
+                <Field label="In-game handle" value={record.extras.gamingHandle} />
+              )}
+              {record.extras.munExperience && (
+                <Field label="Prior MUN experience" value={record.extras.munExperience} />
+              )}
+              {record.extras.munPortfolioPreference && (
+                <Field label="Portfolio preference" value={record.extras.munPortfolioPreference} />
+              )}
+            </dl>
+          </Section>
+        )}
+
+        <Section title="Fee snapshot">
+          {record.quote.lines.length > 0 ? (
+            <QuoteBreakdown quote={record.quote} />
+          ) : (
+            <p className="text-fg">Total: {formatPKR(record.quote.total)}</p>
+          )}
+          <p className="mt-2 text-xs text-fg-subtle">
+            Recorded at submission (config version {record.quote.configVersion}); later fee edits do
+            not change it.
+          </p>
+          {record.quote.requiresPolicyApproval && (
+            <Notice tone="warning" className="mt-3" title="Depends on an unconfirmed policy">
+              {record.quote.notices.join(' ') ||
+                'Team social ticket coverage has not been confirmed.'}
+            </Notice>
+          )}
+        </Section>
+
+        <Section title="Status history">
+          <ol className="space-y-3">
+            {record.history.map((entry) => (
+              <li key={`${entry.status}-${entry.at}`} className="flex gap-3 text-sm">
+                <StatusBadge status={entry.status} />
+                <div>
+                  <p className="text-fg">
+                    {REGISTRATION_STATUS_LABELS[entry.status]} by {entry.actor}
+                  </p>
+                  <p className="text-fg-subtle">{formatPktTimestamp(entry.at)} PKT</p>
+                  {entry.note && <p className="mt-1 text-fg-muted">Reason: {entry.note}</p>}
+                </div>
+              </li>
+            ))}
+          </ol>
+          <h3 className="mt-6 text-sm font-semibold text-fg">Email events</h3>
+          {emailEvents.length === 0 ? (
+            <p className="mt-2 text-sm text-fg-subtle">None recorded.</p>
+          ) : (
+            <ul className="mt-2 space-y-2">
+              {emailEvents.map((event) => (
+                <li key={event.id} className="flex items-start gap-2 text-sm text-fg-muted">
+                  <Mail aria-hidden className="mt-0.5 size-4 shrink-0 text-cyan" />
+                  <span>
+                    {EMAIL_LABELS[event.type]} → {event.to} · {formatPktTimestamp(event.at)} PKT ·{' '}
+                    <span className="text-fg-subtle">simulated, not sent</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
+      </div>
+
+      <Dialog
+        open={dialog === 'approve'}
+        title="Approve this payment?"
+        description={`${p.fullName}'s registration will be confirmed and keep its place. This cannot be undone here.`}
+        onClose={() => setDialog(null)}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setDialog(null)}>
+              Cancel
+            </Button>
+            <Button
+              disabled={busy}
+              onClick={() => void decide()}
+              leadingIcon={<Check aria-hidden className="size-4" />}
+            >
+              Confirm approval
+            </Button>
+          </>
+        }
+      />
+      <Dialog
+        open={dialog === 'reject'}
+        title="Reject this payment?"
+        description="The registration will be rejected, its seat and clash lock released. The reason is kept in the status history."
+        onClose={() => {
+          setDialog(null);
+          setReasonError(undefined);
+        }}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setDialog(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              disabled={busy}
+              onClick={() => void decide()}
+              leadingIcon={<X aria-hidden className="size-4" />}
+            >
+              Confirm rejection
+            </Button>
+          </>
+        }
+      >
+        <TextAreaField
+          path="reason"
+          label="Reason for rejection"
+          value={reason}
+          onValueChange={setReason}
+          error={reasonError}
+          hint="For example: transaction ID not found in the account statement."
+        />
+      </Dialog>
     </div>
   );
 }

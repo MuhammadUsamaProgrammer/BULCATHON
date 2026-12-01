@@ -1,0 +1,223 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { DEMO_REGISTRATIONS } from '@/data/demoFixtures';
+import { quoteRegistration } from '@/domain/registration/fees';
+import { buildRegistrationRequest, emptyDraft } from '@/domain/registration/request';
+import { createMockServices, type MockServices } from '@/services/mock';
+import { participant } from '@/tests/registrationFactory';
+import { renderApp } from '@/tests/renderApp';
+
+// Admin flows render several lazy routes; give them extra time under load.
+const SLOW = { timeout: 30_000 };
+
+async function signedInServices() {
+  const services = createMockServices({ registrations: DEMO_REGISTRATIONS });
+  await services.auth.signInDemo();
+  return services;
+}
+
+async function submitCtf(services: MockServices) {
+  const { content } = services.store.getState();
+  const quote = quoteRegistration(content, {
+    mode: 'competition',
+    affiliation: 'bulc',
+    competitionId: 'ctf',
+    socialAddOn: false,
+  });
+  if (!quote.ok) throw new Error('quote');
+  const request = buildRegistrationRequest(
+    content,
+    {
+      ...emptyDraft(),
+      mode: 'competition',
+      affiliation: 'bulc',
+      competitionId: 'ctf',
+      participant: participant({
+        fullName: 'Gate Tester',
+        email: 'gate.tester@example.com',
+        phone: '0345 6781234',
+      }),
+      transactionId: 'DEMO-TXN-424242',
+    },
+    { studentId: null, screenshot: { name: 'proof.png', size: 1000, type: 'image/png' } },
+    { total: quote.quote.total, configVersion: quote.quote.configVersion },
+  );
+  const result = await services.registration.submitRegistration(request, 'gate-key');
+  if (!result.ok) throw new Error(result.error.message);
+  return result.data.registrationId;
+}
+
+describe('admin demo', () => {
+  it('redirects to the demo sign-in and returns after signing in', SLOW, async () => {
+    const user = userEvent.setup();
+    const services = createMockServices({ registrations: DEMO_REGISTRATIONS });
+    renderApp('/admin/settings', services);
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Organizer sign-in' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Demo only — not real authentication')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Continue as demo organizer' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Sign out' }));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Organizer sign-in' }),
+    ).toBeInTheDocument();
+  });
+
+  it('shows a public submission, approves it once and keeps its seat', SLOW, async () => {
+    const user = userEvent.setup();
+    const services = await signedInServices();
+    const id = await submitCtf(services);
+    renderApp('/admin', services);
+
+    const search = await screen.findByLabelText('Search ID, name, email or phone');
+    await user.type(search, 'gate.tester');
+    const table = await screen.findByRole('table', { name: /Registrations, page 1/ });
+    const row = within(table).getByRole('link', { name: id }).closest('tr') as HTMLElement;
+    expect(within(row).getByText('Pending verification')).toBeInTheDocument();
+
+    await user.click(within(row).getByRole('link', { name: id }));
+    expect(await screen.findByRole('heading', { level: 1, name: id })).toBeInTheDocument();
+    expect(screen.getByText('DEMO-TXN-424242')).toBeInTheDocument();
+    expect(
+      screen.getByText(/screenshots never leave the registrant’s browser/),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Approve payment' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Approve this payment?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Confirm approval' }));
+    expect(await screen.findByText(/Payment approved/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approve payment' })).not.toBeInTheDocument();
+    expect(screen.getAllByText('Confirmed').length).toBeGreaterThan(0);
+    expect(
+      screen.getByText(/Registration confirmed → gate.tester@example.com/),
+    ).toBeInTheDocument();
+
+    const availability = await services.content.getCompetitionAvailability('ctf');
+    expect(availability.ok && availability.data).toMatchObject({
+      remaining: 22,
+      confirmed: 2,
+      pending: 1,
+    });
+  });
+
+  it('requires a reason to reject and then releases the CTF seat publicly', SLOW, async () => {
+    const user = userEvent.setup();
+    const services = await signedInServices();
+    const id = await submitCtf(services);
+    const { unmount } = renderApp(`/admin/registrations/${id}`, services);
+
+    await user.click(await screen.findByRole('button', { name: 'Reject payment' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Reject this payment?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Confirm rejection' }));
+    expect(
+      await within(dialog).findByText('Enter a reason for the participant and other organizers.'),
+    ).toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText('Reason for rejection'), 'Transaction not found');
+    await user.click(within(dialog).getByRole('button', { name: 'Confirm rejection' }));
+    expect(await screen.findByText(/Payment rejected/)).toBeInTheDocument();
+    expect(screen.getByText('Reason: Transaction not found')).toBeInTheDocument();
+    unmount();
+
+    renderApp('/competitions/ctf', services);
+    expect(await screen.findAllByText('23 of 25 seats left')).not.toHaveLength(0);
+  });
+
+  it('filters by status and competition and paginates', SLOW, async () => {
+    const user = userEvent.setup();
+    const services = await signedInServices();
+    renderApp('/admin', services);
+    await screen.findByRole('table', { name: /Registrations, page 1/ });
+    await user.selectOptions(screen.getByLabelText('Status'), 'rejected');
+    expect(await screen.findByText('1 registration found.')).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Status'), 'all');
+    await user.selectOptions(screen.getByLabelText('Competition'), 'ctf');
+    expect(await screen.findByText('2 registrations found.')).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Search ID, name, email or phone'), 'nobody-here');
+    expect(await screen.findByText('No registrations match')).toBeInTheDocument();
+  });
+
+  it('downloads a per-competition CSV', SLOW, async () => {
+    const user = userEvent.setup();
+    const services = await signedInServices();
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => undefined);
+    renderApp('/admin', services);
+    await user.click(
+      await screen.findByRole('button', { name: 'Export CTF registrations as CSV' }),
+    );
+    expect(
+      await screen.findByText(/Exported 2 CTF registrations \(bulcathon-2026-ctf-/),
+    ).toBeInTheDocument();
+    expect(click).toHaveBeenCalledTimes(1);
+  });
+
+  it(
+    'applies settings that the public site respects, and refuses caps below holds',
+    SLOW,
+    async () => {
+      const user = userEvent.setup();
+      const services = await signedInServices();
+      const { unmount } = renderApp('/admin/settings', services);
+
+      const cap = await screen.findByLabelText('Seat cap for Capture the Flag (CTF)');
+      await user.clear(cap);
+      await user.type(cap, '1');
+      await user.click(screen.getByRole('button', { name: 'Save settings' }));
+      expect(
+        await screen.findByText('2 entries already hold seats; the cap cannot be lower.'),
+      ).toBeInTheDocument();
+
+      await user.clear(cap);
+      await user.type(cap, '25');
+      await user.click(
+        screen.getByRole('checkbox', { name: 'Registration open for Capture the Flag (CTF)' }),
+      );
+      await user.click(screen.getByRole('button', { name: 'Save settings' }));
+      expect(await screen.findByText(/Settings saved/)).toBeInTheDocument();
+      unmount();
+
+      const detail = renderApp('/competitions/ctf', services);
+      expect(
+        await screen.findAllByText('Registration for this competition is closed.'),
+      ).toHaveLength(2);
+      detail.unmount();
+
+      // Global switch off closes the wizard.
+      const settings = renderApp('/admin/settings', services);
+      await user.click(await screen.findByRole('checkbox', { name: /Accept registrations/ }));
+      await user.click(screen.getByRole('button', { name: 'Save settings' }));
+      await screen.findByText(/Settings saved/);
+      settings.unmount();
+      renderApp('/register', services);
+      expect(await screen.findByText('Registration is closed')).toBeInTheDocument();
+    },
+  );
+
+  it('closes registration once the deadline set in settings has passed', SLOW, async () => {
+    const user = userEvent.setup();
+    const services = await signedInServices();
+    const { unmount } = renderApp('/admin/settings', services);
+    const deadline = await screen.findByLabelText('Registration deadline (Pakistan time, PKT)');
+    await user.type(deadline, '2020-01-01T10:00');
+    await user.click(screen.getByRole('button', { name: 'Save settings' }));
+    expect(await screen.findByText(/Settings saved/)).toBeInTheDocument();
+    expect(services.store.getState().content.registration.deadline).toBe(
+      '2020-01-01T10:00:00+05:00',
+    );
+    unmount();
+    renderApp('/register', services);
+    expect(await screen.findByText(/The registration deadline has passed/)).toBeInTheDocument();
+  });
+
+  it('shows a not-found state for unknown registration IDs', SLOW, async () => {
+    const services = await signedInServices();
+    renderApp('/admin/registrations/DEMO-BULC-NOPE', services);
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Registration not found' }),
+    ).toBeInTheDocument();
+  });
+});

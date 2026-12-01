@@ -81,15 +81,18 @@ describe('application routes', () => {
     expect(container.querySelector('#contact')).not.toBeNull();
   });
 
-  it('lazy-loads the admin shell with a visible demo label', async () => {
-    renderApp('/admin');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
-    expect(screen.getByText('Demo · not real authentication')).toBeVisible();
-
-    renderApp('/admin/login');
+  it('guards the lazy-loaded admin shell and labels it as a demo', async () => {
+    const signedOut = renderApp('/admin');
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Organizer sign-in' }),
     ).toBeVisible();
+    signedOut.unmount();
+
+    const services = createMockServices();
+    await services.auth.signInDemo();
+    renderApp('/admin', services);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
+    expect(screen.getByText('Demo · not real authentication')).toBeVisible();
   });
 
   it('shows an error state with retry when content cannot be loaded', async () => {
