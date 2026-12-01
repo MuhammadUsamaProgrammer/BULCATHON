@@ -1,6 +1,10 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterEach } from 'vitest';
+
+// Lazy routes load their chunk on first render; under parallel load the first
+// dynamic import can exceed Testing Library's 1 second default.
+configure({ asyncUtilTimeout: 5000 });
 
 afterEach(() => {
   cleanup();

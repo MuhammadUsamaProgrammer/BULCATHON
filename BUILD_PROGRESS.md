@@ -243,6 +243,17 @@ with safe retry, double-click submit producing one record, and no `fetch` calls.
 - Printed receipt sat in the stepper's column — block layout for print.
 - Step errors were listed twice (inline and in the summary) — inline only.
 
+**Post-checkpoint test reliability fixes** (after `29e3c5e`)
+
+- A cold-checkout run of `d5f212e` showed 2 failures that passed on re-run;
+  test timeout raised to 15 s (`9287e00`).
+- A later local full-suite run showed 2 wizard tests failing at ~1 s. They were the
+  first to render the lazy-loaded registration chunk, and Testing Library's 1 s
+  `findBy*` timeout could expire under parallel load. That run's push was not
+  gated on the local result (CI on GitHub passed for `9287e00`). Fixed by raising
+  Testing Library's async timeout to 5 s; verified with 5 consecutive full runs
+  and 2 rounds of two concurrent full runs (all 262 tests passing each time).
+
 **Limitations / carried forward**
 
 - Demo data resets on page reload; use in-app links (e.g. "Open the organizer
