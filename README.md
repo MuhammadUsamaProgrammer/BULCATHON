@@ -12,8 +12,9 @@ administration.
 
 ## Project status
 
-- **Phase 1 (in progress):** complete frontend with mock data and demo workflows.
-  No backend, database, payment or email integration.
+- **Phase 1 (complete, awaiting owner approval):** complete frontend with mock
+  data and demo workflows. No backend, database, payment or email integration.
+  See the [Phase 1 QA report](docs/PHASE1_QA_REPORT.md).
 - **Phase 2 (not started):** Firebase backend integration, after Phase 1 approval.
 
 See [BUILD_PROGRESS.md](BUILD_PROGRESS.md) for step-by-step status and
@@ -33,34 +34,35 @@ npm run dev     # start the development server at http://localhost:5173
 
 ## Scripts
 
-| Command                    | Purpose                                                 |
-| -------------------------- | ------------------------------------------------------- |
-| `npm run dev`              | Development server with hot reload                      |
-| `npm run build`            | Type-check and create a production build in `dist/`     |
-| `npm run preview`          | Serve the production build locally                      |
-| `npm run lint`             | ESLint (zero warnings allowed)                          |
-| `npm run typecheck`        | TypeScript project check                                |
-| `npm run format`           | Format files with Prettier                              |
-| `npm run format:check`     | Verify formatting                                       |
-| `npm test`                 | Run unit and component tests once                       |
-| `npm run test:watch`       | Run tests in watch mode                                 |
-| `npm run validate:content` | Validate the canonical event content dataset            |
-| `npm run check`            | Formatting, lint, type-check, tests and build in one go |
+| Command                    | Purpose                                                                       |
+| -------------------------- | ----------------------------------------------------------------------------- |
+| `npm run dev`              | Development server with hot reload                                            |
+| `npm run build`            | Type-check and create a production build in `dist/`                           |
+| `npm run preview`          | Serve the production build locally                                            |
+| `npm run lint`             | ESLint (zero warnings allowed)                                                |
+| `npm run typecheck`        | TypeScript project check                                                      |
+| `npm run format`           | Format files with Prettier                                                    |
+| `npm run format:check`     | Verify formatting                                                             |
+| `npm test`                 | Run unit and component tests once                                             |
+| `npm run test:watch`       | Run tests in watch mode                                                       |
+| `npm run validate:content` | Validate the canonical event content dataset                                  |
+| `npm run check`            | Formatting, lint, type-check, tests and build in one go                       |
+| `npm run test:e2e`         | End-to-end, accessibility (axe) and responsive checks on the production build |
 
 Continuous integration (`.github/workflows/ci.yml`) runs the same checks on
 pushes to `main` and `phase/**` branches and on pull requests to `main`.
 
 ## Technology
 
-| Area      | Choice                                                        |
-| --------- | ------------------------------------------------------------- |
-| Framework | React 19, TypeScript 6 (strict), Vite 8                       |
-| Routing   | React Router 8 (data router, code-split admin routes)         |
-| Styling   | Tailwind CSS 4 with shared design tokens in `src/styles`      |
-| Icons     | Lucide                                                        |
-| Fonts     | Space Grotesk and Inter, self-hosted via Fontsource           |
-| Testing   | Vitest, Testing Library, jsdom                                |
-| Quality   | ESLint 9 (typescript-eslint, React Hooks, jsx-a11y), Prettier |
+| Area      | Choice                                                                        |
+| --------- | ----------------------------------------------------------------------------- |
+| Framework | React 19, TypeScript 6 (strict), Vite 8                                       |
+| Routing   | React Router 8 (data router, code-split admin routes)                         |
+| Styling   | Tailwind CSS 4 with shared design tokens in `src/styles`                      |
+| Icons     | Lucide                                                                        |
+| Fonts     | Space Grotesk and Inter, self-hosted via Fontsource                           |
+| Testing   | Vitest, Testing Library, jsdom; Playwright and axe-core for end-to-end checks |
+| Quality   | ESLint 9 (typescript-eslint, React Hooks, jsx-a11y), Prettier                 |
 
 ## Project structure
 

@@ -13,7 +13,7 @@ Phase 2 begins only after explicit owner approval of Phase 1.
 | 1.2  | Public website and design system                                   | COMPLETE    |
 | 1.3  | Registration domain logic and wizard                               | COMPLETE    |
 | 1.4  | Admin frontend and demo integration                                | COMPLETE    |
-| 1.5  | Phase 1 quality assurance and handover (STOP for approval)         | NOT STARTED |
+| 1.5  | Phase 1 quality assurance and handover (STOP for approval)         | COMPLETE    |
 | 2.1  | Confirm production decisions and set up development infrastructure | NOT STARTED |
 | 2.2  | Firestore schema, event content and repositories                   | NOT STARTED |
 | 2.3  | Authentication, authorization and upload security                  | NOT STARTED |
@@ -314,3 +314,39 @@ refused; the admin is visibly labelled as a non-production demo.
 - Role/society-scoped access, audit logs and content editing are Phase 2 (Q18).
 
 **Next step:** 1.5 — Phase 1 quality assurance and handover.
+
+### Step 1.5 — Phase 1 quality assurance and handover
+
+- **Status:** COMPLETE — stopped for owner approval before Phase 2
+- **Date:** 2026-12-01
+- **Branch:** `phase/1-frontend` (from checkpoint `f27d1ec`)
+
+**Implemented**
+
+- Playwright end-to-end suite against the production build: the full participant
+  to organizer journey, ten registration and routing scenarios, axe WCAG 2.1 A/AA
+  scans (public pages, wizard with errors, admin screens and dialogs), keyboard,
+  focus, mobile menu and reduced-motion checks, and a responsive sweep of 21 routes
+  at five widths with screenshots saved locally.
+- CI job running the end-to-end suite after verification.
+- Accessibility fixes found by axe (`d499d8e`): logo link label-in-name, demo
+  button names, underlined in-text links.
+- QA report: `docs/PHASE1_QA_REPORT.md`; README updated with the end-to-end script
+  and Phase 1 status.
+
+**Gate results** (all run on 2026-12-01)
+
+| Check            | Command / method                            | Result                                                                                                                                                                |
+| ---------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Full check       | `npm run check`                             | Formatting, lint, types pass; 299 unit/component tests pass; build passes                                                                                             |
+| End-to-end       | `npm run test:e2e` (run twice locally)      | 33 passed both runs                                                                                                                                                   |
+| Accessibility    | axe-core in the end-to-end suite            | 0 violations                                                                                                                                                          |
+| CI               | GitHub Actions run 46690386662 on `b365e89` | Both jobs passed, including end-to-end on Linux Chromium                                                                                                              |
+| Phase 1 boundary | Source and dependency review                | No Firebase SDK or config, no network calls, no external URLs, no payment destinations, `liveRegistrationEnabled: false`, demo-only admin sign-in, no secrets tracked |
+
+**Phase 1 exit criteria:** every Phase 1 step is complete; all required screens
+work in a browser; fee rules and mock workflows pass their tests; canonical content
+is complete to the extent provided; the project runs locally from the README.
+
+**Next step:** Phase 2 (Step 2.1) — not started. It begins only after the owner
+approves Phase 1 and authorizes Phase 2.
