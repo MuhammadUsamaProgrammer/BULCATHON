@@ -22,3 +22,10 @@ if (!window.matchMedia) {
 }
 
 window.scrollTo = () => undefined;
+
+// jsdom does not implement object URLs; file previews use them.
+if (!URL.createObjectURL) {
+  let counter = 0;
+  URL.createObjectURL = () => `blob:mock-${++counter}`;
+  URL.revokeObjectURL = () => undefined;
+}
