@@ -7,6 +7,13 @@ export interface MockHoldCounts {
   confirmed: number;
 }
 
+/** Demo organizer session. Phase 1 only; not real authentication. */
+export interface DemoAdminSession {
+  displayName: string;
+  role: 'demo_organizer';
+  isDemo: true;
+}
+
 export interface DemoState {
   content: EventContent;
   /** Synthetic aggregate holds that have no backing record (scenario presets). */
@@ -17,6 +24,7 @@ export interface DemoState {
   failNextSubmissions: number;
   /** Idempotency key → payload fingerprint and stored result. */
   submissions: Record<string, { fingerprint: string; registrationId: string }>;
+  adminSession: DemoAdminSession | null;
 }
 
 export interface DemoStoreOptions {
@@ -48,6 +56,7 @@ export function createDemoStore(options: DemoStoreOptions = {}): DemoStore {
     emailEvents: [],
     failNextSubmissions: 0,
     submissions: {},
+    adminSession: null,
   });
 
   let state = initial();
@@ -67,7 +76,8 @@ export function createDemoStore(options: DemoStoreOptions = {}): DemoStore {
       return () => listeners.delete(listener);
     },
     reset() {
-      state = initial();
+      // Resetting demo data keeps the organizer signed in.
+      state = { ...initial(), adminSession: state.adminSession };
       notify();
     },
     now: options.now ?? (() => new Date()),

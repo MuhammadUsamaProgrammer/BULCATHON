@@ -3,6 +3,7 @@ import type { CompetitionId, EventContent } from '@/domain/types';
 import type { Services } from '../contracts';
 import { createDemoControls } from './demoControls';
 import { createDemoStore, type DemoStore, type MockHoldCounts } from './demoStore';
+import { createMockAdminService, createMockAuthService } from './mockAdminService';
 import { createMockContentService } from './mockContentService';
 import { createMockRegistrationService } from './mockRegistrationService';
 
@@ -36,6 +37,8 @@ export function createMockServices(options: MockServicesOptions = {}): MockServi
     registration: createMockRegistrationService(store, {
       submitLatencyMs: options.submitLatencyMs,
     }),
+    auth: createMockAuthService(store),
+    admin: createMockAdminService(store),
     demo: createDemoControls(store),
   };
 }

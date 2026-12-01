@@ -14,6 +14,7 @@ export type ServiceErrorCode =
   | 'duplicate'
   | 'quote_changed'
   | 'policy_unresolved'
+  | 'unauthorized'
   | 'unknown';
 
 export interface ServiceError {

@@ -1,0 +1,60 @@
+import type {
+  CompetitionFilter,
+  RegistrationPage,
+  RegistrationQuery,
+  StatusCounts,
+} from '@/domain/admin/registrations';
+import type { RegistrationSettingsUpdate } from '@/domain/admin/settings';
+import type { EmailEvent, RegistrationRecord } from '@/domain/registration/types';
+import type { CompetitionId } from '@/domain/types';
+import type { CompetitionAvailability } from './content';
+import type { Result } from './result';
+
+export interface CompetitionBreakdown {
+  /** Competition ID, or `social` for standalone social tickets. */
+  id: CompetitionId | 'social';
+  label: string;
+  counts: StatusCounts;
+}
+
+export interface DashboardSummary {
+  counts: StatusCounts;
+  breakdown: CompetitionBreakdown[];
+  /** Availability for capped competitions (CTF). */
+  capped: CompetitionAvailability[];
+  simulatedEmails: number;
+  isDemo: boolean;
+}
+
+export interface RegistrationDetail {
+  record: RegistrationRecord;
+  emailEvents: EmailEvent[];
+}
+
+export type VerificationDecision = { decision: 'approve' } | { decision: 'reject'; reason: string };
+
+export interface RegistrationExport {
+  fileName: string;
+  csv: string;
+  rowCount: number;
+}
+
+/**
+ * Organizer operations. Every method requires an organizer session.
+ * Phase 1: in-memory mock with a demo session. Phase 2: authenticated,
+ * role- and society-scoped server operations.
+ */
+export interface AdminService {
+  getDashboardSummary(): Promise<Result<DashboardSummary>>;
+  listRegistrations(query: RegistrationQuery): Promise<Result<RegistrationPage>>;
+  getRegistration(id: string): Promise<Result<RegistrationDetail>>;
+  /** Pending → Confirmed or Rejected. Repeat or invalid transitions are refused. */
+  verifyPayment(id: string, decision: VerificationDecision): Promise<Result<RegistrationRecord>>;
+  exportRegistrations(scope: CompetitionFilter): Promise<Result<RegistrationExport>>;
+  getRegistrationSettings(): Promise<Result<RegistrationSettingsUpdate>>;
+  updateRegistrationSettings(
+    update: RegistrationSettingsUpdate,
+  ): Promise<Result<RegistrationSettingsUpdate>>;
+  /** Notifies when registrations or settings change. */
+  subscribe(listener: () => void): () => void;
+}
