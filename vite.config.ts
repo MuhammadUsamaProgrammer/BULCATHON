@@ -22,5 +22,7 @@ export default defineConfig({
     include: ['src/**/*.test.{ts,tsx}'],
     css: false,
     restoreMocks: true,
+    // Integration-style UI tests render full routes; cold CI runs need headroom.
+    testTimeout: 15_000,
   },
 });
