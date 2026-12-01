@@ -10,12 +10,20 @@ export type ServiceErrorCode =
   | 'validation'
   | 'conflict'
   | 'closed'
+  | 'sold_out'
+  | 'duplicate'
+  | 'quote_changed'
+  | 'policy_unresolved'
   | 'unknown';
 
 export interface ServiceError {
   code: ServiceErrorCode;
   /** Safe, user-presentable message. */
   message: string;
+  /** Additional user-presentable explanations, e.g. each detected clash. */
+  details?: string[];
+  /** Field-level validation errors keyed by field path. */
+  fieldErrors?: Record<string, string>;
 }
 
 export type Result<T> = { ok: true; data: T } | { ok: false; error: ServiceError };
@@ -24,6 +32,10 @@ export function ok<T>(data: T): Result<T> {
   return { ok: true, data };
 }
 
-export function fail<T = never>(code: ServiceErrorCode, message: string): Result<T> {
-  return { ok: false, error: { code, message } };
+export function fail<T = never>(
+  code: ServiceErrorCode,
+  message: string,
+  extra: Pick<ServiceError, 'details' | 'fieldErrors'> = {},
+): Result<T> {
+  return { ok: false, error: { code, message, ...extra } };
 }

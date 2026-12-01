@@ -31,11 +31,19 @@ export function EventContentProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    void contentService.getPublicEventContent().then((result) => {
-      if (active) setState(toLoadState(result));
-    });
+    const fetchContent = () =>
+      void contentService.getPublicEventContent().then((result) => {
+        // Keep showing the last good content if a background refresh fails.
+        if (active)
+          setState((current) =>
+            result.ok || current.status !== 'ready' ? toLoadState(result) : current,
+          );
+      });
+    fetchContent();
+    const unsubscribe = contentService.subscribe(fetchContent);
     return () => {
       active = false;
+      unsubscribe();
     };
   }, [contentService]);
 

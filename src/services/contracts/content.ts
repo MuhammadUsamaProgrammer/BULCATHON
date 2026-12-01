@@ -24,4 +24,6 @@ export interface ContentService {
   getPublicEventContent(): Promise<Result<EventContent>>;
   getCompetitionAvailability(id: CompetitionId): Promise<Result<CompetitionAvailability>>;
   listCompetitionAvailability(): Promise<Result<CompetitionAvailability[]>>;
+  /** Notifies when published content or availability changes. Returns an unsubscribe function. */
+  subscribe(listener: () => void): () => void;
 }

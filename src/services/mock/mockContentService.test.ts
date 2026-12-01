@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { eventContent } from '@/data/eventContent';
 import { computeRemaining } from '@/domain/capacity';
-import { createMockContentService } from './mockContentService';
+import { record } from '@/tests/registrationFactory';
+import { createMockServices } from './index';
 
 describe('computeRemaining', () => {
   it('returns max(0, cap - holds) for capped competitions', () => {
@@ -19,8 +20,8 @@ describe('computeRemaining', () => {
 
 describe('mock content service', () => {
   it('serves a validated copy of canonical content', async () => {
-    const service = createMockContentService();
-    const result = await service.getPublicEventContent();
+    const { content } = createMockServices();
+    const result = await content.getPublicEventContent();
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.data).toEqual(eventContent);
@@ -28,11 +29,11 @@ describe('mock content service', () => {
   });
 
   it('isolates callers from each other’s mutations', async () => {
-    const service = createMockContentService();
-    const first = await service.getPublicEventContent();
+    const { content } = createMockServices();
+    const first = await content.getPublicEventContent();
     if (!first.ok) throw new Error('expected content');
     for (const competition of first.data.competitions) competition.name = 'Tampered';
-    const second = await service.getPublicEventContent();
+    const second = await content.getPublicEventContent();
     if (!second.ok) throw new Error('expected content');
     expect(second.data.competitions[0]?.name).toBe('Cloud Quest');
   });
@@ -40,34 +41,50 @@ describe('mock content service', () => {
   it('refuses to serve invalid content', async () => {
     const broken = structuredClone(eventContent);
     for (const competition of broken.competitions) competition.fee.bulc.amount = -5;
-    const result = await createMockContentService({ content: broken }).getPublicEventContent();
+    const result = await createMockServices({
+      content: { content: broken },
+    }).content.getPublicEventContent();
     expect(result).toEqual({
       ok: false,
       error: { code: 'invalid_content', message: expect.any(String) },
     });
   });
 
-  it('derives CTF availability from synthetic holds and marks it as demo data', async () => {
-    const service = createMockContentService({ holds: { ctf: { pending: 3, confirmed: 21 } } });
-    const ctf = await service.getCompetitionAvailability('ctf');
-    expect(ctf).toEqual({
+  it('counts synthetic holds plus active records, ignoring rejected ones', async () => {
+    const { content } = createMockServices({
+      content: { holds: { ctf: { pending: 3, confirmed: 18 } } },
+      registrations: [
+        record({ competitionId: 'ctf', status: 'pending_verification' }),
+        record({ competitionId: 'ctf', status: 'confirmed' }),
+        record({ competitionId: 'ctf', status: 'rejected' }),
+      ],
+    });
+    expect(await content.getCompetitionAvailability('ctf')).toEqual({
       ok: true,
       data: {
         competitionId: 'ctf',
         cap: 25,
         unit: 'participants',
-        pending: 3,
-        confirmed: 21,
-        remaining: 1,
+        pending: 4,
+        confirmed: 19,
+        remaining: 2,
         isDemoData: true,
       },
     });
-    const mun = await service.getCompetitionAvailability('mun');
+    const mun = await content.getCompetitionAvailability('mun');
     expect(mun.ok && mun.data.remaining).toBeNull();
+    const all = await content.listCompetitionAvailability();
+    expect(all.ok && all.data).toHaveLength(11);
   });
 
-  it('lists availability for all 11 competitions', async () => {
-    const result = await createMockContentService().listCompetitionAvailability();
-    expect(result.ok && result.data).toHaveLength(11);
+  it('notifies subscribers when demo state changes', () => {
+    const services = createMockServices();
+    const listener = vi.fn();
+    const unsubscribe = services.content.subscribe(listener);
+    services.demo?.applyScenario('ctf-full');
+    expect(listener).toHaveBeenCalledTimes(1);
+    unsubscribe();
+    services.demo?.reset();
+    expect(listener).toHaveBeenCalledTimes(1);
   });
 });
