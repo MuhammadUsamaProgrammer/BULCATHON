@@ -123,3 +123,27 @@ export function resolveContentTokens(text: string, content: EventContent): strin
   };
   return text.replace(/\{\{\s*([\w.]+)\s*\}\}/g, (match, key: string) => tokens[key] ?? match);
 }
+
+export type CategoryFilterValue = CompetitionCategory | 'all';
+
+/** Validates a `?category=` value; anything unknown falls back to `all`. */
+export function parseCategoryFilter(value: string | null | undefined): CategoryFilterValue {
+  return COMPETITION_CATEGORIES.find((category) => category === value) ?? 'all';
+}
+
+/** Case-insensitive match on name, short name, society and category. */
+export function matchesCompetitionSearch(
+  competition: Competition,
+  society: Society | undefined,
+  query: string,
+): boolean {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return true;
+  return [
+    competition.name,
+    competition.shortName,
+    society?.name,
+    society?.shortName,
+    CATEGORY_LABELS[competition.category],
+  ].some((value) => value?.toLowerCase().includes(needle));
+}
