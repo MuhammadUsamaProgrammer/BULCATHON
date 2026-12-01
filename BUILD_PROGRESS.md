@@ -11,7 +11,7 @@ Phase 2 begins only after explicit owner approval of Phase 1.
 | ---- | ------------------------------------------------------------------ | ----------- |
 | 1.1  | Repository setup and architecture                                  | COMPLETE    |
 | 1.2  | Public website and design system                                   | COMPLETE    |
-| 1.3  | Registration domain logic and wizard                               | IN PROGRESS |
+| 1.3  | Registration domain logic and wizard                               | COMPLETE    |
 | 1.4  | Admin frontend and demo integration                                | NOT STARTED |
 | 1.5  | Phase 1 quality assurance and handover (STOP for approval)         | NOT STARTED |
 | 2.1  | Confirm production decisions and set up development infrastructure | NOT STARTED |
@@ -178,6 +178,75 @@ empty or unnamed links on any public route; FAQ accordion state and resolved pri
 
 ### Step 1.3 — Registration domain logic and wizard
 
-- **Status:** IN PROGRESS
-- **Started:** 2026-12-01
+- **Status:** COMPLETE
+- **Date:** 2026-12-01
 - **Branch:** `phase/1-frontend` (from checkpoint `2547b57`)
+
+**Implemented**
+
+- Domain rules first, with unit tests (`src/domain/registration`): fee engine
+  (line items, total, config version, notices, explicit policy errors), email and
+  phone normalization, participant/team/extras/payment validation, clash and
+  duplicate detection across registrants and team members, status transitions,
+  request builder that drops stale fields, and full request validation.
+- Shared in-memory demo store backing the content and registration services, so a
+  submission immediately updates public seat counts and clash checks. The mock
+  registration service re-validates, checks open state, deadline and capacity,
+  re-quotes against the acknowledged fee, checks conflicts and is idempotent.
+  Successful submissions create one Pending verification record and a simulated
+  email event. No network calls.
+- Synthetic fixtures and deterministic demo scenarios with reset: CTF last seat,
+  CTF sold out, clash, closed competition, global close, deadline passed,
+  submission failure (retry succeeds), fee change mid-registration.
+- Seven-step wizard: participant type (with social-only affiliation), personal
+  details (BULC enrollment number / optional outsider student ID), competition
+  (status- and seat-aware choices, Launchpad team of 1–4, PUBG squad of exactly 4,
+  optional gaming / MUN fields), social ticket (add-on, included or policy TBC),
+  fee summary with edit links and re-acknowledgement on fee changes, mock payment
+  (synthetic transaction ID, screenshot with preview/replace/remove), demo
+  confirmation (ID, copy, status, next steps, email simulation, print receipt).
+- Accessibility: labelled fields with linked hints and errors, focus moves to the
+  step heading on navigation and to the first invalid field on errors, live
+  status for checks and submission, keyboard-native choice cards.
+- Deep links `?competition=<slug>` and `?mode=social` validated; no PII in URLs.
+
+**Gate results** (all run on 2026-12-01)
+
+| Check               | Command / method                                                      | Result                                                                  |
+| ------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Formatting          | `npm run format:check`                                                | Pass                                                                    |
+| Lint                | `npm run lint`                                                        | Pass, 0 problems                                                        |
+| Types               | `npm run typecheck`                                                   | Pass                                                                    |
+| Tests               | `npm test` (run twice)                                                | 21 files, 262 tests passed both times                                   |
+| Build               | `npm run build`                                                       | Pass; wizard in its own chunk (14 kB gzip), no size warning             |
+| Browser walkthrough | Playwright + Chrome, detail → CTA → 7 steps → submit, at 320/375/1440 | Rs 800 total; ID issued; CTF seats 23 → 22 on the public page; 0 errors |
+| Browser sweep       | 18 routes × 5 widths, reduced motion                                  | No overflow, one H1 per page, no console errors                         |
+| Print               | Print media emulation of the receipt                                  | Dark-on-light receipt without site chrome                               |
+
+Section 12.1 fee matrix: every scenario is encoded in `fees.test.ts` and passes,
+including flat team fees, outsider coverage flags, and explicit errors for mixed
+teams and BULC team social add-ons. Section 12.2 scenarios covered by tests:
+preselection, invalid query fallback, affiliation-specific fields, Launchpad 1/4
+vs 0/5, PUBG 3/4/5, duplicate members (captain counted once), email-or-phone
+clashes including team members, social-only outside clash groups, missing
+evidence, invalid/oversized files, CTF 24/25 → 1 then sold out, idempotent retry,
+closed/global/deadline, fee change requiring acknowledgement, network failure
+with safe retry, double-click submit producing one record, and no `fetch` calls.
+
+**Issues found and fixed during the step**
+
+- Mobile stepper's hidden back buttons kept `w-full`, widening the page by ~42 px
+  per completed step at 320 px — width now applies on desktop only.
+- Payment field squeezed beside its helper button, file actions and long IDs and
+  emails overflowed at 320 px — layouts stack and wrap.
+- The wizard grid sized to min-content on mobile — `minmax(0,1fr)` columns.
+- Printed receipt sat in the stepper's column — block layout for print.
+- Step errors were listed twice (inline and in the summary) — inline only.
+
+**Limitations / carried forward**
+
+- Demo data resets on page reload; use in-app links (e.g. "Open the organizer
+  demo") to keep state between public and admin screens.
+- Policies flagged in DECISIONS (Q11, Q12, Q16–Q18) remain proposals.
+
+**Next step:** 1.4 — Admin frontend and demo integration.
