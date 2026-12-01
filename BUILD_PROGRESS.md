@@ -350,3 +350,28 @@ is complete to the extent provided; the project runs locally from the README.
 
 **Next step:** Phase 2 (Step 2.1) — not started. It begins only after the owner
 approves Phase 1 and authorizes Phase 2.
+
+### Test deployment preparation — Vercel (owner request)
+
+- **Status:** COMPLETE (the Vercel import itself is done by the owner)
+- **Date:** 2026-12-01
+- **Scope:** prepare the Phase 1 demo for a shareable test link before Phase 2.
+
+**Implemented**
+
+- `vercel.json`: SPA rewrite for deep links, security headers with a
+  Content-Security-Policy, `noindex`, long-term caching for hashed assets only.
+- Absolute `og:image` / `og:url` at build time from Vercel's production domain or
+  `VITE_SITE_URL`, so shared links show the event banner.
+- Site-wide "Preview build" banner while live registration is disabled.
+- README: Vercel deployment steps and what the configuration does.
+
+**Verification** (2026-12-01)
+
+| Check                                                                                 | Result                                                                         |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `npm run check`                                                                       | Pass; 301 unit/component tests                                                 |
+| End-to-end suite behind a local server applying the `vercel.json` headers and rewrite | 33 passed                                                                      |
+| CSP sweep of 11 routes plus an image preview                                          | No CSP violations or console errors; `blob:` previews load                     |
+| Response headers                                                                      | CSP on every response; immutable cache only on hashed assets; brand images 1 h |
+| Social tags                                                                           | Absolute URLs when a site origin is known; relative otherwise                  |

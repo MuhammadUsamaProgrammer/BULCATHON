@@ -100,6 +100,34 @@ updates every page.
   IDs, broken society references, impossible fees, invalid team sizes, bad
   timestamps and unknown FAQ tokens.
 
+## Deploying a test build to Vercel
+
+The repository is ready for Vercel (`vercel.json`). The deployed site is the
+Phase 1 demo: no backend, real registration or payments.
+
+1. Sign in at vercel.com with GitHub and choose **Add New → Project**.
+2. Import `MuhammadUsamaProgrammer/BULCATHON`. Vercel detects Vite and uses the
+   settings in `vercel.json` (install `npm ci`, build `npm run build`, output
+   `dist`). No environment variables are needed.
+3. Deploy. Vercel builds the production branch as the main link and other pushed
+   branches as previews.
+
+What `vercel.json` sets up:
+
+- Every path serves the app, so deep links such as `/competitions/ctf` work on
+  refresh and when shared.
+- Security headers, including a Content-Security-Policy that allows only the
+  site's own scripts, styles, fonts and images.
+- `X-Robots-Tag: noindex, nofollow`, so the test build stays out of search
+  results. Remove it for the real launch.
+- Year-long caching for content-hashed files in `/assets`; brand images
+  revalidate hourly.
+
+Link previews (WhatsApp, LinkedIn) use absolute image URLs built from Vercel's
+production domain; set `VITE_SITE_URL` to override it, for example for a custom
+domain. While live registration is disabled, every public page shows a
+"Preview build" banner telling visitors not to enter real details.
+
 ## Demo walkthrough
 
 1. Open a competition (for example `/competitions/ctf`) and choose
