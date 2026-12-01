@@ -10,8 +10,8 @@ import { Wordmark } from './Wordmark';
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   cn(
-    'relative rounded-md px-3 py-2 text-sm font-medium transition-colors',
-    'after:absolute after:inset-x-3 after:-bottom-0.5 after:h-0.5 after:rounded-full after:bg-brand after:transition-opacity',
+    'relative inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium transition-colors',
+    'after:absolute after:inset-x-3 after:bottom-1 after:h-0.5 after:rounded-full after:bg-brand after:transition-opacity',
     isActive ? 'text-fg after:opacity-100' : 'text-fg-muted after:opacity-0 hover:text-fg',
   );
 
@@ -57,7 +57,7 @@ export function Header() {
       <Container className="flex h-[var(--header-height)] items-center justify-between gap-4">
         <Link
           to="/"
-          className="rounded-md text-lg sm:text-xl"
+          className="inline-flex min-h-11 items-center rounded-md text-lg sm:text-xl"
           aria-label={`${content.event.name} ${content.event.edition} home`}
         >
           <Wordmark edition={content.event.edition} />
