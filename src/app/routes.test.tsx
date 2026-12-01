@@ -28,10 +28,11 @@ describe('application routes', () => {
       expect(
         await screen.findByRole('heading', { level: 1, name: competition.name }),
       ).toBeInTheDocument();
-      expect(screen.getByRole('link', { name: 'Register for this competition' })).toHaveAttribute(
-        'href',
-        `/register?competition=${competition.slug}`,
-      );
+      const ctas = screen.getAllByRole('link', { name: 'Register for this competition' });
+      expect(ctas.length).toBeGreaterThan(0);
+      for (const cta of ctas) {
+        expect(cta).toHaveAttribute('href', `/register?competition=${competition.slug}`);
+      }
       unmount();
     }
   });

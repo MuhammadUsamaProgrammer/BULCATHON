@@ -1,104 +1,179 @@
-import { ArrowRight, CalendarClock, MapPin } from 'lucide-react';
-import { registerPathFor } from '@/app/navigation';
+import { ArrowRight } from 'lucide-react';
+import { Link } from 'react-router';
+import { CATEGORY_ICONS } from '@/components/event/categories';
+import { CommunityProgramCard } from '@/components/event/CommunityProgramCard';
+import { CompetitionCard } from '@/components/event/CompetitionCard';
+import { SessionTeaserCard } from '@/components/event/SessionCard';
+import { SocialTicketHighlight } from '@/components/event/SocialTicketHighlight';
+import { SocietyCard } from '@/components/event/SocietyCard';
+import { Hero } from '@/components/home/Hero';
+import { StatsStrip } from '@/components/home/StatsStrip';
 import { PageMeta } from '@/components/layout/PageMeta';
 import { ButtonLink } from '@/components/ui/Button';
 import { Container } from '@/components/ui/Container';
-import { getEventStats } from '@/domain/content';
-import { getEventTiming } from '@/domain/eventDate';
-import { formatPKR } from '@/domain/money';
+import { SectionHeading } from '@/components/ui/SectionHeading';
+import {
+  CATEGORY_LABELS,
+  countCompetitionsByCategory,
+  findSociety,
+  getCollaborators,
+  getCompetitionsBySociety,
+  getOrganizer,
+  getPublicCommunityPrograms,
+  getSessionsBySociety,
+  getVisibleSessions,
+} from '@/domain/content';
+import { COMPETITION_CATEGORIES } from '@/domain/types';
+import { useCompetitionEntries } from '@/hooks/useCompetitionEntries';
 import { useEventContent } from '@/hooks/useEventContent';
 
 export function HomePage() {
   const { content } = useEventContent();
-  const { event } = content;
-  const stats = getEventStats(content);
-  const timing = getEventTiming(event.date);
-
-  const statItems = [
-    { value: String(stats.competitionCount), label: 'Competitions' },
-    { value: formatPKR(stats.prizePool), label: 'Prize Pool' },
-    { value: String(stats.societyCount), label: 'Societies' },
-    { value: 'Open', label: 'to all universities' },
-  ];
+  const entries = useCompetitionEntries();
+  const counts = countCompetitionsByCategory(entries.map((entry) => entry.competition));
+  const sessions = getVisibleSessions(content);
+  const organizer = getOrganizer(content);
+  const collaborators = getCollaborators(content);
+  const community = getPublicCommunityPrograms(content);
 
   return (
     <>
       <PageMeta />
-      <section className="relative overflow-hidden">
-        <div aria-hidden className="absolute inset-0 bg-circuit" />
-        <div
-          aria-hidden
-          className="absolute top-[-20%] left-[-10%] size-[36rem] animate-drift rounded-full bg-blue/20 blur-3xl"
-        />
-        <div
-          aria-hidden
-          className="absolute right-[-15%] bottom-[-30%] size-[32rem] animate-drift rounded-full bg-magenta/15 blur-3xl [animation-delay:-8s]"
-        />
-        <Container className="relative flex flex-col items-center py-12 text-center sm:py-16">
-          <picture className="block w-full max-w-4xl">
-            <source
-              type="image/webp"
-              srcSet="/assets/brand/bulcathon-banner-960.webp 960w, /assets/brand/bulcathon-banner-1600.webp 1600w"
-              sizes="(min-width: 1024px) 56rem, 100vw"
+      <Hero content={content} />
+      <StatsStrip content={content} />
+
+      <section aria-labelledby="competitions-heading" className="py-20">
+        <Container>
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+            <SectionHeading
+              id="competitions-heading"
+              eyebrow="Compete"
+              title={`${counts.all} competitions. One day.`}
+              description="Competitions run in parallel, so pick the one that suits you best. Every competition awards a winner and a runner-up."
             />
-            <img
-              src="/assets/brand/bulcathon-banner.jpg"
-              alt=""
-              width={1600}
-              height={900}
-              fetchPriority="high"
-              className="h-auto w-full rounded-[var(--radius-card)] border border-line/60 shadow-[var(--shadow-glow-violet)]"
-            />
-          </picture>
-          <h1 className="mt-10 text-4xl font-bold sm:text-6xl">
-            {event.name} <span className="text-gradient">{event.edition}</span>
-          </h1>
-          <p className="mt-3 font-display text-sm font-semibold tracking-[0.35em] text-fg-muted sm:text-base">
-            {event.slogan}
-          </p>
-          <ul className="mt-6 flex flex-col items-center gap-2 text-fg-muted sm:flex-row sm:gap-6">
-            <li className="flex items-center gap-2">
-              <CalendarClock aria-hidden className="size-4 text-cyan" />
-              {timing.label}
-            </li>
-            <li className="flex items-center gap-2">
-              <MapPin aria-hidden className="size-4 text-cyan" />
-              {event.venue.name}, {event.venue.city}
-            </li>
+            <nav aria-label="Competition categories">
+              <ul className="flex flex-wrap gap-2">
+                {COMPETITION_CATEGORIES.map((category) => {
+                  const Icon = CATEGORY_ICONS[category];
+                  return (
+                    <li key={category}>
+                      <Link
+                        to={`/competitions?category=${category}`}
+                        className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line-strong bg-surface/60 px-4 text-sm font-medium text-fg-muted transition-colors hover:border-cyan/60 hover:text-fg"
+                      >
+                        <Icon aria-hidden className="size-4" />
+                        {CATEGORY_LABELS[category]}
+                        <span className="text-fg-subtle">{counts[category]}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </nav>
+          </div>
+
+          <ul
+            aria-label="All competitions"
+            className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3"
+          >
+            {entries.map((entry) => (
+              <li key={entry.competition.id}>
+                <CompetitionCard
+                  competition={entry.competition}
+                  society={entry.society}
+                  socialTicket={content.socialTicket}
+                  status={entry.status}
+                  availability={entry.availability}
+                />
+              </li>
+            ))}
           </ul>
-          <div className="mt-8 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
-            <ButtonLink to={registerPathFor()} size="lg">
-              Register Now
-            </ButtonLink>
+          <div className="mt-10 flex justify-center">
             <ButtonLink
               to="/competitions"
               variant="secondary"
-              size="lg"
-              trailingIcon={<ArrowRight aria-hidden className="size-5" />}
+              trailingIcon={<ArrowRight aria-hidden className="size-4" />}
             >
-              Explore Competitions
+              Filter all competitions
             </ButtonLink>
           </div>
         </Container>
       </section>
 
-      <section aria-label="Event highlights" className="border-y border-line/60 bg-surface/40">
+      <section aria-labelledby="sessions-heading" className="border-t border-line/60 py-20">
         <Container>
-          <dl className="grid grid-cols-2 divide-line/60 py-8 lg:grid-cols-4 lg:divide-x">
-            {statItems.map((item) => (
-              <div
-                key={item.label}
-                className="flex flex-col-reverse items-center gap-1 p-4 text-center"
-              >
-                <dt className="text-sm text-fg-muted">{item.label}</dt>
-                <dd className="font-display text-3xl font-bold text-fg sm:text-4xl">
-                  {item.value}
-                </dd>
-              </div>
+          <SectionHeading
+            id="sessions-heading"
+            eyebrow="Free entry"
+            title={`${sessions.length} free sessions`}
+            description="Talks and conversations open to everyone attending BULCATHON."
+          />
+          <ul className="mt-10 grid gap-5 md:grid-cols-2">
+            {sessions.map((session) => (
+              <li key={session.id}>
+                <SessionTeaserCard
+                  session={session}
+                  society={findSociety(content, session.societyId)}
+                />
+              </li>
             ))}
-          </dl>
+          </ul>
         </Container>
       </section>
+
+      <section aria-labelledby="societies-heading" className="border-t border-line/60 py-20">
+        <Container>
+          <SectionHeading
+            id="societies-heading"
+            eyebrow="The societies"
+            title="Organized by students, for students"
+          />
+          <div className="mt-10 grid gap-5 lg:grid-cols-[1.1fr_2fr]">
+            {organizer && (
+              <SocietyCard
+                society={organizer}
+                featured
+                competitions={getCompetitionsBySociety(content, organizer.id)}
+                sessions={getSessionsBySociety(content, organizer.id)}
+              />
+            )}
+            <ul className="grid gap-5 sm:grid-cols-2">
+              {collaborators.map((society) => (
+                <li key={society.id}>
+                  <SocietyCard
+                    society={society}
+                    competitions={getCompetitionsBySociety(content, society.id)}
+                    sessions={getSessionsBySociety(content, society.id)}
+                  />
+                </li>
+              ))}
+            </ul>
+          </div>
+        </Container>
+      </section>
+
+      <SocialTicketHighlight content={content} />
+
+      {community.length > 0 && (
+        <section aria-labelledby="community-heading" className="pb-20">
+          <Container>
+            <SectionHeading
+              id="community-heading"
+              eyebrow="Community"
+              title="Beyond the competitions"
+            />
+            <div className="mt-10 space-y-5">
+              {community.map((program) => (
+                <CommunityProgramCard
+                  key={program.id}
+                  program={program}
+                  society={findSociety(content, program.societyId)}
+                />
+              ))}
+            </div>
+          </Container>
+        </section>
+      )}
     </>
   );
 }
