@@ -1,0 +1,125 @@
+import { AFFILIATION_LABELS } from '../feeDisplay';
+import type { RegistrationRecord, SocialEntitlement } from '../registration/types';
+import { REGISTRATION_STATUS_LABELS } from '../registration/types';
+import type { Competition } from '../types';
+import { type CsvColumn, toCsv } from './csv';
+
+const SOCIAL_LABELS: Record<SocialEntitlement, string> = {
+  none: 'No',
+  included: 'Included',
+  included_coverage_unresolved: 'Included (member coverage TBC)',
+  addon: 'Add-on',
+  standalone: 'Standalone ticket',
+};
+
+/** "2026-12-01 14:12" in Asia/Karachi. */
+export function formatPktTimestamp(iso: string): string {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Karachi',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(new Date(iso));
+  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? '';
+  return `${get('year')}-${get('month')}-${get('day')} ${get('hour')}:${get('minute')}`;
+}
+
+const has = (competition: Competition | null, key: string) =>
+  competition?.extraFields.some((field) => field.key === key) ?? false;
+
+/**
+ * Columns for an export. Each competition list includes only the fields that
+ * competition collects. Payment screenshots and student ID images are never
+ * exported; only the transaction ID needed for reconciliation is included.
+ */
+export function exportColumns(competition: Competition | null): CsvColumn<RegistrationRecord>[] {
+  const columns: CsvColumn<RegistrationRecord>[] = [
+    { header: 'Registration ID', value: (r) => r.id },
+    { header: 'Status', value: (r) => REGISTRATION_STATUS_LABELS[r.status] },
+    { header: 'Submitted (PKT)', value: (r) => formatPktTimestamp(r.createdAt) },
+    { header: 'Affiliation', value: (r) => AFFILIATION_LABELS[r.affiliation] },
+    {
+      header: competition?.entry.kind === 'team' ? 'Captain name' : 'Full name',
+      value: (r) => r.participant.fullName,
+    },
+    { header: 'Email', value: (r) => r.participant.email },
+    { header: 'WhatsApp', value: (r) => r.participant.phone },
+    { header: 'University', value: (r) => r.participant.university },
+    { header: 'Department / program', value: (r) => r.participant.department },
+    { header: 'Semester', value: (r) => r.participant.semester },
+    { header: 'Enrollment number', value: (r) => r.participant.enrollmentNumber },
+  ];
+
+  if (competition === null) {
+    columns.push({ header: 'Competition', value: (r) => r.competitionId ?? 'Social ticket only' });
+  }
+
+  if (competition?.entry.kind === 'team') {
+    const pubg = has(competition, 'inGameId');
+    const pitch = has(competition, 'startupName');
+    columns.push(
+      {
+        header: `${competition.entry.unitNoun === 'squad' ? 'Squad' : 'Team'} name`,
+        value: (r) => r.team?.teamName,
+      },
+      { header: 'Team size', value: (r) => (r.team ? r.team.members.length + 1 : 1) },
+      {
+        header: 'Other members (name | WhatsApp | university)',
+        value: (r) =>
+          r.team?.members.map((m) => `${m.name} | ${m.phone} | ${m.university}`).join('; ') ?? '',
+      },
+    );
+    if (pubg) {
+      columns.push(
+        { header: 'Captain in-game ID', value: (r) => r.team?.captainInGameId },
+        {
+          header: 'Member in-game IDs',
+          value: (r) => r.team?.members.map((m) => m.inGameId).join('; '),
+        },
+      );
+    } else {
+      columns.push({
+        header: 'Member emails',
+        value: (r) => r.team?.members.map((m) => m.email).join('; '),
+      });
+    }
+    if (pitch) {
+      columns.push(
+        { header: 'Startup / idea', value: (r) => r.team?.startupName },
+        { header: 'Description', value: (r) => r.team?.startupDescription },
+      );
+    }
+  }
+
+  if (has(competition, 'gamingHandle')) {
+    columns.push({ header: 'In-game handle', value: (r) => r.extras.gamingHandle });
+  }
+  if (has(competition, 'munExperience')) {
+    columns.push(
+      { header: 'Prior MUN experience', value: (r) => r.extras.munExperience },
+      { header: 'Portfolio preference', value: (r) => r.extras.munPortfolioPreference },
+    );
+  }
+
+  columns.push(
+    { header: 'Social ticket', value: (r) => SOCIAL_LABELS[r.socialEntitlement] },
+    { header: 'Amount (PKR)', value: (r) => r.quote.total },
+    { header: 'Transaction ID', value: (r) => r.payment.transactionId },
+  );
+  return columns;
+}
+
+export function exportRegistrationsCsv(
+  records: RegistrationRecord[],
+  competition: Competition | null,
+): string {
+  return toCsv(records, exportColumns(competition));
+}
+
+export function exportFileName(scope: string, now: Date): string {
+  const stamp = formatPktTimestamp(now.toISOString()).replace(/[: ]/g, '-');
+  return `bulcathon-2026-${scope}-${stamp}.csv`;
+}

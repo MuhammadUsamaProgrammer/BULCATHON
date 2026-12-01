@@ -1,0 +1,167 @@
+import { describe, expect, it } from 'vitest';
+import { DEMO_REGISTRATIONS } from '@/data/demoFixtures';
+import { eventContent } from '@/data/eventContent';
+import { record } from '@/tests/registrationFactory';
+import type { Competition, CompetitionId } from '../types';
+import { UTF8_BOM } from './csv';
+import { exportColumns, exportRegistrationsCsv, formatPktTimestamp } from './export';
+import { countByStatus, DEFAULT_QUERY, queryRegistrations } from './registrations';
+import {
+  applySettingsUpdate,
+  isoToKarachiLocal,
+  karachiLocalToIso,
+  settingsFromContent,
+  validateSettingsUpdate,
+} from './settings';
+
+const competition = (id: CompetitionId) =>
+  eventContent.competitions.find((c) => c.id === id) as Competition;
+
+describe('queryRegistrations', () => {
+  it('filters by competition, social-only and status', () => {
+    expect(
+      queryRegistrations(DEMO_REGISTRATIONS, { ...DEFAULT_QUERY, competition: 'ctf' }).total,
+    ).toBe(2);
+    expect(
+      queryRegistrations(DEMO_REGISTRATIONS, { ...DEFAULT_QUERY, competition: 'social' }).total,
+    ).toBe(1);
+    expect(
+      queryRegistrations(DEMO_REGISTRATIONS, {
+        ...DEFAULT_QUERY,
+        status: 'pending_verification',
+      }).items.map((r) => r.status),
+    ).toEqual(['pending_verification', 'pending_verification', 'pending_verification']);
+  });
+
+  it('searches by ID, name, email, phone and team member', () => {
+    const search = (term: string) =>
+      queryRegistrations(DEMO_REGISTRATIONS, { ...DEFAULT_QUERY, search: term }).items.map(
+        (r) => r.id,
+      );
+    expect(search('h3vn6zje')).toEqual(['DEMO-BULC-H3VN6ZJE']);
+    expect(search('Participant 02')).toEqual(['DEMO-BULC-R4TW8PNC']);
+    expect(search('DEMO.PARTICIPANT10@')).toEqual(['DEMO-BULC-W9DK3RFY']);
+    expect(search('0300 0000003')).toEqual(['DEMO-BULC-H3VN6ZJE']);
+    expect(search('Demo Player 6')).toEqual(['DEMO-BULC-M8PX2KQD']);
+  });
+
+  it('sorts and paginates', () => {
+    const page1 = queryRegistrations(DEMO_REGISTRATIONS, {
+      ...DEFAULT_QUERY,
+      sort: 'oldest',
+      pageSize: 4,
+    });
+    expect(page1).toMatchObject({ total: 6, page: 1, pageCount: 2 });
+    expect(page1.items[0]?.id).toBe('DEMO-BULC-7KQ2M9XA');
+    const page2 = queryRegistrations(DEMO_REGISTRATIONS, {
+      ...DEFAULT_QUERY,
+      sort: 'oldest',
+      pageSize: 4,
+      page: 9,
+    });
+    expect(page2.page).toBe(2);
+    expect(page2.items).toHaveLength(2);
+    expect(
+      queryRegistrations(DEMO_REGISTRATIONS, { ...DEFAULT_QUERY, sort: 'amount' }).items[0]?.quote
+        .total,
+    ).toBe(2500);
+  });
+
+  it('returns an empty page for no matches', () => {
+    expect(queryRegistrations(DEMO_REGISTRATIONS, { ...DEFAULT_QUERY, search: 'nobody' })).toEqual({
+      items: [],
+      total: 0,
+      page: 1,
+      pageCount: 1,
+    });
+  });
+
+  it('counts statuses', () => {
+    expect(countByStatus(DEMO_REGISTRATIONS)).toEqual({
+      total: 6,
+      pending_verification: 3,
+      confirmed: 2,
+      rejected: 1,
+    });
+  });
+});
+
+describe('exports', () => {
+  it('formats timestamps in Asia/Karachi', () => {
+    expect(formatPktTimestamp('2026-12-01T09:12:00.000Z')).toBe('2026-12-01 14:12');
+  });
+
+  it('includes only the columns a competition needs', () => {
+    const headers = (id: CompetitionId | null) =>
+      exportColumns(id ? competition(id) : null).map((c) => c.header);
+    expect(headers('pubg-mobile')).toContain('Member in-game IDs');
+    expect(headers('pubg-mobile')).not.toContain('Startup / idea');
+    expect(headers('launchpad-live')).toContain('Startup / idea');
+    expect(headers('launchpad-live')).not.toContain('Member in-game IDs');
+    expect(headers('chess')).toContain('In-game handle');
+    expect(headers('mun')).toContain('Prior MUN experience');
+    expect(headers('ctf')).not.toContain('Team name');
+    expect(headers(null)).toContain('Competition');
+    for (const header of headers('pubg-mobile')) {
+      expect(header).not.toMatch(/screenshot|image|file/i);
+    }
+  });
+
+  it('escapes hostile values and keeps the CSV well-formed', () => {
+    const hostile = record({
+      competitionId: 'ctf',
+      participant: {
+        fullName: '=HYPERLINK("http://example.com","x")',
+        email: 'a@example.com',
+        phone: '+92 300 1111111',
+        university: 'Uni, Lahore',
+        department: 'CS',
+        semester: '5',
+        enrollmentNumber: '',
+      },
+    });
+    const csv = exportRegistrationsCsv([hostile], competition('ctf'));
+    const [, row] = csv.slice(UTF8_BOM.length).split('\r\n');
+    expect(row).toContain(`"'=HYPERLINK(""http://example.com"",""x"")"`);
+    expect(row).toContain(`'+92 300 1111111`);
+    expect(row).toContain('"Uni, Lahore"');
+  });
+});
+
+describe('settings', () => {
+  it('converts between Asia/Karachi local time and ISO', () => {
+    expect(karachiLocalToIso('2026-12-10T23:59')).toBe('2026-12-10T23:59:00+05:00');
+    expect(karachiLocalToIso('not a date')).toBeNull();
+    expect(isoToKarachiLocal('2026-12-10T18:59:00Z')).toBe('2026-12-10T23:59');
+    expect(isoToKarachiLocal(null)).toBe('');
+  });
+
+  it('never allows a cap below existing holds', () => {
+    const update = settingsFromContent(eventContent);
+    update.competitions.ctf = { registrationOpen: true, cap: 5 };
+    expect(validateSettingsUpdate(eventContent, update, (id) => (id === 'ctf' ? 7 : 0))).toEqual({
+      'cap.ctf': '7 entries already hold seats; the cap cannot be lower.',
+    });
+    update.competitions.ctf = { registrationOpen: true, cap: 7 };
+    expect(validateSettingsUpdate(eventContent, update, () => 7)).toEqual({});
+    update.competitions.ctf = { registrationOpen: true, cap: 0 };
+    expect(validateSettingsUpdate(eventContent, update, () => 0)).toHaveProperty(['cap.ctf']);
+  });
+
+  it('applies settings without changing the fee config version', () => {
+    const update = settingsFromContent(eventContent);
+    update.globalOpen = false;
+    update.deadline = '2026-12-10T23:59:00+05:00';
+    update.competitions.chess = { registrationOpen: false, cap: 32 };
+    const next = applySettingsUpdate(eventContent, update);
+    expect(next.registration).toMatchObject({
+      globalOpen: false,
+      deadline: '2026-12-10T23:59:00+05:00',
+      configVersion: 1,
+    });
+    const chess = next.competitions.find((c) => c.id === 'chess');
+    expect(chess?.registrationOpen).toBe(false);
+    expect(chess?.capacity.cap).toBe(32);
+    expect(eventContent.registration.configVersion).toBe(1);
+  });
+});
