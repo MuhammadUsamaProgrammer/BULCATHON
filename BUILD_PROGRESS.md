@@ -10,7 +10,7 @@ Phase 2 begins only after explicit owner approval of Phase 1.
 | Step | Title                                                              | Status      |
 | ---- | ------------------------------------------------------------------ | ----------- |
 | 1.1  | Repository setup and architecture                                  | COMPLETE    |
-| 1.2  | Public website and design system                                   | IN PROGRESS |
+| 1.2  | Public website and design system                                   | COMPLETE    |
 | 1.3  | Registration domain logic and wizard                               | NOT STARTED |
 | 1.4  | Admin frontend and demo integration                                | NOT STARTED |
 | 1.5  | Phase 1 quality assurance and handover (STOP for approval)         | NOT STARTED |
@@ -112,6 +112,66 @@ conflicts; `cn()` now uses `tailwind-merge`.
 
 ### Step 1.2 — Public website and design system
 
-- **Status:** IN PROGRESS
-- **Started:** 2026-12-01
-- **Branch:** `phase/1-frontend` (from checkpoint `d4fec29`)
+- **Status:** COMPLETE
+- **Date:** 2026-12-01
+- **Branch:** `phase/1-frontend` (from checkpoint `d4fec29`; CI action update `3fd9bdd`)
+
+**Implemented**
+
+- Home: hero with banner artwork, organizer line, date/venue chips, Register Now and
+  Explore Competitions CTAs, countdown only for a confirmed start time (live / ended
+  states instead of negative numbers); derived stats strip; category chips linking to
+  filtered listings; all 11 competition cards; two Free Entry session teasers;
+  organizer and collaborator society strip; social ticket highlight with
+  config-derived prices; RIZQ Little Stars block only when confirmed and visible.
+- Competitions: All / Tech / Creative / Business / Debate / Gaming toggle filters with
+  counts, URL-synced category, search, live result summary, empty state with reset.
+- Competition cards: icon, category badge, society credit with neutral monogram,
+  summary, entry format, winner prize, BULC / outsider fees with social notes and fee
+  basis, demo-labelled seat meter for capped competitions, closed / sold-out labels.
+- Shared detail template for all 11 slugs: breadcrumb, badges, tagline, society
+  credit, five content sections with "Details coming soon", key facts (entry and team
+  size, duration, seats, fees, prizes, award basis), RIZQ package with disclaimer,
+  Gaming Arena cross-links, and a register CTA that is disabled with a stated reason
+  when closed or sold out.
+- Sessions (reusable speaker card, "Speakers to be announced"), Societies (organizer
+  and collaborators, description placeholders, linked activities, links only when
+  supplied), FAQ & Contact (accessible accordion, token-resolved prices, `#contact`
+  with "Coming soon" contact cards).
+- Domain: fee and prize display descriptions, registration status rules, category
+  parsing and search matching. UI: Accordion, category tones, 44 px header targets.
+
+**Gate results** (all run on 2026-12-01)
+
+| Check          | Command                                                                                      | Result                                                     |
+| -------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Formatting     | `npm run format:check`                                                                       | Pass                                                       |
+| Lint           | `npm run lint`                                                                               | Pass, 0 problems                                           |
+| Types          | `npm run typecheck`                                                                          | Pass                                                       |
+| Tests          | `npm test`                                                                                   | 13 files, 134 tests passed                                 |
+| Build          | `npm run build`                                                                              | Pass                                                       |
+| Browser sweep  | Playwright + Chrome on `vite preview`: 18 routes (all 11 details) × 320/375/768/1024/1440 px | No horizontal overflow, one H1 per page, no console errors |
+| Reduced motion | Same, with `prefers-reduced-motion: reduce`                                                  | Ambient animations collapse to ~0 s                        |
+
+Verified by tests: filters return Tech 4, Creative 1, Business 1, Debate 1, Gaming 4
+and All 11 with no duplicate cards and focus kept on the pressed filter; deep links
+and invalid-category fallback; every detail route renders with the correct register
+deep link; "Details coming soon" for missing sections; sold-out, closed and
+globally closed CTAs are disabled with reasons; countdown hidden while the date is
+TBC and shown once confirmed; RIZQ Little Stars hidden until confirmed; no `#`,
+empty or unnamed links on any public route; FAQ accordion state and resolved prices.
+
+**Issues found and fixed during the step**
+
+- Detail pages overflowed at 320 px (grid track sized to min-content) — fixed with
+  `minmax(0,1fr)` columns.
+- Header logo (28 px) and desktop nav links (33 px) were below 44 px — enlarged.
+- Card link accessible names lost a space ("View detailsfor …") — explicit labels now.
+
+**Limitations / carried forward**
+
+- Seat counts are demo values from the mock service; registrations feed them in 1.3.
+- Inline links inside sentences stay text-sized (exempt from target-size guidance).
+- Society logos, descriptions and links are placeholders until supplied (Q8).
+
+**Next step:** 1.3 — Registration domain logic and wizard.
