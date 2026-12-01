@@ -11,7 +11,7 @@ Phase 2 begins only after explicit owner approval of Phase 1.
 | ---- | ------------------------------------------------------------------ | ----------- |
 | 1.1  | Repository setup and architecture                                  | COMPLETE    |
 | 1.2  | Public website and design system                                   | COMPLETE    |
-| 1.3  | Registration domain logic and wizard                               | NOT STARTED |
+| 1.3  | Registration domain logic and wizard                               | IN PROGRESS |
 | 1.4  | Admin frontend and demo integration                                | NOT STARTED |
 | 1.5  | Phase 1 quality assurance and handover (STOP for approval)         | NOT STARTED |
 | 2.1  | Confirm production decisions and set up development infrastructure | NOT STARTED |
@@ -175,3 +175,9 @@ empty or unnamed links on any public route; FAQ accordion state and resolved pri
 - Society logos, descriptions and links are placeholders until supplied (Q8).
 
 **Next step:** 1.3 — Registration domain logic and wizard.
+
+### Step 1.3 — Registration domain logic and wizard
+
+- **Status:** IN PROGRESS
+- **Started:** 2026-12-01
+- **Branch:** `phase/1-frontend` (from checkpoint `2547b57`)
