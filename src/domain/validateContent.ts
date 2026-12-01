@@ -1,0 +1,422 @@
+import { resolveContentTokens } from './content';
+import { parseTimestamp } from './eventDate';
+import type { AffiliationFee, Competition, EventContent, SocialLink } from './types';
+import { AFFILIATIONS, COMPETITION_CATEGORIES } from './types';
+
+export interface ContentIssue {
+  /** Dotted path to the offending value, e.g. `competitions[ctf].fee.bulc.amount`. */
+  path: string;
+  message: string;
+}
+
+const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** Sanity ceiling for a single fee; anything above is almost certainly a typo. */
+const MAX_REASONABLE_FEE = 100_000;
+const MAX_TEAM_SIZE = 10;
+const TEAM_FEE_BASES: Competition['fee']['basis'][] = ['per_team', 'per_squad'];
+
+function isNonNegativeInteger(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0;
+}
+
+function isPositiveInteger(value: unknown): value is number {
+  return isNonNegativeInteger(value) && value > 0;
+}
+
+function isHttpsUrl(value: string): boolean {
+  try {
+    return new URL(value).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+function findDuplicates<T>(values: T[]): T[] {
+  const seen = new Set<T>();
+  const duplicates = new Set<T>();
+  for (const value of values) {
+    if (seen.has(value)) duplicates.add(value);
+    seen.add(value);
+  }
+  return [...duplicates];
+}
+
+function checkLinks(links: SocialLink[], path: string, issues: ContentIssue[]) {
+  links.forEach((link, index) => {
+    if (!isHttpsUrl(link.url)) {
+      issues.push({ path: `${path}[${index}].url`, message: 'Links must be absolute https URLs.' });
+    }
+  });
+}
+
+function checkFee(fee: AffiliationFee, path: string, issues: ContentIssue[]) {
+  if (!isNonNegativeInteger(fee.amount)) {
+    issues.push({
+      path: `${path}.amount`,
+      message: 'Fee must be a non-negative integer PKR amount.',
+    });
+  } else if (fee.amount > MAX_REASONABLE_FEE) {
+    issues.push({ path: `${path}.amount`, message: `Fee exceeds ${MAX_REASONABLE_FEE} PKR.` });
+  }
+}
+
+function checkCompetition(
+  competition: Competition,
+  societyIds: Set<string>,
+  issues: ContentIssue[],
+) {
+  const base = `competitions[${competition.id}]`;
+
+  if (!SLUG_PATTERN.test(competition.id)) {
+    issues.push({ path: `${base}.id`, message: 'ID must be a lowercase kebab-case slug.' });
+  }
+  if (competition.slug !== competition.id) {
+    issues.push({ path: `${base}.slug`, message: 'Slug must equal the competition ID.' });
+  }
+  if (!competition.name.trim() || !competition.shortName.trim()) {
+    issues.push({ path: `${base}.name`, message: 'Name and short name are required.' });
+  }
+  if (!COMPETITION_CATEGORIES.includes(competition.category)) {
+    issues.push({
+      path: `${base}.category`,
+      message: `Unknown category "${competition.category}".`,
+    });
+  }
+  if (!societyIds.has(competition.societyId)) {
+    issues.push({
+      path: `${base}.societyId`,
+      message: `References unknown society "${competition.societyId}".`,
+    });
+  }
+
+  // Entry format and fee basis must agree.
+  const { entry, fee } = competition;
+  const isTeamBasis = TEAM_FEE_BASES.includes(fee.basis);
+  if (entry.kind === 'team') {
+    if (!isPositiveInteger(entry.minMembers) || !isPositiveInteger(entry.maxMembers)) {
+      issues.push({ path: `${base}.entry`, message: 'Team sizes must be positive integers.' });
+    } else if (entry.minMembers > entry.maxMembers) {
+      issues.push({ path: `${base}.entry`, message: 'Minimum team size exceeds maximum.' });
+    } else if (entry.maxMembers > MAX_TEAM_SIZE) {
+      issues.push({ path: `${base}.entry`, message: `Team size exceeds ${MAX_TEAM_SIZE}.` });
+    }
+    if (!isTeamBasis) {
+      issues.push({
+        path: `${base}.fee.basis`,
+        message: 'Team entries need a per-team fee basis.',
+      });
+    }
+  } else if (isTeamBasis) {
+    issues.push({
+      path: `${base}.fee.basis`,
+      message: 'Individual entries cannot use a per-team fee basis.',
+    });
+  }
+
+  for (const affiliation of AFFILIATIONS) {
+    const affiliationFee = fee[affiliation];
+    checkFee(affiliationFee, `${base}.fee.${affiliation}`, issues);
+    if (entry.kind === 'individual' && affiliationFee.socialCoverage !== 'registrant') {
+      issues.push({
+        path: `${base}.fee.${affiliation}.socialCoverage`,
+        message: 'Individual entries must cover the registrant.',
+      });
+    }
+  }
+
+  // Prizes count once per entry; cash amounts must be positive integers.
+  const { winner, runnerUp, additional } = competition.prizes;
+  for (const [key, award] of [
+    ['winner', winner],
+    ['runnerUp', runnerUp],
+  ] as const) {
+    if (!isPositiveInteger(award.amount)) {
+      issues.push({
+        path: `${base}.prizes.${key}.amount`,
+        message: 'Cash prizes must be positive integers.',
+      });
+    }
+  }
+  if (isPositiveInteger(winner.amount) && isPositiveInteger(runnerUp.amount)) {
+    if (runnerUp.amount > winner.amount) {
+      issues.push({ path: `${base}.prizes`, message: 'Runner-up prize exceeds winner prize.' });
+    }
+  }
+  additional.forEach((award, index) => {
+    if (award.amount !== null && !isPositiveInteger(award.amount)) {
+      issues.push({
+        path: `${base}.prizes.additional[${index}].amount`,
+        message: 'Additional cash awards must be positive integers or null.',
+      });
+    }
+  });
+  if (competition.prizes.opportunityPackage) {
+    const { providedBy } = competition.prizes.opportunityPackage;
+    if (!societyIds.has(providedBy)) {
+      issues.push({
+        path: `${base}.prizes.opportunityPackage.providedBy`,
+        message: `References unknown society "${providedBy}".`,
+      });
+    }
+  }
+
+  // Capacity.
+  const { cap, unit } = competition.capacity;
+  if (cap !== null && !isPositiveInteger(cap)) {
+    issues.push({
+      path: `${base}.capacity.cap`,
+      message: 'Seat cap must be a positive integer or null.',
+    });
+  }
+  if (entry.kind === 'team' && unit !== 'teams') {
+    issues.push({
+      path: `${base}.capacity.unit`,
+      message: 'Team formats must count capacity in teams.',
+    });
+  }
+  if (entry.kind === 'individual' && unit !== 'participants') {
+    issues.push({
+      path: `${base}.capacity.unit`,
+      message: 'Individual formats must count capacity in participants.',
+    });
+  }
+
+  // Judging weights, when supplied, must add up to 100%.
+  competition.sections.judging?.forEach((block, index) => {
+    if (block.weights) {
+      const sum = block.weights.reduce((total, weight) => total + weight.percent, 0);
+      if (sum !== 100) {
+        issues.push({
+          path: `${base}.sections.judging[${index}].weights`,
+          message: `Judging weights add up to ${sum}%, expected 100%.`,
+        });
+      }
+    }
+  });
+
+  const duplicateFields = findDuplicates(competition.extraFields.map((field) => field.key));
+  if (duplicateFields.length > 0) {
+    issues.push({
+      path: `${base}.extraFields`,
+      message: `Duplicate extra fields: ${duplicateFields.join(', ')}.`,
+    });
+  }
+}
+
+/**
+ * Validates canonical event content and returns every problem found.
+ * An empty array means the content is internally consistent.
+ */
+export function validateEventContent(content: EventContent): ContentIssue[] {
+  const issues: ContentIssue[] = [];
+
+  // Societies.
+  const societyIds = new Set(content.societies.map((society) => society.id));
+  for (const duplicate of findDuplicates(content.societies.map((society) => society.id))) {
+    issues.push({ path: 'societies', message: `Duplicate society ID "${duplicate}".` });
+  }
+  const organizers = content.societies.filter((society) => society.role === 'organizer');
+  if (organizers.length !== 1) {
+    issues.push({ path: 'societies', message: 'Exactly one organizer society is required.' });
+  }
+  if (organizers[0] && organizers[0].id !== content.event.organizerId) {
+    issues.push({
+      path: 'event.organizerId',
+      message: 'Event organizer must reference the organizer society.',
+    });
+  }
+  content.societies.forEach((society) => {
+    checkLinks(society.links, `societies[${society.id}].links`, issues);
+  });
+
+  // Competitions.
+  for (const duplicate of findDuplicates(
+    content.competitions.map((competition) => competition.id),
+  )) {
+    issues.push({ path: 'competitions', message: `Duplicate competition ID "${duplicate}".` });
+  }
+  for (const competition of content.competitions) {
+    checkCompetition(competition, societyIds, issues);
+  }
+
+  // Sessions.
+  for (const duplicate of findDuplicates(content.sessions.map((session) => session.id))) {
+    issues.push({ path: 'sessions', message: `Duplicate session ID "${duplicate}".` });
+  }
+  for (const session of content.sessions) {
+    if (!societyIds.has(session.societyId)) {
+      issues.push({
+        path: `sessions[${session.id}].societyId`,
+        message: `References unknown society "${session.societyId}".`,
+      });
+    }
+    if (session.speakersConfirmed && session.speakers.length === 0) {
+      issues.push({
+        path: `sessions[${session.id}].speakers`,
+        message: 'Speakers are marked confirmed but none are listed.',
+      });
+    }
+  }
+  for (const program of content.community) {
+    if (!societyIds.has(program.societyId)) {
+      issues.push({
+        path: `community[${program.id}].societyId`,
+        message: `References unknown society "${program.societyId}".`,
+      });
+    }
+    if (program.visible && !program.confirmed) {
+      issues.push({
+        path: `community[${program.id}].visible`,
+        message: 'Unconfirmed community programmes must stay hidden.',
+      });
+    }
+  }
+
+  // Clash groups.
+  const competitionIds = new Set<string>(content.competitions.map((competition) => competition.id));
+  for (const duplicate of findDuplicates(content.clashGroups.map((group) => group.id))) {
+    issues.push({ path: 'clashGroups', message: `Duplicate clash group ID "${duplicate}".` });
+  }
+  for (const group of content.clashGroups) {
+    for (const id of group.competitionIds) {
+      if (!competitionIds.has(id)) {
+        issues.push({
+          path: `clashGroups[${group.id}]`,
+          message: `References unknown competition "${id}".`,
+        });
+      }
+    }
+    for (const duplicate of findDuplicates(group.competitionIds)) {
+      issues.push({
+        path: `clashGroups[${group.id}]`,
+        message: `Lists competition "${duplicate}" more than once.`,
+      });
+    }
+  }
+
+  // Social ticket pricing.
+  for (const affiliation of AFFILIATIONS) {
+    if (!isNonNegativeInteger(content.socialTicket.standalone[affiliation])) {
+      issues.push({
+        path: `socialTicket.standalone.${affiliation}`,
+        message: 'Social ticket price must be a non-negative integer.',
+      });
+    }
+  }
+  if (!isNonNegativeInteger(content.socialTicket.bulcAddOn)) {
+    issues.push({
+      path: 'socialTicket.bulcAddOn',
+      message: 'Social add-on price must be a non-negative integer.',
+    });
+  }
+
+  // Event date.
+  const { date } = content.event;
+  if (date.proposedDate !== null && !/^\d{4}-\d{2}-\d{2}$/.test(date.proposedDate)) {
+    issues.push({ path: 'event.date.proposedDate', message: 'Proposed date must be YYYY-MM-DD.' });
+  }
+  for (const key of ['startsAt', 'endsAt'] as const) {
+    if (date[key] !== null && !parseTimestamp(date[key])) {
+      issues.push({
+        path: `event.date.${key}`,
+        message: 'Timestamps must be ISO-8601 with an explicit offset.',
+      });
+    }
+  }
+  const startsAt = parseTimestamp(date.startsAt);
+  const endsAt = parseTimestamp(date.endsAt);
+  if (startsAt && endsAt && endsAt <= startsAt) {
+    issues.push({ path: 'event.date.endsAt', message: 'End time must be after start time.' });
+  }
+
+  // Contact details: real destinations only.
+  const { contact } = content.event;
+  if (contact.email !== null && !EMAIL_PATTERN.test(contact.email)) {
+    issues.push({ path: 'event.contact.email', message: 'Contact email is not a valid address.' });
+  }
+  if (contact.instagram) {
+    checkLinks([contact.instagram], 'event.contact.instagram', issues);
+  }
+
+  // Registration and payment settings.
+  const { registration, payment } = content;
+  if (registration.deadline !== null && !parseTimestamp(registration.deadline)) {
+    issues.push({
+      path: 'registration.deadline',
+      message: 'Deadline must be ISO-8601 with an explicit offset.',
+    });
+  }
+  if (!isPositiveInteger(registration.configVersion)) {
+    issues.push({
+      path: 'registration.configVersion',
+      message: 'Config version must be a positive integer.',
+    });
+  }
+  if (registration.liveRegistrationEnabled && payment.methods.length === 0) {
+    issues.push({
+      path: 'registration.liveRegistrationEnabled',
+      message: 'Live registration cannot be enabled without approved payment methods.',
+    });
+  }
+  if (!isPositiveInteger(payment.evidence.maxFileBytes)) {
+    issues.push({
+      path: 'payment.evidence.maxFileBytes',
+      message: 'Maximum file size must be positive.',
+    });
+  }
+  if (
+    payment.evidence.allowedMimeTypes.length === 0 ||
+    payment.evidence.allowedMimeTypes.some((type) => !type.startsWith('image/'))
+  ) {
+    issues.push({
+      path: 'payment.evidence.allowedMimeTypes',
+      message: 'Payment evidence must allow one or more image types only.',
+    });
+  }
+  payment.methods.forEach((method, index) => {
+    if (!method.accountTitle.trim() || !method.accountNumber.trim()) {
+      issues.push({
+        path: `payment.methods[${index}]`,
+        message: 'Payment methods need an account title and number.',
+      });
+    }
+  });
+
+  // FAQs: unique IDs and fully resolvable tokens.
+  for (const duplicate of findDuplicates(content.faqs.map((faq) => faq.id))) {
+    issues.push({ path: 'faqs', message: `Duplicate FAQ ID "${duplicate}".` });
+  }
+  for (const faq of content.faqs) {
+    faq.answer.forEach((paragraph, index) => {
+      if (/\{\{.*?\}\}/.test(resolveContentTokens(paragraph, content))) {
+        issues.push({
+          path: `faqs[${faq.id}].answer[${index}]`,
+          message: 'Answer contains an unknown {{token}}.',
+        });
+      }
+    });
+  }
+
+  return issues;
+}
+
+export class InvalidContentError extends Error {
+  readonly issues: ContentIssue[];
+
+  constructor(issues: ContentIssue[]) {
+    super(
+      `Event content failed validation:\n${issues.map((issue) => `- ${issue.path}: ${issue.message}`).join('\n')}`,
+    );
+    this.name = 'InvalidContentError';
+    this.issues = issues;
+  }
+}
+
+/** Throws `InvalidContentError` if the content has any issue. */
+export function assertValidEventContent(content: EventContent): void {
+  const issues = validateEventContent(content);
+  if (issues.length > 0) {
+    throw new InvalidContentError(issues);
+  }
+}
