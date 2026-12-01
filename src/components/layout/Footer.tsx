@@ -20,7 +20,7 @@ export function Footer() {
   const hasContact = Boolean(email || whatsapp || instagram);
 
   return (
-    <footer className="relative mt-24 border-t border-line/80 bg-canvas-alt/40">
+    <footer className="relative mt-24 border-t border-line/80 bg-canvas-alt/40 print:hidden">
       <div aria-hidden className="absolute inset-x-0 top-0 h-px bg-brand opacity-60" />
       <Container className="grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-4">
         <div className="space-y-4 sm:col-span-2 lg:col-span-1">

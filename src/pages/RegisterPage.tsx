@@ -1,31 +1,48 @@
 import { useSearchParams } from 'react-router';
+import { DemoScenarioPanel } from '@/components/registration/DemoScenarioPanel';
+import { RegistrationWizard } from '@/components/registration/RegistrationWizard';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { PageMeta } from '@/components/layout/PageMeta';
 import { Container } from '@/components/ui/Container';
 import { Notice } from '@/components/ui/Notice';
 import { findCompetitionBySlug } from '@/domain/content';
 import { useEventContent } from '@/hooks/useEventContent';
+import { useServices } from '@/hooks/useServices';
 
 export function RegisterPage() {
   const { content } = useEventContent();
+  const { demo } = useServices();
   const [searchParams] = useSearchParams();
-  // Invalid or unknown query values fall back to no preselection.
+  // Query values are validated; unknown values fall back to no preselection.
   const preselected = findCompetitionBySlug(content, searchParams.get('competition'));
+  const preselectSocial = searchParams.get('mode') === 'social';
+  const wizardKey = `${preselected?.id ?? ''}|${preselectSocial}`;
 
   return (
     <>
-      <PageMeta title="Register" description="Register for BULCATHON 2026." />
-      <PageHeader eyebrow="Registration" title="Register" />
-      <Container className="space-y-4 py-12">
-        <Notice tone="demo" title="Demo build">
-          This is a demonstration. Do not enter real personal or payment information.
-        </Notice>
-        {preselected && (
-          <p className="text-fg-muted">
-            Selected competition: <span className="font-semibold text-fg">{preselected.name}</span>
-          </p>
+      <PageMeta
+        title="Register"
+        description="Register for a BULCATHON 2026 competition or the social."
+      />
+      <PageHeader
+        eyebrow="Registration"
+        title="Register"
+        description="One registration covers one competition (with its social ticket where applicable) or a standalone social ticket."
+        className="print:hidden"
+      />
+      <Container className="space-y-8 py-10">
+        {!content.registration.liveRegistrationEnabled && (
+          <Notice tone="demo" title="Demo registration" className="print:hidden">
+            This is a demonstration. Do not enter real personal or payment information — use the
+            synthetic sample buttons instead. Nothing you enter leaves this browser tab.
+          </Notice>
         )}
-        <p className="text-fg-muted">The registration form is coming soon.</p>
+        <RegistrationWizard
+          key={wizardKey}
+          preselectedCompetitionId={preselected?.id ?? null}
+          preselectSocial={preselectSocial && !preselected}
+        />
+        {demo && <DemoScenarioPanel demo={demo} />}
       </Container>
     </>
   );

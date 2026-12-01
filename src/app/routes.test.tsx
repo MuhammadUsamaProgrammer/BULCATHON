@@ -64,12 +64,14 @@ describe('application routes', () => {
 
   it('preselects a valid competition from the query string and ignores invalid ones', async () => {
     const first = renderApp('/register?competition=vibe-coding');
-    expect(await screen.findByText('Vibe Coding Web Dev Competition')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Registering for Vibe Coding Web Dev Competition'),
+    ).toBeInTheDocument();
     first.unmount();
 
     const { unmount } = renderApp('/register?competition=%3Cscript%3E');
     await screen.findAllByRole('heading', { level: 1, name: 'Register' });
-    expect(screen.queryByText(/Selected competition/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Registering for/)).not.toBeInTheDocument();
     unmount();
   });
 

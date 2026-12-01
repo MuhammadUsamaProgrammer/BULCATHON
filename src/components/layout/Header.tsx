@@ -48,7 +48,7 @@ export function Header() {
   return (
     <header
       className={cn(
-        'sticky top-0 z-40 border-b transition-colors duration-300',
+        'sticky top-0 z-40 border-b transition-colors duration-300 print:hidden',
         scrolled || isOpen
           ? 'border-line/80 bg-canvas/85 backdrop-blur-xl'
           : 'border-transparent bg-canvas/40 backdrop-blur-sm',

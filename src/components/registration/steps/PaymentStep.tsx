@@ -1,0 +1,114 @@
+import { Wand2 } from 'lucide-react';
+import { Button } from '@/components/ui/Button';
+import { ImageFileField, TextField } from '@/components/ui/form';
+import { Notice } from '@/components/ui/Notice';
+import { formatPKR } from '@/domain/money';
+import type { StepProps } from './types';
+
+function demoTransactionId(): string {
+  const digits = Array.from(crypto.getRandomValues(new Uint8Array(6)), (byte) => byte % 10).join(
+    '',
+  );
+  return `DEMO-TXN-${digits}`;
+}
+
+/**
+ * Phase 1 mock payment screen. Real account details are rendered only when
+ * organizers publish them; until then the screen says so and asks for
+ * synthetic values. The screenshot never leaves the browser.
+ */
+export function PaymentStep({
+  content,
+  draft,
+  errors,
+  dispatch,
+  amount,
+  screenshot,
+  onScreenshotChange,
+}: StepProps & {
+  amount: number;
+  screenshot: File | null;
+  onScreenshotChange: (file: File | null) => void;
+}) {
+  const { methods, evidence, refundPolicy } = content.payment;
+  const maxMb = Math.round((evidence.maxFileBytes / (1024 * 1024)) * 10) / 10;
+
+  return (
+    <div className="space-y-6">
+      <Notice tone="demo" title="Mock payment — do not transfer money">
+        This demo does not accept payments. Use synthetic values below. Nothing is sent to any
+        server.
+      </Notice>
+
+      <div className="rounded-xl border border-line bg-surface-2/60 p-5">
+        <p className="text-sm text-fg-muted">Amount due</p>
+        <p className="font-display text-3xl font-bold text-fg">{formatPKR(amount)}</p>
+      </div>
+
+      <section aria-labelledby="payment-methods-heading" className="space-y-3">
+        <h3 id="payment-methods-heading" className="font-semibold text-fg">
+          Payment details
+        </h3>
+        {methods.length > 0 ? (
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {methods.map((method) => (
+              <li
+                key={`${method.kind}-${method.accountNumber}`}
+                className="rounded-xl border border-line p-4"
+              >
+                <p className="font-medium text-fg">{method.label}</p>
+                {method.bankName && <p className="text-sm text-fg-muted">{method.bankName}</p>}
+                <p className="text-sm text-fg-muted">Account title: {method.accountTitle}</p>
+                <p className="text-sm text-fg-muted">Account number: {method.accountNumber}</p>
+                {method.instructions && (
+                  <p className="mt-2 text-sm text-fg-subtle">{method.instructions}</p>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-fg-muted">
+            Bank, JazzCash or Easypaisa details will be published by the organizers when
+            registration opens.
+          </p>
+        )}
+        <p className="text-sm text-fg-subtle">
+          Refund policy: {refundPolicy ?? 'to be announced by the organizers.'}
+        </p>
+      </section>
+
+      <div className="space-y-5">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:gap-3">
+          <TextField
+            path="payment.transactionId"
+            label="Transaction ID"
+            value={draft.transactionId}
+            onValueChange={(value) => dispatch({ type: 'setTransactionId', value })}
+            error={errors['payment.transactionId']}
+            hint="6–40 letters, numbers or hyphens."
+            autoComplete="off"
+            className="min-w-0 flex-1"
+          />
+          <Button
+            variant="ghost"
+            size="sm"
+            className="self-start sm:mb-6 sm:self-auto"
+            onClick={() => dispatch({ type: 'setTransactionId', value: demoTransactionId() })}
+            leadingIcon={<Wand2 aria-hidden className="size-4" />}
+          >
+            Use a synthetic ID
+          </Button>
+        </div>
+        <ImageFileField
+          path="payment.screenshot"
+          label="Payment screenshot"
+          accept={evidence.allowedMimeTypes.join(',')}
+          file={screenshot}
+          onChange={onScreenshotChange}
+          error={errors['payment.screenshot']}
+          hint={`JPEG, PNG or WebP, up to ${maxMb} MB. Use any non-sensitive test image — it stays on your device.`}
+        />
+      </div>
+    </div>
+  );
+}

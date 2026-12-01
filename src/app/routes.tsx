@@ -6,7 +6,6 @@ import { CompetitionsPage } from '@/pages/CompetitionsPage';
 import { FAQContactPage } from '@/pages/FAQContactPage';
 import { HomePage } from '@/pages/HomePage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
-import { RegisterPage } from '@/pages/RegisterPage';
 import { SessionsPage } from '@/pages/SessionsPage';
 import { SocietiesPage } from '@/pages/SocietiesPage';
 import { RouteErrorBoundary } from './RouteErrorBoundary';
@@ -31,7 +30,13 @@ export const routes: RouteObject[] = [
           { path: 'competitions/:slug', element: <CompetitionDetailPage /> },
           { path: 'sessions', element: <SessionsPage /> },
           { path: 'societies', element: <SocietiesPage /> },
-          { path: 'register', element: <RegisterPage /> },
+          {
+            // The wizard is split out so public pages load without it.
+            path: 'register',
+            lazy: async () => ({
+              Component: (await import('@/pages/RegisterPage')).RegisterPage,
+            }),
+          },
           { path: 'faq', element: <FAQContactPage /> },
           { path: '*', element: <NotFoundPage /> },
         ],
