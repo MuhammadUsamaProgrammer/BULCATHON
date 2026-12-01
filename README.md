@@ -12,10 +12,11 @@ administration.
 
 ## Project status
 
-- **Phase 1 (complete, awaiting owner approval):** complete frontend with mock
-  data and demo workflows. No backend, database, payment or email integration.
+- **Phase 1 (complete, merged into `main`):** complete frontend with mock data
+  and demo workflows. No backend, database, payment or email integration.
   See the [Phase 1 QA report](docs/PHASE1_QA_REPORT.md).
-- **Phase 2 (not started):** Firebase backend integration, after Phase 1 approval.
+- **Phase 2 (not started):** Firebase backend integration, once the owner
+  authorizes it.
 
 See [BUILD_PROGRESS.md](BUILD_PROGRESS.md) for step-by-step status and
 [DECISIONS.md](DECISIONS.md) for decisions and open questions.

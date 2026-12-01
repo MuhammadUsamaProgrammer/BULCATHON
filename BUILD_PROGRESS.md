@@ -375,3 +375,11 @@ approves Phase 1 and authorizes Phase 2.
 | CSP sweep of 11 routes plus an image preview                                          | No CSP violations or console errors; `blob:` previews load                     |
 | Response headers                                                                      | CSP on every response; immutable cache only on hashed assets; brand images 1 h |
 | Social tags                                                                           | Absolute URLs when a site origin is known; relative otherwise                  |
+
+### Phase 1 merge into `main`
+
+- **Date:** 2026-12-01
+- **Owner decision:** merge Phase 1 into `main` so Vercel's production branch
+  serves the test build. Phase 2 remains not started until authorized.
+- **Method:** pull request from `phase/1-frontend`, merged by fast-forward so all
+  step commits keep their SHAs and author.

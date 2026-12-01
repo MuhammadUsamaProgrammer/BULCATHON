@@ -15,6 +15,7 @@ confirmed stay `null` / unconfirmed in configuration and are shown as
 | R4  | Commits follow Conventional Commits. Every numbered step ends with a verified checkpoint commit pushed to `origin`.                                                                                              | 2026-12-01 | Confirmed        |
 | R5  | Line endings normalized to LF via `.gitattributes`.                                                                                                                                                              | 2026-12-01 | Confirmed        |
 | R6  | Private planning documents and local tool workspace files are excluded via the local-only `.git/info/exclude` (also passed to Prettier as an ignore file); they are never tracked in this public repository.     | 2026-12-01 | Confirmed        |
+| R7  | Owner approved merging Phase 1 into `main` for test hosting on Vercel. Merged by fast-forward through a pull request so every step commit keeps its SHA and author. Phase 2 has not been authorized yet.         | 2026-12-01 | Confirmed        |
 
 ## Technical decisions (Phase 1)
 
