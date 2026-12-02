@@ -481,3 +481,48 @@ R1 foundations and home preview (stop for owner visual approval) → R2 home and
 shared layout → R3 remaining public pages → R4 registration → R5 admin → R6
 polish, regression and handover. Each checkpoint: checks, rendered review,
 commit, push, CI verification.
+
+### R1 — Design foundations and representative preview
+
+- **Status:** AWAITING OWNER APPROVAL (implemented, tested and pushed; R2 does not
+  start until the owner approves the visual direction)
+- **Date:** 2026-12-02
+- **Direction:** "Festival Editorial" (DECISIONS D1–D8, `docs/DESIGN_SYSTEM.md`).
+  Two directions were prototyped as static first-screen comps and compared at
+  1440 px before implementation; only the chosen one was built.
+
+#### Implemented
+
+- Token system in `src/styles/index.css`: paper canvas, brand ink, one blue
+  action colour, category fills, status colours, radii, shadows, motion; an
+  `on-ink` scope for dark brand sections; the `notch` signature shape. Phase 1
+  names are kept as aliases and the gradient/glow/circuit utilities are
+  neutralized until R6 removes them.
+- Typography: Bricolage Grotesque (display) replaces Space Grotesk; Inter kept.
+- Shared foundations: Button, Card, Badge, SectionHeading (+ Eyebrow),
+  Container, form fields and choice cards, Notice, filter chips, fee table.
+- Header (ink, cyan active marker), footer (brand-ink block), preview notice,
+  text wordmark and a `Tagline` component (brand-coloured full stops).
+- Home preview: poster hero with the intact banner and category blocks; stats
+  band with the prize pool as focal figure; editorial competitions intro;
+  competition cards with original artwork for all 11 competitions; distinct
+  ink and amber feature panels for the two free sessions.
+- Removed decorative blobs, circuit overlays and gradient panels site-wide.
+- Societies, social and community sections, and the other public, registration
+  and admin pages, inherit the new tokens; their full redesign follows in R2–R5.
+
+#### Verification
+
+| Check                                                            | Result                                                                                                                     |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Format, lint, type-check                                         | Pass                                                                                                                       |
+| Unit / integration tests                                         | 301 passed                                                                                                                 |
+| Production build                                                 | Pass. Main chunk 509 kB raw (baseline 494 kB), now just over Vite's 500 kB advisory warning; code splitting reviewed in R6 |
+| End-to-end (journeys, scenarios, axe A/AA, overflow 320–1440 px) | 33 passed                                                                                                                  |
+| Home overflow at 320, 375, 390, 768, 1024, 1440, 1920 px         | None                                                                                                                       |
+| Keyboard focus on ink header and hero                            | Visible 2 px outline on every stop                                                                                         |
+| Rendered review                                                  | Home at 1440, 768, 390 px; registration and admin at 1440 px                                                               |
+
+Test change: the reduced-motion end-to-end check now targets the new entrance
+animations (`.animate-rise`, `.animate-settle`) because the ambient drifting
+blobs it previously checked were removed; the assertion is unchanged.
