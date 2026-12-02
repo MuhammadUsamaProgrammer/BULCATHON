@@ -24,15 +24,15 @@ Phase 2 begins only after explicit owner approval of Phase 1.
 
 ### UI redesign (visual amendment, between Phase 1 and Phase 2)
 
-| Checkpoint | Title                                         | Status      |
-| ---------- | --------------------------------------------- | ----------- |
-| R0         | Audit and baseline                            | COMPLETE    |
-| R1         | Design foundations and representative preview | NOT STARTED |
-| R2         | Complete home page and shared public layout   | NOT STARTED |
-| R3         | Remaining public pages                        | NOT STARTED |
-| R4         | Registration wizard                           | NOT STARTED |
-| R5         | Admin and operational states                  | NOT STARTED |
-| R6         | Final polish, regression and handover         | NOT STARTED |
+| Checkpoint | Title                                         | Status                         |
+| ---------- | --------------------------------------------- | ------------------------------ |
+| R0         | Audit and baseline                            | COMPLETE                       |
+| R1         | Design foundations and representative preview | COMPLETE — published to `main` |
+| R2         | Complete home page and shared public layout   | NOT STARTED                    |
+| R3         | Remaining public pages                        | NOT STARTED                    |
+| R4         | Registration wizard                           | NOT STARTED                    |
+| R5         | Admin and operational states                  | NOT STARTED                    |
+| R6         | Final polish, regression and handover         | NOT STARTED                    |
 
 ## Step log
 
@@ -484,8 +484,8 @@ commit, push, CI verification.
 
 ### R1 — Design foundations and representative preview
 
-- **Status:** AWAITING OWNER APPROVAL (implemented, tested and pushed; R2 does not
-  start until the owner approves the visual direction)
+- **Status:** COMPLETE — published to `main` (live site) at the owner's request on
+  2026-12-02. R2 starts on the owner's go-ahead.
 - **Date:** 2026-12-02
 - **Direction:** "Festival Editorial" (DECISIONS D1–D8, `docs/DESIGN_SYSTEM.md`).
   Two directions were prototyped as static first-screen comps and compared at
@@ -526,3 +526,16 @@ commit, push, CI verification.
 Test change: the reduced-motion end-to-end check now targets the new entrance
 animations (`.animate-rise`, `.animate-settle`) because the ambient drifting
 blobs it previously checked were removed; the assertion is unchanged.
+
+### R1 merge into `main`
+
+- **Date:** 2026-12-02
+- **Owner decision:** publish the R1 redesign on the live Vercel site
+  (`main` is Vercel's production branch).
+- **Method:** pull request from `design/ui-refresh`, merged by fast-forward so
+  every commit keeps its SHA and author. CI passed on the merged commit before
+  the push to `main`.
+- **Live state:** new design system, header, footer, home hero, stats,
+  competition artwork and session features. Societies, social and community
+  sections and the other pages use the new tokens and are fully legible; their
+  dedicated redesign follows in R2–R5.
