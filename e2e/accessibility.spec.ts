@@ -125,12 +125,12 @@ test.describe('keyboard and focus', () => {
   });
 });
 
-test('reduced motion stops ambient animation', async ({ browser }) => {
+test('reduced motion stops entrance animation', async ({ browser }) => {
   const context = await browser.newContext({ reducedMotion: 'reduce' });
   const page = await context.newPage();
   await page.goto('/');
   const durations = await page.evaluate(() =>
-    [...document.querySelectorAll('.animate-drift')].map((element) =>
+    [...document.querySelectorAll('.animate-rise, .animate-settle')].map((element) =>
       parseFloat(getComputedStyle(element).animationDuration),
     ),
   );

@@ -1,28 +1,44 @@
-import { Building2, Globe2, Trophy, Zap } from 'lucide-react';
 import { Container } from '@/components/ui/Container';
 import { getEventStats } from '@/domain/content';
 import { formatPKR } from '@/domain/money';
 import type { EventContent } from '@/domain/types';
+import { cn } from '@/lib/cn';
 
-/** Headline numbers, derived from configuration rather than typed in. */
+/**
+ * Headline numbers as an open editorial band, derived from configuration.
+ * The prize pool is the focal figure; the others are supporting facts.
+ */
 export function StatsStrip({ content }: { content: EventContent }) {
   const stats = getEventStats(content);
-  const items = [
-    { icon: Zap, value: String(stats.competitionCount), label: 'Competitions' },
-    { icon: Trophy, value: formatPKR(stats.prizePool), label: 'Prize pool' },
-    { icon: Building2, value: String(stats.societyCount), label: 'Societies' },
-    { icon: Globe2, value: 'Open', label: 'to all universities' },
+  const rest = [
+    { value: String(stats.competitionCount), label: 'Competitions' },
+    { value: String(stats.societyCount), label: 'Societies' },
+    { value: 'Open', label: 'to all universities' },
   ];
 
   return (
-    <section aria-label="Event highlights" className="border-y border-line/60 bg-surface/40">
+    <section aria-label="Event highlights" className="pt-14 sm:pt-16 lg:pt-28">
       <Container>
-        <dl className="grid grid-cols-2 gap-y-2 py-6 lg:grid-cols-4 lg:divide-x lg:divide-line/60">
-          {items.map(({ icon: Icon, value, label }) => (
-            <div key={label} className="flex flex-col-reverse items-center gap-1 p-4 text-center">
-              <dt className="text-sm text-fg-muted">{label}</dt>
-              <dd className="flex items-center gap-2 font-display text-2xl font-bold whitespace-nowrap text-fg sm:text-4xl">
-                <Icon aria-hidden className="size-5 text-cyan sm:size-6" />
+        <dl className="grid grid-cols-3 border-y border-border lg:grid-cols-[1.7fr_1fr_1fr_1.25fr]">
+          <div className="col-span-3 flex flex-col-reverse border-b border-border py-7 lg:col-span-1 lg:border-r lg:border-b-0 lg:py-9 lg:pr-8">
+            <dt className="mt-2 text-[0.9375rem] text-ink-secondary">
+              in cash prizes — a winner and runner-up award in every competition
+            </dt>
+            <dd className="font-display text-[clamp(3.25rem,2rem+4.6vw,5.75rem)] leading-none font-extrabold tracking-[-0.045em] text-primary tabular">
+              {formatPKR(stats.prizePool)}
+            </dd>
+          </div>
+          {rest.map(({ value, label }, index) => (
+            <div
+              key={label}
+              className={cn(
+                'flex flex-col-reverse justify-end py-6 lg:py-9 lg:pl-8',
+                index < 2 && 'border-r border-border pr-3 sm:pr-5',
+                index > 0 && 'pl-3 sm:pl-5',
+              )}
+            >
+              <dt className="mt-2 text-sm text-ink-secondary sm:text-[0.9375rem]">{label}</dt>
+              <dd className="font-display text-[clamp(2.125rem,1.5rem+2.6vw,4rem)] leading-none font-extrabold tracking-[-0.04em] text-ink tabular">
                 {value}
               </dd>
             </div>

@@ -1,9 +1,10 @@
 import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router';
+import { CATEGORY_ART } from '@/components/event/art/palette';
 import { CATEGORY_ICONS } from '@/components/event/categories';
 import { CommunityProgramCard } from '@/components/event/CommunityProgramCard';
 import { CompetitionCard } from '@/components/event/CompetitionCard';
-import { SessionTeaserCard } from '@/components/event/SessionCard';
+import { SessionFeature } from '@/components/event/SessionFeature';
 import { SocialTicketHighlight } from '@/components/event/SocialTicketHighlight';
 import { SocietyCard } from '@/components/event/SocietyCard';
 import { Hero } from '@/components/home/Hero';
@@ -42,9 +43,9 @@ export function HomePage() {
       <Hero content={content} />
       <StatsStrip content={content} />
 
-      <section aria-labelledby="competitions-heading" className="py-20">
+      <section aria-labelledby="competitions-heading" className="py-16 sm:py-24">
         <Container>
-          <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+          <div className="grid gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-end lg:gap-16">
             <SectionHeading
               id="competitions-heading"
               eyebrow="Compete"
@@ -52,6 +53,7 @@ export function HomePage() {
               description="Competitions run in parallel, so pick the one that suits you best. Every competition awards a winner and a runner-up."
             />
             <nav aria-label="Competition categories">
+              <p className="mb-3 text-sm font-medium text-ink-muted">Browse by category</p>
               <ul className="flex flex-wrap gap-2">
                 {COMPETITION_CATEGORIES.map((category) => {
                   const Icon = CATEGORY_ICONS[category];
@@ -59,11 +61,15 @@ export function HomePage() {
                     <li key={category}>
                       <Link
                         to={`/competitions?category=${category}`}
-                        className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line-strong bg-surface/60 px-4 text-sm font-medium text-fg-muted transition-colors hover:border-cyan/60 hover:text-fg"
+                        className="inline-flex min-h-11 items-center gap-2 rounded-full border border-control-border/60 bg-surface px-4 text-sm font-semibold text-ink transition-colors hover:border-ink"
                       >
-                        <Icon aria-hidden className="size-4" />
+                        <span
+                          aria-hidden
+                          className={`size-2.5 rounded-full ${CATEGORY_ART[category].surface}`}
+                        />
+                        <Icon aria-hidden className="size-4 text-ink-secondary" />
                         {CATEGORY_LABELS[category]}
-                        <span className="text-fg-subtle">{counts[category]}</span>
+                        <span className="text-ink-muted tabular">{counts[category]}</span>
                       </Link>
                     </li>
                   );
@@ -74,7 +80,7 @@ export function HomePage() {
 
           <ul
             aria-label="All competitions"
-            className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3"
+            className="mt-12 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6"
           >
             {entries.map((entry) => (
               <li key={entry.competition.id}>
@@ -100,20 +106,21 @@ export function HomePage() {
         </Container>
       </section>
 
-      <section aria-labelledby="sessions-heading" className="border-t border-line/60 py-20">
+      <section aria-labelledby="sessions-heading" className="bg-surface-muted py-16 sm:py-24">
         <Container>
           <SectionHeading
             id="sessions-heading"
-            eyebrow="Free entry"
+            eyebrow="Talks, free for everyone"
             title={`${sessions.length} free sessions`}
             description="Talks and conversations open to everyone attending BULCATHON."
           />
-          <ul className="mt-10 grid gap-5 md:grid-cols-2">
-            {sessions.map((session) => (
+          <ul className="mt-10 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-6">
+            {sessions.map((session, index) => (
               <li key={session.id}>
-                <SessionTeaserCard
+                <SessionFeature
                   session={session}
                   society={findSociety(content, session.societyId)}
+                  tone={index % 2 === 0 ? 'ink' : 'amber'}
                 />
               </li>
             ))}
@@ -121,7 +128,7 @@ export function HomePage() {
         </Container>
       </section>
 
-      <section aria-labelledby="societies-heading" className="border-t border-line/60 py-20">
+      <section aria-labelledby="societies-heading" className="py-16 sm:py-24">
         <Container>
           <SectionHeading
             id="societies-heading"
