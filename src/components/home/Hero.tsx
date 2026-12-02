@@ -86,10 +86,8 @@ export function Hero({ content, now }: { content: EventContent; now?: Date }) {
             </p>
           )}
 
-          <div
-            style={delay(240)}
-            className="mt-8 flex animate-rise flex-col gap-3 sm:flex-row sm:flex-wrap"
-          >
+          {/* Actions and facts are shown immediately; only headline copy animates. */}
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             <ButtonLink to={registerPathFor()} size="lg">
               Register Now
             </ButtonLink>
@@ -103,10 +101,7 @@ export function Hero({ content, now }: { content: EventContent; now?: Date }) {
             </ButtonLink>
           </div>
 
-          <dl
-            style={delay(300)}
-            className="mt-10 grid animate-rise gap-x-6 gap-y-4 border-t border-border pt-5 sm:grid-cols-[auto_auto_auto] sm:justify-start"
-          >
+          <dl className="mt-10 grid gap-x-6 gap-y-4 border-t border-border pt-5 sm:grid-cols-[auto_auto_auto] sm:justify-start">
             <HeroFact label="When">{timing.label}</HeroFact>
             <HeroFact label="Where">
               {event.venue.name}, {event.venue.city}

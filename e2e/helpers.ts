@@ -82,6 +82,10 @@ export async function expectNoHorizontalOverflow(page: Page) {
 
 /** WCAG 2.1 A/AA automated checks; returns violations for reporting. */
 export async function axeViolations(page: Page) {
+  // Measure the settled page, not a frame from an entrance animation.
+  await page.waitForFunction(() =>
+    document.getAnimations().every((animation) => animation.playState !== 'running'),
+  );
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();
