@@ -8,7 +8,7 @@ export function NotFoundContent() {
     <Container className="flex min-h-[60vh] flex-col items-center justify-center py-20 text-center">
       <p
         aria-hidden
-        className="text-gradient font-display text-8xl font-bold tracking-tight sm:text-9xl"
+        className="font-display text-8xl font-bold tracking-tight text-gradient sm:text-9xl"
       >
         404
       </p>

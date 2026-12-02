@@ -14,11 +14,6 @@ export interface PageHeaderProps {
 export function PageHeader({ eyebrow, title, description, children, className }: PageHeaderProps) {
   return (
     <section className={cn('relative overflow-hidden border-b border-line/60', className)}>
-      <div aria-hidden className="absolute inset-0 bg-circuit" />
-      <div
-        aria-hidden
-        className="absolute -top-32 right-[-10%] size-[28rem] rounded-full bg-violet/20 blur-3xl"
-      />
       <Container className="relative py-14 sm:py-20">
         {eyebrow && (
           <p className="mb-3 font-display text-xs font-semibold tracking-[0.25em] text-cyan uppercase">

@@ -12,6 +12,7 @@ export interface SectionHeadingProps {
   className?: string;
 }
 
+/** Eyebrow, heading and optional description with consistent rhythm. */
 export function SectionHeading({
   id,
   eyebrow,
@@ -23,21 +24,38 @@ export function SectionHeading({
 }: SectionHeadingProps) {
   return (
     <div className={cn('max-w-3xl', align === 'center' && 'mx-auto text-center', className)}>
-      {eyebrow && (
-        <p className="mb-3 font-display text-xs font-semibold tracking-[0.25em] text-cyan uppercase">
-          {eyebrow}
-        </p>
-      )}
+      {eyebrow && <Eyebrow className="mb-4">{eyebrow}</Eyebrow>}
       <Heading
         id={id}
         className={cn(
-          'font-bold text-fg',
-          Heading === 'h1' ? 'text-4xl sm:text-5xl lg:text-6xl' : 'text-3xl sm:text-4xl',
+          'font-bold tracking-[-0.03em] text-ink',
+          Heading === 'h1'
+            ? 'text-[2.5rem] leading-[1.05] sm:text-5xl lg:text-[3.5rem]'
+            : 'text-[2rem] leading-[1.08] sm:text-[2.5rem]',
         )}
       >
         {title}
       </Heading>
-      {description && <div className="mt-4 text-base text-fg-muted sm:text-lg">{description}</div>}
+      {description && (
+        <div className="mt-4 text-[1.0625rem] leading-relaxed text-ink-secondary sm:text-lg">
+          {description}
+        </div>
+      )}
     </div>
+  );
+}
+
+/** Short label above a heading: a small angled mark plus sentence-case text. */
+export function Eyebrow({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <p
+      className={cn(
+        'flex items-center gap-2.5 text-sm font-semibold text-ink-secondary',
+        className,
+      )}
+    >
+      <span aria-hidden className="h-3 w-5 bg-accent-mark [--notch:0.5rem] notch" />
+      {children}
+    </p>
   );
 }

@@ -10,9 +10,9 @@ import { Wordmark } from './Wordmark';
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   cn(
-    'relative inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium transition-colors',
-    'after:absolute after:inset-x-3 after:bottom-1 after:h-0.5 after:rounded-full after:bg-brand after:transition-opacity',
-    isActive ? 'text-fg after:opacity-100' : 'text-fg-muted after:opacity-0 hover:text-fg',
+    'relative inline-flex min-h-11 items-center rounded-md px-3.5 text-[0.9375rem] font-medium transition-colors',
+    'after:absolute after:inset-x-3.5 after:-bottom-[0.8125rem] after:h-0.5 after:bg-accent-mark after:transition-opacity',
+    isActive ? 'text-ink after:opacity-100' : 'text-ink-secondary after:opacity-0 hover:text-ink',
   );
 
 export function Header() {
@@ -48,20 +48,23 @@ export function Header() {
   return (
     <header
       className={cn(
-        'sticky top-0 z-40 border-b transition-colors duration-300 print:hidden',
+        'sticky top-0 z-40 border-b on-ink transition-[border-color,box-shadow] duration-200 print:hidden',
         scrolled || isOpen
-          ? 'border-line/80 bg-canvas/85 backdrop-blur-xl'
-          : 'border-transparent bg-canvas/40 backdrop-blur-sm',
+          ? 'border-border shadow-[0_8px_24px_-16px_rgb(0_0_0/0.6)]'
+          : 'border-transparent',
       )}
     >
       <Container className="flex h-[var(--header-height)] items-center justify-between gap-4">
-        <Link to="/" className="inline-flex min-h-11 items-center rounded-md text-lg sm:text-xl">
+        <Link
+          to="/"
+          className="inline-flex min-h-11 items-center rounded-md text-xl sm:text-[1.375rem]"
+        >
           <Wordmark edition={content.event.edition} />
           <span className="sr-only">, home</span>
         </Link>
 
         <nav aria-label="Primary" className="hidden lg:block">
-          <ul className="flex items-center gap-1">
+          <ul className="flex items-center gap-0.5">
             {PRIMARY_NAV.map((item) => (
               <li key={item.to}>
                 <NavLink to={item.to} className={navLinkClass}>
@@ -79,7 +82,7 @@ export function Header() {
           <button
             ref={toggleRef}
             type="button"
-            className="inline-flex size-11 items-center justify-center rounded-[var(--radius-control)] border border-line-strong text-fg transition hover:border-cyan/60 lg:hidden"
+            className="inline-flex size-11 items-center justify-center rounded-[var(--radius-control)] border border-control-border text-ink transition-colors hover:border-ink lg:hidden"
             aria-expanded={isOpen}
             aria-controls={menuId}
             onClick={() => setOpenOnKey(isOpen ? null : location.key)}
@@ -94,11 +97,7 @@ export function Header() {
         </div>
       </Container>
 
-      <div
-        id={menuId}
-        hidden={!isOpen}
-        className="border-t border-line/80 bg-canvas/95 backdrop-blur-xl lg:hidden"
-      >
+      <div id={menuId} hidden={!isOpen} className="border-t border-border lg:hidden">
         <Container className="py-4">
           <nav aria-label="Mobile">
             <ul className="flex flex-col gap-1">
@@ -108,10 +107,10 @@ export function Header() {
                     to={item.to}
                     className={({ isActive }) =>
                       cn(
-                        'flex min-h-12 items-center rounded-[var(--radius-control)] px-4 text-base font-medium',
+                        'flex min-h-12 items-center gap-3 rounded-[var(--radius-control)] px-4 font-display text-lg font-semibold',
                         isActive
-                          ? 'bg-surface-2 text-fg'
-                          : 'text-fg-muted hover:bg-surface hover:text-fg',
+                          ? 'bg-surface text-ink before:h-4 before:w-1 before:bg-accent-mark'
+                          : 'text-ink-secondary hover:bg-surface hover:text-ink',
                       )
                     }
                   >

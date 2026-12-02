@@ -1,80 +1,184 @@
 @import 'tailwindcss';
 
 /*
- * BULCATHON design tokens.
- * Colours are approximations sampled from the supplied event banner, not
- * officially approved brand values (see DECISIONS.md).
+ * BULCATHON design tokens — "Festival Editorial".
+ *
+ * A warm paper reading canvas, deep brand-ink feature surfaces and one blue
+ * action colour. Brand cyan / violet / magenta come from the supplied banner
+ * and appear only as small accents on ink. Category colours belong to
+ * artwork. Values are proposed art direction, not official university brand
+ * standards (see DECISIONS.md and docs/DESIGN_SYSTEM.md).
  */
 @theme {
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-display:
-    'Space Grotesk Variable', 'Inter Variable', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
+    'Bricolage Grotesque Variable', 'Inter Variable', ui-sans-serif, system-ui, 'Segoe UI',
+    sans-serif;
 
   /* Surfaces */
-  --color-canvas: #07081e;
-  --color-canvas-alt: #160b2d;
-  --color-surface: #11132c;
-  --color-surface-2: #181a3a;
-  --color-surface-3: #20234a;
-  --color-line: #30304d;
-  --color-line-strong: #4a4a72;
+  --color-canvas: #f6f5f1;
+  --color-surface: #ffffff;
+  --color-surface-muted: #edece6;
+  --color-surface-sunken: #e4e2da;
 
   /* Text */
-  --color-fg: #f4f5fa;
-  --color-fg-muted: #aeb5cc;
-  --color-fg-subtle: #8c92ad;
+  --color-ink: #15172c;
+  --color-ink-secondary: #484e60;
+  --color-ink-muted: #5c6272;
 
-  /* Brand accents */
-  --color-cyan: #00d8ed;
-  --color-blue: #635bff;
-  --color-violet: #a34bff;
-  --color-magenta: #f414bd;
+  /* Lines */
+  --color-border: #dfddd5;
+  --color-control-border: #7a8091;
 
-  /* Status (paired with icons/text, never colour alone) */
-  --color-success: #3ddc97;
-  --color-warning: #fbbf24;
-  --color-danger: #ff6b8b;
-  --color-info: #5ad8f0;
+  /* Action */
+  --color-primary: #2e61e6;
+  --color-primary-hover: #1944b5;
+  --color-primary-soft: #e8edfd;
+  --color-link: #2350cc;
+  --color-accent-mark: #2e61e6;
 
-  --radius-card: 1.25rem;
-  --radius-control: 0.75rem;
+  /* Brand surfaces and accents */
+  --color-brand-ink: #0e1130;
+  --color-brand-ink-raised: #1a1e45;
+  --color-brand-cyan: #00d8ed;
+  --color-brand-violet: #5b3fb8;
+  --color-brand-violet-light: #9b7cf0;
+  --color-brand-magenta: #f414bd;
 
-  --shadow-glow-cyan: 0 0 0 1px rgb(0 216 237 / 0.35), 0 10px 40px -12px rgb(0 216 237 / 0.45);
-  --shadow-glow-violet: 0 0 0 1px rgb(163 75 255 / 0.4), 0 12px 48px -16px rgb(163 75 255 / 0.55);
-  --shadow-card: 0 1px 0 0 rgb(255 255 255 / 0.04) inset, 0 20px 50px -30px rgb(0 0 0 / 0.8);
+  /* Category artwork fills (artwork and small labels only) */
+  --color-lilac: #c6b5f4;
+  --color-mint: #9dd8c7;
+  --color-amber: #ffb65c;
 
-  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Status — always paired with text */
+  --color-success: #176b42;
+  --color-success-soft: #eaf5ee;
+  --color-warning: #8a4b08;
+  --color-warning-soft: #fdf1e2;
+  --color-danger: #b42318;
+  --color-danger-soft: #fcebe9;
+  --color-info: #1f5fad;
+  --color-info-soft: #e8f0fa;
 
-  --animate-fade-up: fade-up 0.6s var(--ease-out-expo) both;
-  --animate-drift: drift 24s ease-in-out infinite alternate;
+  /*
+   * Legacy names from the Phase 1 theme, remapped to the new palette so
+   * screens not yet redesigned stay legible. Removed in checkpoint R6.
+   */
+  --color-canvas-alt: #edece6;
+  --color-surface-2: #edece6;
+  --color-surface-3: #e4e2da;
+  --color-line: #dfddd5;
+  --color-line-strong: #7a8091;
+  --color-fg: #15172c;
+  --color-fg-muted: #484e60;
+  --color-fg-subtle: #5c6272;
+  --color-cyan: #2350cc;
+  --color-blue: #2e61e6;
+  --color-violet: #5b3fb8;
+  --color-magenta: #a3127f;
 
-  @keyframes fade-up {
+  --radius-control: 0.625rem;
+  --radius-card: 0.875rem;
+  --radius-feature: 1.5rem;
+
+  --shadow-card: 0 1px 2px rgb(21 23 44 / 0.06);
+  --shadow-raised: 0 1px 2px rgb(21 23 44 / 0.06), 0 12px 32px -16px rgb(21 23 44 / 0.28);
+  --shadow-overlay: 0 24px 64px -24px rgb(14 17 48 / 0.45);
+
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+
+  --animate-rise: rise 420ms var(--ease-out-quart) both;
+  --animate-settle: settle 450ms var(--ease-out-quart) both;
+
+  @keyframes rise {
     from {
       opacity: 0;
-      transform: translateY(12px);
+      transform: translateY(14px);
     }
     to {
       opacity: 1;
-      transform: translateY(0);
+      transform: none;
     }
   }
 
-  @keyframes drift {
+  @keyframes settle {
     from {
-      transform: translate3d(0, 0, 0) scale(1);
+      opacity: 0;
+      transform: translateY(18px) scale(0.98);
     }
     to {
-      transform: translate3d(2%, -3%, 0) scale(1.06);
+      opacity: 1;
+      transform: none;
     }
   }
 }
 
 :root {
-  --gradient-brand: linear-gradient(90deg, #00d8ed 0%, #635bff 38%, #a34bff 68%, #f414bd 100%);
-  /* Deeper stops keep white button text above 4.5:1 contrast. */
-  --gradient-action: linear-gradient(120deg, #5a50f5 0%, #9038f0 55%, #c81aa8 100%);
   --header-height: 4.5rem;
+  color-scheme: light;
+}
+
+/*
+ * Dark brand surfaces (header, hero, footer, ink feature panels). Re-points
+ * the text, line and surface tokens so shared components read correctly on
+ * ink without separate "inverse" variants.
+ */
+@utility on-ink {
+  background-color: var(--color-brand-ink);
+  color: #ffffff;
   color-scheme: dark;
+  --color-ink: #ffffff;
+  --color-ink-secondary: #c2c6da;
+  --color-ink-muted: #9ca2bf;
+  --color-border: rgb(255 255 255 / 0.14);
+  --color-control-border: rgb(255 255 255 / 0.42);
+  --color-surface: var(--color-brand-ink-raised);
+  --color-surface-muted: #22275a;
+  --color-link: #9db8ff;
+  --color-accent-mark: var(--color-brand-cyan);
+  --color-fg: #ffffff;
+  --color-fg-muted: #c2c6da;
+  --color-fg-subtle: #9ca2bf;
+  --color-line: rgb(255 255 255 / 0.14);
+  --color-line-strong: rgb(255 255 255 / 0.42);
+  --color-surface-2: #22275a;
+  --color-surface-3: #2a3068;
+  --color-cyan: var(--color-brand-cyan);
+}
+
+/* Signature angled cut taken from the wordmark's bracket corners. */
+@utility notch {
+  clip-path: polygon(
+    0 0,
+    calc(100% - var(--notch, 1.75rem)) 0,
+    100% var(--notch, 1.75rem),
+    100% 100%,
+    0 100%
+  );
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Phase 1 effect utilities, neutralized until the last screens are
+ * converted (R6 removes them): no gradients, glow or circuit backdrops.
+ */
+@utility text-gradient {
+  color: inherit;
+}
+
+@utility bg-action {
+  background-color: var(--color-primary);
+}
+
+@utility bg-brand {
+  background-color: var(--color-primary);
+}
+
+@utility bg-circuit {
+  display: none;
 }
 
 @layer base {
@@ -85,7 +189,7 @@
   }
 
   body {
-    @apply bg-canvas font-sans text-fg antialiased;
+    @apply bg-canvas font-sans text-ink antialiased;
     min-height: 100dvh;
     text-rendering: optimizeLegibility;
   }
@@ -102,14 +206,18 @@
   }
 
   ::selection {
-    background: rgb(163 75 255 / 0.45);
-    color: #fff;
+    background: var(--color-lilac);
+    color: var(--color-brand-ink);
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-cyan);
+    outline: 2px solid var(--color-primary);
     outline-offset: 3px;
     border-radius: 4px;
+  }
+
+  .on-ink :focus-visible {
+    outline-color: var(--color-brand-cyan);
   }
 
   [id] {
@@ -121,6 +229,7 @@
     *::before,
     *::after {
       animation-duration: 0.01ms !important;
+      animation-delay: 0ms !important;
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
       scroll-behavior: auto !important;
@@ -128,47 +237,12 @@
   }
 }
 
-/* Gradient text for selective accents (decorative words, not body copy). */
-@utility text-gradient {
-  background-image: var(--gradient-brand);
-  background-clip: text;
-  -webkit-background-clip: text;
-  color: transparent;
-}
-
-@utility bg-action {
-  background-image: var(--gradient-action);
-}
-
-@utility bg-brand {
-  background-image: var(--gradient-brand);
-}
-
-/* Faint circuit-board grid used behind hero and section backgrounds. */
-@utility bg-circuit {
-  background-image:
-    linear-gradient(rgb(99 91 255 / 0.07) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(99 91 255 / 0.07) 1px, transparent 1px);
-  background-size: 48px 48px;
-  mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
-}
-
-/* Print: dark-on-light tokens so receipts are legible on paper. */
+/* Print: plain dark-on-white so receipts are legible on paper. */
 @media print {
   :root {
     --color-canvas: #ffffff;
-    --color-canvas-alt: #ffffff;
-    --color-surface: #ffffff;
-    --color-surface-2: #f4f4f7;
-    --color-surface-3: #ececf1;
-    --color-line: #cfcfd8;
-    --color-line-strong: #b4b4c2;
-    --color-fg: #111118;
-    --color-fg-muted: #33333d;
-    --color-fg-subtle: #55555f;
-    --color-success: #0b7a4b;
-    --color-warning: #8a5a00;
-    color-scheme: light;
+    --color-surface-muted: #f4f4f7;
+    --color-border: #cfcfd8;
   }
 
   body {

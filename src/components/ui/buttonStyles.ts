@@ -4,22 +4,20 @@ export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
 const base =
-  'inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] font-semibold whitespace-nowrap transition duration-200 ease-out select-none disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50';
+  'inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] font-semibold whitespace-nowrap transition-[background-color,border-color,color,transform] duration-150 ease-out select-none active:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 motion-reduce:active:translate-y-0';
 
 const variants: Record<ButtonVariant, string> = {
-  primary:
-    'bg-action text-white shadow-[0_8px_30px_-10px_rgb(144_56_240/0.7)] hover:brightness-110 hover:shadow-[0_10px_36px_-8px_rgb(200_26_168/0.65)] active:brightness-95',
-  secondary:
-    'border border-line-strong bg-surface/60 text-fg backdrop-blur hover:border-cyan/70 hover:bg-surface-2 hover:text-white',
-  ghost: 'text-fg-muted hover:bg-surface-2 hover:text-fg',
-  danger: 'border border-danger/60 bg-danger/10 text-danger hover:bg-danger/20',
+  primary: 'bg-primary text-white hover:bg-primary-hover',
+  secondary: 'border border-control-border bg-transparent text-ink hover:border-ink hover:bg-ink/5',
+  ghost: 'text-ink-secondary hover:bg-ink/6 hover:text-ink',
+  danger: 'border border-danger/50 bg-danger-soft text-danger hover:border-danger',
 };
 
 // Every size keeps a 44px minimum tap target.
 const sizes: Record<ButtonSize, string> = {
   sm: 'min-h-11 px-4 text-sm',
   md: 'min-h-12 px-5 text-sm sm:text-base',
-  lg: 'min-h-14 px-7 text-base sm:text-lg',
+  lg: 'min-h-13 px-6 text-base sm:px-7',
 };
 
 /** Class list for button-styled elements (buttons, router links, anchors). */

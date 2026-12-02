@@ -1,6 +1,8 @@
 import { AtSign, Mail, MapPin, MessageCircle, CalendarClock } from 'lucide-react';
 import { Link } from 'react-router';
 import { PRIMARY_NAV, REGISTER_PATH } from '@/app/navigation';
+import { Tagline } from '@/components/brand/Tagline';
+import { ButtonLink } from '@/components/ui/Button';
 import { Container } from '@/components/ui/Container';
 import { getCollaborators, getOrganizer } from '@/domain/content';
 import { getEventTiming } from '@/domain/eventDate';
@@ -8,7 +10,8 @@ import { useEventContent } from '@/hooks/useEventContent';
 import { Wordmark } from './Wordmark';
 
 const footerLinkClass =
-  'inline-flex min-h-9 items-center text-sm text-fg-muted transition-colors hover:text-fg';
+  'inline-flex min-h-10 items-center text-sm text-ink-secondary transition-colors hover:text-ink';
+const groupHeadingClass = 'text-sm font-semibold text-ink';
 
 export function Footer() {
   const { content } = useEventContent();
@@ -20,32 +23,39 @@ export function Footer() {
   const hasContact = Boolean(email || whatsapp || instagram);
 
   return (
-    <footer className="relative mt-24 border-t border-line/80 bg-canvas-alt/40 print:hidden">
-      <div aria-hidden className="absolute inset-x-0 top-0 h-px bg-brand opacity-60" />
-      <Container className="grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="space-y-4 sm:col-span-2 lg:col-span-1">
-          <Wordmark edition={event.edition} className="text-xl" />
-          <p className="font-display text-sm font-semibold tracking-[0.3em] text-fg-muted">
-            {event.slogan}
+    <footer className="relative mt-20 on-ink sm:mt-24 print:hidden">
+      <Container className="grid gap-10 border-b border-border py-14 lg:grid-cols-[1.3fr_1fr] lg:items-end">
+        <div>
+          <Wordmark
+            edition={event.edition}
+            className="flex-wrap text-[2rem] leading-none min-[360px]:text-[2.5rem] sm:text-6xl"
+          />
+          <p className="mt-4 text-2xl font-semibold text-ink-secondary sm:text-3xl">
+            <Tagline slogan={event.slogan} />
           </p>
-          <ul className="space-y-2 text-sm text-fg-muted">
-            <li className="flex items-start gap-2">
-              <CalendarClock aria-hidden className="mt-0.5 size-4 shrink-0 text-cyan" />
+        </div>
+        <div className="flex flex-col gap-4 lg:items-end">
+          <ul className="space-y-2 text-sm text-ink-secondary lg:text-right">
+            <li className="flex items-start gap-2 lg:justify-end">
+              <CalendarClock aria-hidden className="mt-0.5 size-4 shrink-0 text-accent-mark" />
               <span>{timing.label}</span>
             </li>
-            <li className="flex items-start gap-2">
-              <MapPin aria-hidden className="mt-0.5 size-4 shrink-0 text-cyan" />
+            <li className="flex items-start gap-2 lg:justify-end">
+              <MapPin aria-hidden className="mt-0.5 size-4 shrink-0 text-accent-mark" />
               <span>
                 {event.venue.name} ({event.venue.shortName}), {event.venue.city}
               </span>
             </li>
           </ul>
+          <ButtonLink to={REGISTER_PATH} className="self-start lg:self-end">
+            Register Now
+          </ButtonLink>
         </div>
+      </Container>
 
+      <Container className="grid gap-10 py-12 sm:grid-cols-3">
         <nav aria-label="Footer">
-          <h2 className="font-display text-sm font-semibold tracking-wider text-fg uppercase">
-            Explore
-          </h2>
+          <h2 className={groupHeadingClass}>Explore</h2>
           <ul className="mt-3">
             {PRIMARY_NAV.map((item) => (
               <li key={item.to}>
@@ -63,14 +73,13 @@ export function Footer() {
         </nav>
 
         <div>
-          <h2 className="font-display text-sm font-semibold tracking-wider text-fg uppercase">
-            Societies
-          </h2>
-          <ul className="mt-3 space-y-1 text-sm text-fg-muted">
+          <h2 className={groupHeadingClass}>Societies</h2>
+          <ul className="mt-3">
             {organizer && (
               <li>
                 <Link to="/societies" className={footerLinkClass}>
-                  {organizer.shortName} <span className="ml-1.5 text-xs text-cyan">Organizer</span>
+                  {organizer.shortName}
+                  <span className="ml-2 text-xs font-semibold text-accent-mark">Organizer</span>
                 </Link>
               </li>
             )}
@@ -85,22 +94,20 @@ export function Footer() {
         </div>
 
         <div id="footer-contact">
-          <h2 className="font-display text-sm font-semibold tracking-wider text-fg uppercase">
-            Contact
-          </h2>
+          <h2 className={groupHeadingClass}>Contact</h2>
           {hasContact ? (
-            <ul className="mt-3 space-y-2 text-sm">
+            <ul className="mt-3 space-y-1 text-sm">
               {email && (
                 <li>
                   <a href={`mailto:${email}`} className={footerLinkClass}>
-                    <Mail aria-hidden className="mr-2 size-4 text-cyan" />
+                    <Mail aria-hidden className="mr-2 size-4 text-accent-mark" />
                     {email}
                   </a>
                 </li>
               )}
               {whatsapp && (
-                <li className="flex items-center text-fg-muted">
-                  <MessageCircle aria-hidden className="mr-2 size-4 text-cyan" />
+                <li className="flex min-h-10 items-center text-ink-secondary">
+                  <MessageCircle aria-hidden className="mr-2 size-4 text-accent-mark" />
                   WhatsApp: {whatsapp}
                 </li>
               )}
@@ -112,24 +119,24 @@ export function Footer() {
                     target="_blank"
                     rel="noreferrer noopener"
                   >
-                    <AtSign aria-hidden className="mr-2 size-4 text-cyan" />
+                    <AtSign aria-hidden className="mr-2 size-4 text-accent-mark" />
                     Instagram
                   </a>
                 </li>
               )}
             </ul>
           ) : (
-            <p className="mt-3 text-sm text-fg-muted">
+            <p className="mt-3 max-w-xs text-sm text-ink-secondary">
               Event email, WhatsApp and Instagram details are coming soon.
             </p>
           )}
-          <Link to="/faq#contact" className={`${footerLinkClass} mt-2 text-cyan hover:text-white`}>
+          <Link to="/faq#contact" className={`${footerLinkClass} mt-2 font-semibold text-link`}>
             FAQ &amp; Contact
           </Link>
         </div>
       </Container>
-      <div className="border-t border-line/60">
-        <Container className="flex flex-col gap-2 py-6 text-xs text-fg-subtle sm:flex-row sm:items-center sm:justify-between">
+      <div className="border-t border-border">
+        <Container className="flex flex-col gap-2 py-6 text-xs text-ink-muted sm:flex-row sm:items-center sm:justify-between">
           <p>
             {event.name} {event.edition} is organized by {organizer?.name ?? 'GDGoC BULC'}.
           </p>

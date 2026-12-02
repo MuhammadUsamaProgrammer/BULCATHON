@@ -31,10 +31,10 @@ export function CategoryFilter({
             aria-pressed={selected}
             onClick={() => onChange(option)}
             className={cn(
-              'inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors',
+              'inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors',
               selected
-                ? 'border-transparent bg-action text-white shadow-[0_6px_24px_-10px_rgb(144_56_240/0.8)]'
-                : 'border-line-strong bg-surface/60 text-fg-muted hover:border-cyan/60 hover:text-fg',
+                ? 'border-brand-ink bg-brand-ink text-white'
+                : 'border-control-border/60 bg-surface text-ink hover:border-ink',
             )}
           >
             <Icon aria-hidden className="size-4" />
@@ -42,7 +42,7 @@ export function CategoryFilter({
             <span
               className={cn(
                 'rounded-full px-1.5 text-xs tabular-nums',
-                selected ? 'bg-white/20 text-white' : 'bg-surface-3 text-fg-subtle',
+                selected ? 'bg-white/15 text-white' : 'bg-surface-muted text-ink-secondary',
               )}
             >
               {counts[option]}

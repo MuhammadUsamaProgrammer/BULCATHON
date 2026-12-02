@@ -27,12 +27,7 @@ export function SocialTicketHighlight({ content }: { content: EventContent }) {
   return (
     <section aria-labelledby="social-heading" className="py-20">
       <Container>
-        <div className="relative overflow-hidden rounded-[calc(var(--radius-card)+0.5rem)] border border-violet/40 bg-linear-to-br from-canvas-alt via-surface to-canvas p-6 sm:p-10 lg:p-12">
-          <div aria-hidden className="absolute inset-0 bg-circuit opacity-60" />
-          <div
-            aria-hidden
-            className="absolute -right-24 -bottom-24 size-80 rounded-full bg-magenta/20 blur-3xl"
-          />
+        <div className="relative overflow-hidden rounded-[calc(var(--radius-card)+0.5rem)] border border-border bg-surface p-6 sm:p-10 lg:p-12">
           <div className="relative grid gap-10 lg:grid-cols-[1fr_1.2fr] lg:items-center">
             <div>
               <p className="flex items-center gap-2 font-display text-xs font-semibold tracking-[0.25em] text-magenta uppercase">

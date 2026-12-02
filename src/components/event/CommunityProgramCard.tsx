@@ -18,10 +18,6 @@ export function CommunityProgramCard({
 }) {
   return (
     <Card className="overflow-hidden p-6 sm:p-8">
-      <div
-        aria-hidden
-        className="absolute -top-20 -right-20 size-64 rounded-full bg-magenta/10 blur-3xl"
-      />
       <div className="relative flex flex-col gap-6 md:flex-row md:items-start">
         <span className="inline-flex size-14 shrink-0 items-center justify-center rounded-2xl border border-magenta/40 bg-magenta/10 text-magenta">
           <HeartHandshake aria-hidden className="size-7" />

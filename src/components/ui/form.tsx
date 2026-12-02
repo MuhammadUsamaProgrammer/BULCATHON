@@ -12,7 +12,7 @@ import { Button } from './Button';
 import { fieldId } from './fieldId';
 
 const controlClass =
-  'w-full rounded-[var(--radius-control)] border bg-surface/80 px-4 text-base text-fg placeholder:text-fg-subtle transition-colors focus:border-cyan/70 disabled:opacity-60 aria-[invalid=true]:border-danger/70';
+  'w-full rounded-[var(--radius-control)] border bg-surface px-4 text-base text-ink placeholder:text-ink-muted transition-colors hover:border-ink/60 focus:border-primary focus:outline-2 focus:outline-offset-0 focus:outline-primary/30 disabled:bg-surface-muted disabled:opacity-70 aria-[invalid=true]:border-danger';
 
 interface FieldShellProps {
   path: string;
@@ -103,7 +103,7 @@ export function TextField({
           className={cn(
             controlClass,
             'min-h-12',
-            error ? 'border-danger/70' : 'border-line-strong',
+            error ? 'border-danger' : 'border-control-border',
           )}
         />
       )}
@@ -154,7 +154,7 @@ export function TextAreaField({
           className={cn(
             controlClass,
             'min-h-28 py-3',
-            error ? 'border-danger/70' : 'border-line-strong',
+            error ? 'border-danger' : 'border-control-border',
           )}
         />
       )}
@@ -221,11 +221,11 @@ export function ChoiceCards<T extends string>({
             <label
               key={option.value}
               className={cn(
-                'relative flex cursor-pointer gap-3 rounded-xl border p-4 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-cyan',
+                'relative flex cursor-pointer gap-3 rounded-[var(--radius-card)] border p-4 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary',
                 checked
-                  ? 'border-violet/70 bg-violet/10'
-                  : 'border-line-strong bg-surface/60 hover:border-cyan/50',
-                option.disabled && 'cursor-not-allowed opacity-60 hover:border-line-strong',
+                  ? 'border-primary bg-primary-soft shadow-[inset_0_0_0_1px_var(--color-primary)]'
+                  : 'border-control-border/60 bg-surface hover:border-ink/50',
+                option.disabled && 'cursor-not-allowed opacity-60 hover:border-control-border/60',
               )}
             >
               <input
@@ -235,7 +235,7 @@ export function ChoiceCards<T extends string>({
                 checked={checked}
                 disabled={option.disabled}
                 onChange={() => onChange(option.value)}
-                className="mt-1 size-4 shrink-0 accent-violet focus-visible:outline-none"
+                className="mt-1 size-4 shrink-0 accent-primary focus-visible:outline-none"
               />
               <span className="min-w-0 flex-1">
                 <span className="block font-medium text-fg">{option.label}</span>
@@ -279,8 +279,10 @@ export function CheckboxField({
       <label
         htmlFor={id}
         className={cn(
-          'flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors',
-          checked ? 'border-violet/70 bg-violet/10' : 'border-line-strong bg-surface/60',
+          'flex cursor-pointer items-start gap-3 rounded-[var(--radius-card)] border p-4 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary',
+          checked
+            ? 'border-primary bg-primary-soft shadow-[inset_0_0_0_1px_var(--color-primary)]'
+            : 'border-control-border/60 bg-surface hover:border-ink/50',
         )}
       >
         <input
@@ -291,7 +293,7 @@ export function CheckboxField({
           aria-invalid={Boolean(error)}
           aria-describedby={errorId}
           onChange={(event) => onChange(event.target.checked)}
-          className="mt-0.5 size-5 shrink-0 accent-violet"
+          className="mt-0.5 size-5 shrink-0 accent-primary focus-visible:outline-none"
         />
         <span>
           <span className="block font-medium text-fg">{label}</span>
@@ -371,7 +373,7 @@ export function ImageFileField({
             }}
           />
           {file ? (
-            <div className="flex flex-col gap-4 rounded-xl border border-line-strong bg-surface/60 p-4 sm:flex-row sm:items-center">
+            <div className="flex flex-col gap-4 rounded-[var(--radius-card)] border border-control-border/60 bg-surface p-4 sm:flex-row sm:items-center">
               {previewUrl && (
                 <img
                   src={previewUrl}
@@ -414,7 +416,7 @@ export function ImageFileField({
               aria-describedby={aria['aria-describedby']}
               data-file-trigger
               leadingIcon={<ImagePlus aria-hidden className="size-5" />}
-              className={cn('w-full border-dashed', error && 'border-danger/70')}
+              className={cn('w-full border-dashed bg-surface', error && 'border-danger')}
             >
               Choose image
             </Button>

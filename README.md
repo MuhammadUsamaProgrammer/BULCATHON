@@ -61,7 +61,7 @@ pushes to `main` and `phase/**` branches and on pull requests to `main`.
 | Routing   | React Router 8 (data router, code-split admin routes)                         |
 | Styling   | Tailwind CSS 4 with shared design tokens in `src/styles`                      |
 | Icons     | Lucide                                                                        |
-| Fonts     | Space Grotesk and Inter, self-hosted via Fontsource                           |
+| Fonts     | Bricolage Grotesque (display) and Inter (text), self-hosted via Fontsource    |
 | Testing   | Vitest, Testing Library, jsdom; Playwright and axe-core for end-to-end checks |
 | Quality   | ESLint 9 (typescript-eslint, React Hooks, jsx-a11y), Prettier                 |
 

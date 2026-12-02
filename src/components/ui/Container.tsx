@@ -1,8 +1,12 @@
 import type { HTMLAttributes } from 'react';
 import { cn } from '@/lib/cn';
 
+/** Page-width wrapper: 1344px max, 20 / 32 / 48px side padding. */
 export function Container({ className, ...rest }: HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cn('mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8', className)} {...rest} />
+    <div
+      className={cn('mx-auto w-full max-w-[84rem] px-5 sm:px-8 lg:px-12', className)}
+      {...rest}
+    />
   );
 }

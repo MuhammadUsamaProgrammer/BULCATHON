@@ -63,11 +63,6 @@ export function CompetitionDetailPage() {
       <PageMeta title={competition.name} description={competition.summary} />
 
       <section className="relative overflow-hidden border-b border-line/60">
-        <div aria-hidden className="absolute inset-0 bg-circuit" />
-        <div
-          aria-hidden
-          className="absolute -top-32 right-[-10%] size-[28rem] rounded-full bg-violet/20 blur-3xl"
-        />
         <Container className="relative py-10 sm:py-14">
           <nav aria-label="Breadcrumb">
             <ol className="flex flex-wrap items-center gap-1 text-sm text-fg-subtle">
@@ -100,7 +95,7 @@ export function CompetitionDetailPage() {
             <div className="min-w-0">
               <h1 className="text-3xl font-bold text-fg sm:text-5xl">{competition.name}</h1>
               {competition.tagline && (
-                <p className="mt-3 text-gradient font-display text-xl font-semibold sm:text-2xl">
+                <p className="mt-3 font-display text-xl font-semibold text-gradient sm:text-2xl">
                   {competition.tagline}
                 </p>
               )}
