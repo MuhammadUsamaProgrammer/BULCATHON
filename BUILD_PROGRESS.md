@@ -22,6 +22,18 @@ Phase 2 begins only after explicit owner approval of Phase 1.
 | 2.6  | Notification delivery, reliability and operational readiness       | NOT STARTED |
 | 2.7  | Integration QA, staging and production launch gate                 | NOT STARTED |
 
+### UI redesign (visual amendment, between Phase 1 and Phase 2)
+
+| Checkpoint | Title                                         | Status      |
+| ---------- | --------------------------------------------- | ----------- |
+| R0         | Audit and baseline                            | COMPLETE    |
+| R1         | Design foundations and representative preview | NOT STARTED |
+| R2         | Complete home page and shared public layout   | NOT STARTED |
+| R3         | Remaining public pages                        | NOT STARTED |
+| R4         | Registration wizard                           | NOT STARTED |
+| R5         | Admin and operational states                  | NOT STARTED |
+| R6         | Final polish, regression and handover         | NOT STARTED |
+
 ## Step log
 
 ### Step 1.1 — Repository setup and architecture
@@ -383,3 +395,89 @@ approves Phase 1 and authorizes Phase 2.
   serves the test build. Phase 2 remains not started until authorized.
 - **Method:** pull request from `phase/1-frontend`, merged by fast-forward so all
   step commits keep their SHAs and author.
+
+## UI redesign log
+
+The redesign replaces the visual layer only. Routes, canonical content, fee and
+registration rules, admin operations, service contracts and the Phase 1 mock
+boundary stay unchanged. Firebase remains out of scope.
+
+### R0 — Audit and baseline
+
+- **Status:** COMPLETE
+- **Date:** 2026-12-02
+- **Branch:** `design/ui-refresh`, created from `main` at `ff4a712`. `main` is the
+  Vercel production branch for the shared test link, so redesign checkpoints
+  stay on this branch until the owner approves a merge.
+- **Remote / identity:** `origin` = `github.com/MuhammadUsamaProgrammer/BULCATHON`;
+  commits use the owner's existing Git identity (DECISIONS R2).
+- **Phase:** Phase 1 complete and merged; Phase 2 not authorized. Mock services only.
+
+#### Stack (detected from `package.json`)
+
+React 19, TypeScript 6 (strict), Vite 8, React Router 8, Tailwind CSS 4 (`@theme`
+tokens in `src/styles/index.css`), Lucide icons, self-hosted Inter and Space
+Grotesk via Fontsource, Vitest + Testing Library, Playwright + axe. The test
+build's CSP allows only same-origin resources, so fonts and artwork must stay
+self-hosted.
+
+#### Baseline checks
+
+| Check                                                                  | Result                                                                                                     |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `npm run check` (format, lint, typecheck, test, build)                 | Pass — 25 files, 301 unit/integration tests                                                                |
+| `npx playwright test` (journeys, scenarios, axe, 320–1440 px overflow) | Pass — 33 tests                                                                                            |
+| CI on `ff4a712`                                                        | Pass                                                                                                       |
+| Baseline screenshots                                                   | Home, listing, Vibe Coding detail, registration, admin at 1440 px and 390 px (kept locally, not committed) |
+
+Existing failures: none in the project. Local environment note: on Windows,
+Vitest must be started from the upper-case drive path (`D:\…`); starting it
+from a lower-case `d:` path loads two module instances and every suite fails
+with "failed to find the current suite". CI is unaffected.
+
+#### Generic visual patterns found (to replace)
+
+| Pattern                                                   | Source                                                                                                                                               |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dark navy/purple canvas on every page, incl. forms/admin  | `src/styles/index.css` tokens (`canvas`, `surface`, `fg`), `color-scheme: dark`                                                                      |
+| Glow shadows on cards, hero banner, dialogs               | `--shadow-glow-*`; `Card`, `Hero`, `SocietyCard`, `Dialog`                                                                                           |
+| Gradient primary buttons, gradient nav underline, stepper | `bg-action` / `bg-brand`; `buttonStyles`, `Header`, `Footer`, `Stepper`, `SeatIndicator`, `CategoryFilter`                                           |
+| Gradient text                                             | `text-gradient`; `Hero`, `Wordmark`, `CompetitionDetailPage`, `NotFoundPage`                                                                         |
+| Circuit grid and drifting blurred blobs                   | `bg-circuit`, `animate-drift`, `blur-3xl`; `Hero`, `PageHeader`, `SocialTicketHighlight`, `CompetitionDetailPage`, `CommunityProgramCard`            |
+| Glassmorphism (translucent surfaces + backdrop blur)      | `Header`, `Hero` pills, `SocialTicketHighlight`, secondary buttons, `Dialog`, `Countdown`                                                            |
+| Wide-tracked uppercase eyebrows on every section          | `SectionHeading`, `Hero`, `PageHeader`, `Footer`, wizard                                                                                             |
+| Repeated composition                                      | Centered banner → headline → pills → two CTAs; 11 identical icon-in-square cards; two identical session cards; every section on the same dark canvas |
+
+#### Reuse, do not rebuild
+
+Shared primitives (`Button`/`ButtonLink`, `Card`, `Badge`, `SectionHeading`,
+`Container`, `Accordion`, `Dialog`, `Notice`, form fields, `Stepper`), layouts
+(`PublicLayout`, `AdminLayout`, `Header`, `Footer`), event components
+(`CompetitionCard`, `FeeTable`, `SeatIndicator`, `SessionCard`, `SocietyCard`,
+`SocialTicketHighlight`), domain helpers (`getEventStats`, `describePrizes`,
+`formatPKR`, `getEventTiming`) and all hooks/services. Their behaviour, props
+used by tests, accessible names and query strings stay as they are.
+
+#### Theme migration approach
+
+Replace the token set in `src/styles/index.css` in place with semantic light
+tokens plus a small set of brand-surface tokens, then restyle the shared
+primitives so pages inherit the change. Remove the neon utilities once no
+component uses them. No second theme, no parallel component library, no new
+UI framework.
+
+#### Design-skill workflow
+
+The owner-supplied UI/UX skill is present at `.claude/skills/ui-ux-pro-max/`
+(local only, excluded from Git). Its scripts were reviewed before use: standard
+library only, local CSV reads, writes only when persisting. Python 3.14 runs it
+(`python -B …/scripts/search.py --help` succeeds). Private specifications, the
+skill and generated design-system drafts are excluded locally via
+`.git/info/exclude`; curated decisions go to `DECISIONS.md` and project docs.
+
+#### Plan
+
+R1 foundations and home preview (stop for owner visual approval) → R2 home and
+shared layout → R3 remaining public pages → R4 registration → R5 admin → R6
+polish, regression and handover. Each checkpoint: checks, rendered review,
+commit, push, CI verification.
