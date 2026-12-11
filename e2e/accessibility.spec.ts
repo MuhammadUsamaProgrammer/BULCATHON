@@ -13,6 +13,8 @@ const PUBLIC_ROUTES = [
   '/rules',
   '/faq',
   '/register',
+  '/privacy',
+  '/terms',
   '/missing-page',
 ];
 

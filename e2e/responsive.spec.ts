@@ -27,6 +27,8 @@ const ROUTES = [
   '/rules',
   '/faq',
   '/register',
+  '/privacy',
+  '/terms',
   '/admin/login',
   '/missing-page',
 ];
@@ -37,6 +39,8 @@ const SCREENSHOT_ROUTES = new Set([
   '/competitions/launchpad-live',
   '/register',
   '/faq',
+  '/privacy',
+  '/terms',
 ]);
 
 for (const width of WIDTHS) {
