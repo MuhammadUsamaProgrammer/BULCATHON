@@ -126,6 +126,9 @@ student ID upload). Q11 and Q12 continue as V5.
 | V16 | Invitation copy follows the brief except the reviewer overrides: the standalone "Students of BULC and every other university are welcome" line is removed (F03) and "register your seat" reads "register" (F06). Factual eligibility stays in the general rules and FAQ. | 2026-12-11 | Confirmed |
 | V17 | Competition pages follow the brief's template (overview, rules, submission, judging). Sections the organizers did not supply are omitted rather than shown as "coming soon"; old durations, lab lists and pitch lengths from 30 Nov are not carried over. | 2026-12-11 | Confirmed |
 | V18 | RIZQ Little Stars is no longer in the lineup; its hidden content and UI were removed. No registration ever referenced it. | 2026-12-11 | Confirmed |
+| V19 | Logos are shown on a tile of each mark's own background colour at native proportions; light tiles get a hairline ring. Society logo paths are not content-hashed, so they are cached for one hour instead of a year. | 2026-12-11 | Confirmed (engineering) |
+| V20 | A capped or closed competition shows the same neutral "Registration closed" state publicly; the reason (cap reached, manual close) is visible only to organizers. | 2026-12-11 | Confirmed (F06) |
+| V21 | Launchpad Live and MUN are featured through a `featured` field (headline and points from the brief) rather than hard-coded ids, so the home bento draws any one-competition division with a feature as a large card. | 2026-12-11 | Confirmed (engineering) |
 
 ### Open questions from the revision (do not invent answers)
 

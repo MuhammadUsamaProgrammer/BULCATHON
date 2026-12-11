@@ -40,7 +40,7 @@ Phase 2 begins only after explicit owner approval of Phase 1.
 | ---------- | ------------------------------------------------------------ | ----------- |
 | U0         | Audit, scope, conflicts and missing organizer inputs         | COMPLETE    |
 | U1         | Dec 10 content catalog, organizers, date, fees, rules        | COMPLETE    |
-| U2         | Logos, home hero/stats, Startup + MUN features, DJ banner    | NOT STARTED |
+| U2         | Logos, home hero/stats, Startup + MUN features, DJ banner    | IN REVIEW   |
 | U3         | DJ Night, organizers, fees, rules, sessions, FAQ; navigation | NOT STARTED |
 | U4         | Registration intent/tier, DJ-only, CNIC, deck, sender info   | NOT STARTED |
 | U5         | Coupon domain, fee summary apply/remove, service adapters    | NOT STARTED |
@@ -52,14 +52,14 @@ Phase 2 begins only after explicit owner approval of Phase 1.
 
 | ID  | Request                                          | Checkpoint | Status      |
 | --- | ------------------------------------------------ | ---------- | ----------- |
-| F01 | Society logos                                    | U1, U2, U3 | NOT STARTED |
+| F01 | Society logos                                    | U1, U2, U3 | IN PROGRESS |
 | F02 | Date 16 December                                 | U1, U2     | IN PROGRESS |
-| F03 | Remove "Who: Students from all universities"     | U2         | NOT STARTED |
-| F04 | Highlight DJ Night; separate DJ ticket purchase  | U2, U3, U4 | NOT STARTED |
+| F03 | Remove "Who: Students from all universities"     | U2         | DONE        |
+| F04 | Highlight DJ Night; separate DJ ticket purchase  | U2, U3, U4 | IN PROGRESS |
 | F05 | Cards show Rs 8,000 prize pool                   | U1, U2, U3 | IN PROGRESS |
-| F06 | Remove public seat counts                        | U2, U3, U4 | NOT STARTED |
-| F07 | Bigger Startup card with benefits                | U2, U3     | NOT STARTED |
-| F08 | Bigger MUN card                                  | U2, U3     | NOT STARTED |
+| F06 | Remove public seat counts                        | U2, U3, U4 | IN PROGRESS |
+| F07 | Bigger Startup card with benefits                | U2, U3     | IN PROGRESS |
+| F08 | Bigger MUN card                                  | U2, U3     | IN PROGRESS |
 | F09 | Social links for all societies                   | U1, U3     | IN PROGRESS |
 | F10 | Separate social page (DJ Night)                  | U3         | IN PROGRESS |
 | F11 | Discount coupon in registration and admin        | U5, U6     | NOT STARTED |
@@ -762,3 +762,77 @@ prefixes, seat counts, "register your seat", transaction ID and student ID.
 
 **Next checkpoint:** U2 — logos, home hero and stats, Startup and MUN features,
 DJ Night banner; then stop for visual approval.
+
+### U2 — Logos, home highlights, featured cards and DJ Night
+
+- **Status:** IN REVIEW (pushed; waiting for the organizers' visual approval
+  before U3)
+- **Date:** 2026-12-11
+
+#### Implemented
+
+- **Logos (F01):** the six supplied society marks and the university mark are
+  in `public/assets/societies/` as WebP. Society marks are 480 × 480 squares on
+  a tile of their own background colour (black for GDGoC and TEDx), drawn with
+  `object-contain` at native proportions and explicit dimensions; no
+  recolouring or regeneration. Debating Society was centre-cropped from
+  712 × 710 to a square; OWASP was cut from the tall source along its circle
+  (x 114–574, y 545–1004) with true transparency, so no checkerboard shows.
+  The 200 × 200 university mark is never declared larger than its source and is
+  shown small. `LogoAsset` (src, width, height, background) is validated
+  (path under `/assets/`, positive size, hex background). Logos are cached for
+  one hour, not as immutable hashed assets, so a replacement file shows up.
+- **Hero (F02, F03):** "GDGoC BULC presents the first edition", date, venue,
+  a visible "Countdown to event day", Register Now. The "Who: Students from
+  all universities" fact is removed; the footer's eligibility line is replaced
+  by a compact "Hosted at Bahria University Lahore Campus" with the university
+  mark. Eligibility stays in the rules and FAQ.
+- **Stats:** Rs 88,000 prize pool (focal), 11 Competitions, 5 Divisions,
+  6 Societies; the "Open to all universities" statistic is removed.
+- **About and Invitation:** official copy with the F03/F06 overrides, set as an
+  editorial statement beside the invitation letter.
+- **Divisions showcase (F05, F07, F08):** a bento of the five divisions with
+  every competition linked, each row showing the society mark, entry, BULC /
+  outsider fee with basis and the Rs 8,000 prize pool. Rows lay themselves out
+  by their own width (container queries). Startup and Debate render Launchpad
+  Live and MUN as large featured cards (`Competition.featured`: headline and
+  points from the brief): entry, both fees, pool, register and details CTAs;
+  Launchpad shows the winning-team opportunity with its availability,
+  eligibility and review conditions; MUN shows Best Delegate Rs 5,000,
+  Outstanding Delegate Rs 3,000, Honourable Mentions and DJ Night included.
+- **DJ Night (F04):** full-width stage panel with original artwork (flat
+  low-opacity beams, speaker-ring linework, an equalizer that stands still
+  under reduced motion), the official copy and attendance line, "Buy DJ Night
+  Ticket" (`/register?mode=social`) and "Explore DJ Night" (`/dj-night`), and a
+  ticket-stub price panel separating included tickets (outsiders, MUN) from
+  paid ones (BULC add-on Rs 500, DJ-only Rs 500 / Rs 1,000). Inclusions are
+  derived from fee configuration. No DJ, time, room or setlist. A basic
+  `/dj-night` page exists so the link works; U3 completes it.
+- **Organizers strip:** GDGoC BULC first on an ink panel with its formats,
+  five co-organizer tiles with full names, the host university shown apart.
+- **Seats (F06):** home and competition cards and the detail page show no seat
+  counts, meters or "sold out"; a capped or closed competition shows a neutral
+  "Registration closed" and the message "Registration for this competition is
+  closed." Capacity, holds and release logic are unchanged internally. The
+  wizard's competition step and the admin dashboard still show seats (U4, U6).
+- The old `SocialTicketHighlight` was removed; the "Free Entry" session pill no
+  longer wraps on phones.
+
+#### Verification (2026-12-11)
+
+| Check                                               | Result                                                                   |
+| --------------------------------------------------- | ------------------------------------------------------------------------ |
+| `npx tsc -p tsconfig.app.json --noEmit`, `eslint`   | Clean                                                                    |
+| `npm run check` (format, lint, types, tests, build) | Pass — 25 files, 322 tests (315 → 322)                                   |
+| `npx playwright test`                               | Pass — 34 tests, incl. axe A/AA and overflow at 320–1440 px on 22 routes |
+| Local preview screenshots, 1440 / 1024 / 390 / 320  | No horizontal overflow; logos load; contrast checked by axe              |
+
+Tests: home hero and stats without the "Who" claim, About/Invitation overrides,
+every division linked with eleven Rs 8,000 pools and no seat text, Launchpad
+and MUN featured content and CTAs, DJ Night prices and both actions, organizer
+hierarchy with seven logo images and dimensions, DJ Night page, logo content;
+seat tests rewritten to assert the neutral closed state and that capacity is
+still enforced and released. The axe helper now waits only for finite
+animations, since the equalizer loops.
+
+**Next checkpoint:** U3, after visual approval.
