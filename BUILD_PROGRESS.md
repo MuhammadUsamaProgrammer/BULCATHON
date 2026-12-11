@@ -36,18 +36,32 @@ Phase 2 begins only after explicit owner approval of Phase 1.
 
 ### Official revision (organizer review of 10 Dec 2026)
 
-| Checkpoint | Title                                                        | Status                       |
-| ---------- | ------------------------------------------------------------ | ---------------------------- |
-| U0         | Audit, scope, conflicts and missing organizer inputs         | COMPLETE                     |
-| U1         | Dec 10 content catalog, organizers, date, fees, rules        | COMPLETE                     |
-| U2         | Logos, home hero/stats, Startup + MUN features, DJ banner    | APPROVED                     |
-| U3         | DJ Night, organizers, fees, rules, sessions, FAQ; navigation | COMPLETE                     |
-| U4         | Registration intent/tier, DJ-only, CNIC, deck, sender info   | COMPLETE                     |
-| U5         | Coupon domain, fee summary apply/remove, service adapters    | COMPLETE                     |
-| U6         | Admin coupons, revised registration review, DJ filter/export | COMPLETE                     |
-| U7         | Integration, regression, accessibility, privacy review       | COMPLETE                     |
-| U8         | Preview, changelog, organizer checklist (STOP for approval)  | ACKNOWLEDGED                 |
-| U9         | Legal pages and Google ownership verification (STOP)         | COMPLETE — awaiting approval |
+| Checkpoint | Title                                                        | Status               |
+| ---------- | ------------------------------------------------------------ | -------------------- |
+| U0         | Audit, scope, conflicts and missing organizer inputs         | COMPLETE             |
+| U1         | Dec 10 content catalog, organizers, date, fees, rules        | COMPLETE             |
+| U2         | Logos, home hero/stats, Startup + MUN features, DJ banner    | APPROVED             |
+| U3         | DJ Night, organizers, fees, rules, sessions, FAQ; navigation | COMPLETE             |
+| U4         | Registration intent/tier, DJ-only, CNIC, deck, sender info   | COMPLETE             |
+| U5         | Coupon domain, fee summary apply/remove, service adapters    | COMPLETE             |
+| U6         | Admin coupons, revised registration review, DJ filter/export | COMPLETE             |
+| U7         | Integration, regression, accessibility, privacy review       | COMPLETE             |
+| U8         | Preview, changelog, organizer checklist (STOP for approval)  | ACKNOWLEDGED         |
+| U9         | Legal pages and Google ownership verification (STOP)         | APPROVED (technical) |
+
+### Phase 2 — production backend (branch `feat/phase2-backend`)
+
+| Checkpoint | Title                                                 | Status                       |
+| ---------- | ----------------------------------------------------- | ---------------------------- |
+| Plan       | Architecture, schema, APIs, security, limits (STOP)   | COMPLETE — awaiting approval |
+| P0         | Foundations and function bundling spike               | NOT STARTED                  |
+| P1         | Server core: repositories, auth, rate limits, logging | NOT STARTED                  |
+| P2         | Google Drive storage                                  | NOT STARTED                  |
+| P3         | Registration backend and transactions                 | NOT STARTED                  |
+| P4         | Live public services in the frontend                  | NOT STARTED                  |
+| P5         | Live admin                                            | NOT STARTED                  |
+| P6         | Hardening and staging QA                              | NOT STARTED                  |
+| P7         | Go-live gate (STOP)                                   | NOT STARTED                  |
 
 #### Reviewer instruction tracker (F01–F13)
 
@@ -1228,3 +1242,32 @@ input are listed in U8.
 
 - **Stop:** waits for the owner's decisions on L1–L16 and approval before any
   merge into `main` or deployment.
+
+## Phase 2 log (production backend)
+
+### Plan — architecture, schema, APIs, security and limits
+
+- **Status:** COMPLETE — awaiting owner approval before any implementation.
+- **Date:** 2026-12-12
+- **Branch:** `feat/phase2-backend` from `de0957d` (U9).
+- **Authorization:** the owner approved U9 technically and authorized Phase 2
+  development with synthetic data and isolated test resources. Not authorized:
+  real registrations, deploying the production backend, merging into `main`,
+  or approving the legal pages.
+- **Plan:** [docs/PHASE2_PLAN.md](docs/PHASE2_PLAN.md) — review of the current
+  code, architecture, Firestore schema, API contracts, registration
+  transaction, Drive storage, security model, additional environment
+  variables, platform limits, checkpoints P0–P7 with acceptance criteria and
+  effort, testing and preview strategy, blockers B1–B12.
+- **Decisions:** proposed engineering decisions P-01 to P-12 and blockers
+  B1–B12 in `DECISIONS.md`.
+- **Review notes:** the service contracts and pure domain modules can be
+  reused on the server unchanged; the mock services already mirror the
+  required server checks. The main technical risk is bundling the shared
+  TypeScript for Vercel functions (P0 spike). The GitHub repository is
+  public, so no configuration values or organizer account details are
+  recorded in it.
+- **Local tooling:** Java 24 and Firebase CLI 15.3.1 are available for the
+  emulator suite; the Vercel CLI is not installed and is not needed, because
+  the handlers run in a local dev server.
+- **Stop:** implementation waits for the owner's approval of the plan.

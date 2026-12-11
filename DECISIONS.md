@@ -205,6 +205,46 @@ Google API Services User Data Policy including Limited Use, and is not used to
 train AI models; payment screenshots stay private with no sharing links;
 exports exclude CNICs and screenshots; changes are posted with a new date.
 
+## Phase 2 — production backend (proposed 12 Dec 2026, awaiting approval)
+
+The owner authorized Phase 2 development on 12 Dec 2026 (Spark plan: Cloud
+Firestore, Firebase Authentication with email/password, Google Drive API with
+the `drive.file` scope, Vercel functions). Real registrations, the production
+backend deployment and legal approval are not authorized. Full plan:
+[docs/PHASE2_PLAN.md](docs/PHASE2_PLAN.md).
+
+| #    | Proposed decision                                                                                                                                                                                                             | Status   |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| P-01 | All data access goes through Vercel functions using the Admin SDK; Firestore rules deny every client read and write. The browser uses Firebase only for organizer sign-in.                                                    | Proposed |
+| P-02 | Event text and fees stay in `src/data/eventContent.ts`, imported by the server; Firestore holds only operational state (live switch, open/closed, deadline, caps, counters, payment methods).                                 | Proposed |
+| P-03 | `VITE_DATA_MODE` (`demo` default, `live`) selects the services at build time; the server also refuses submissions unless `config/registration.liveEnabled` is true, a payment method exists and the deployment is Production. | Proposed |
+| P-04 | One request per submission (registration JSON plus screenshot) with an idempotency key; Drive is called through REST with the server-held refresh token; files are private with no permissions.                               | Proposed |
+| P-05 | Screenshots are capped at 4 MB, below Vercel's 4.5 MB request limit (the earlier proposal was 5 MB). Pitch decks and visuals wait for L7 / V8.                                                                                | Proposed |
+| P-06 | One organizer account, authorized by `ADMIN_UID`; no roles or society scopes until L4 is decided.                                                                                                                             | Proposed |
+| P-07 | In live mode, conflict checks run only at submission and do not reveal which competition another person entered, so registrations cannot be looked up by email or phone.                                                      | Proposed |
+| P-08 | CNICs are masked in registration documents and stored encrypted (AES-256-GCM, `PII_ENCRYPTION_KEY`) in a private sub-document; duplicate checks use keyed hashes (`PII_HASH_KEY`).                                            | Proposed |
+| P-09 | Abuse protection uses Firestore-backed rate limits, size caps, an origin check and a honeypot; a bot check (Cloudflare Turnstile) is added only if approved.                                                                  | Proposed |
+| P-10 | With no managed backups on Spark, a daily private JSON backup to the organizer's Drive is added only if approved, subject to the retention decision (L3).                                                                     | Proposed |
+| P-11 | Organizer sign-in lasts for the browser session (session persistence), suited to shared computers.                                                                                                                            | Proposed |
+| P-12 | Each submission and each verification decision is one Firestore transaction covering capacity, coupon uses, conflict locks, counters and idempotency.                                                                         | Proposed |
+
+### Phase 2 blockers
+
+| #   | Needed                                                                                                              | Blocks                                 |
+| --- | ------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| B1  | OAuth app publishing status "In production" (refresh tokens of "Testing" apps expire after 7 days)                  | Drive uploads in production            |
+| B2  | Staging Firebase project, test Google account and OAuth token, in Vercel's Preview scope                            | Staging tests; otherwise emulator-only |
+| B3  | Firestore database location                                                                                         | Function region                        |
+| B4  | Firebase Auth hardening (sign-up, enumeration protection, authorized domains, API key referrers)                    | Go-live                                |
+| B5  | New secrets: `PII_ENCRYPTION_KEY`, `PII_HASH_KEY`, `CRON_SECRET`                                                    | Staging and go-live                    |
+| B6  | Payment account (V2) and sender detail scope (V3 / L10)                                                             | Live switch                            |
+| B7  | Refunds, deadline, mixed-team fees, coupon rules, retention, access, legal approval (L3, L4, L11, L13, L14, V4, V5) | Affected live features; live switch    |
+| B8  | Pitch deck and visual storage (L7 / V8)                                                                             | Live Launchpad Live registration       |
+| B9  | Notifications (L8)                                                                                                  | Emails (none are sent)                 |
+| B10 | Vercel plan suitable for a fee-charging event                                                                       | Go-live                                |
+| B11 | Single shared organizer account acceptable?                                                                         | Per-person audit trail                 |
+| B12 | CTF cap of 25 (V6)                                                                                                  | Cap value                              |
+
 ## Confirmed changes to event data
 
 | Date       | Change                                                                                                                                                                                                  | Source                        |
