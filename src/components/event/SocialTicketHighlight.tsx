@@ -6,21 +6,25 @@ import type { EventContent } from '@/domain/types';
 
 export const SOCIAL_REGISTER_PATH = '/register?mode=social';
 
-/** Social ticket rules and prices, derived from configuration. */
+/** DJ Night ticket rules and prices, derived from configuration. Redesigned in U2. */
 export function SocialTicketHighlight({ content }: { content: EventContent }) {
-  const { socialTicket } = content;
+  const { djNight } = content;
   const rules = [
     {
-      title: 'Students from other universities',
-      body: 'A social ticket is included with every paid competition registration.',
+      title: 'Outsiders',
+      body: 'The DJ Night ticket is included with every paid registration.',
     },
     {
-      title: 'BULC students',
-      body: `Add a social ticket for ${formatPKR(socialTicket.bulcAddOn)} with an individual competition entry. MUN delegates already have it included.`,
+      title: 'MUN delegates',
+      body: 'Included in the delegate fee.',
     },
     {
-      title: 'Social only',
-      body: `Not competing? Get a standalone ticket for ${formatPKR(socialTicket.standalone.bulc)} (BULC) or ${formatPKR(socialTicket.standalone.outsider)} (other universities).`,
+      title: 'BULC students in other competitions',
+      body: `${formatPKR(djNight.bulcAddOn)} DJ Night ticket.`,
+    },
+    {
+      title: 'DJ Night ticket only (no competition)',
+      body: `${formatPKR(djNight.standalone.bulc)} for BULC students, ${formatPKR(djNight.standalone.outsider)} for outsiders.`,
     },
   ];
 
@@ -35,20 +39,16 @@ export function SocialTicketHighlight({ content }: { content: EventContent }) {
                 After the competitions
               </p>
               <h2 id="social-heading" className="mt-3 text-3xl font-bold text-fg sm:text-4xl">
-                The BULCATHON Social
+                {djNight.name}
               </h2>
-              <p className="mt-4 text-fg-muted">
-                {socialTicket.inclusions
-                  ? socialTicket.inclusions.join(' · ')
-                  : `${socialTicket.description} Programme details will be announced.`}
-              </p>
+              <p className="mt-4 text-fg-muted">{djNight.description}</p>
               <ButtonLink
                 to={SOCIAL_REGISTER_PATH}
                 className="mt-8"
                 leadingIcon={<Ticket aria-hidden className="size-5" />}
                 trailingIcon={<ArrowRight aria-hidden className="size-4" />}
               >
-                Get a social ticket
+                Buy DJ Night Ticket
               </ButtonLink>
             </div>
             <ul className="grid gap-4">

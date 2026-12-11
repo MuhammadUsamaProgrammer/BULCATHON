@@ -41,7 +41,7 @@ function setup(path: string, services: MockServices = createMockServices()) {
 
 // Full multi-step flows with typing; allow more time under parallel load.
 describe('registration wizard', { timeout: 20_000 }, () => {
-  it('completes a deep-linked BULC entry with the social add-on (Rs 800)', async () => {
+  it('completes a deep-linked BULC entry with the DJ Night add-on (Rs 800)', async () => {
     const { user, services } = setup('/register?competition=vibe-coding');
     expect(
       await screen.findByText('Registering for Vibe Coding Web Dev Competition'),
@@ -54,8 +54,8 @@ describe('registration wizard', { timeout: 20_000 }, () => {
     expect(screen.getByRole('radio', { name: /Vibe Coding Web Dev Competition/ })).toBeChecked();
     await next(user);
 
-    await heading('Social ticket');
-    await user.click(screen.getByRole('checkbox', { name: /Add social ticket — Rs 500/ }));
+    await heading('DJ Night ticket');
+    await user.click(screen.getByRole('checkbox', { name: /Add DJ Night ticket — Rs 500/ }));
     await next(user);
 
     await heading('Fee summary');
@@ -84,7 +84,7 @@ describe('registration wizard', { timeout: 20_000 }, () => {
 
   it('registers a standalone outsider social ticket and skips the competition step', async () => {
     const { user, services } = setup('/register?mode=social');
-    expect(await screen.findByRole('radio', { name: /Social ticket only/ })).toBeChecked();
+    expect(await screen.findByRole('radio', { name: /DJ Night ticket only/ })).toBeChecked();
     await user.click(screen.getByRole('radio', { name: /No, another university/ }));
     await next(user);
     await heading('Personal details');
@@ -92,7 +92,7 @@ describe('registration wizard', { timeout: 20_000 }, () => {
     expect(screen.getByLabelText(/Student ID card/)).toBeInTheDocument();
     await fillPersonal(user);
 
-    await heading('Social ticket');
+    await heading('DJ Night ticket');
     expect(screen.getByText('Competition (not needed)')).toBeInTheDocument();
     expect(screen.getByText(/Rs 1,000 per person/)).toBeInTheDocument();
     await next(user);
@@ -100,7 +100,7 @@ describe('registration wizard', { timeout: 20_000 }, () => {
     await next(user, /Continue to payment/);
     await pay(user);
     await heading('You’re registered');
-    expect(screen.getByText('Social ticket only')).toBeInTheDocument();
+    expect(screen.getByText('DJ Night ticket only')).toBeInTheDocument();
     expect(services.store.getState().registrations[0]).toMatchObject({
       mode: 'social_only',
       competitionId: null,
@@ -169,8 +169,8 @@ describe('registration wizard', { timeout: 20_000 }, () => {
     await fillPersonal(user);
     await heading('Competition');
     await next(user);
-    await heading('Social ticket');
-    expect(screen.getByText('Social ticket included')).toBeInTheDocument();
+    await heading('DJ Night ticket');
+    expect(screen.getByText('DJ Night ticket included')).toBeInTheDocument();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     await next(user);
     await heading('Fee summary');
@@ -237,7 +237,7 @@ describe('registration wizard', { timeout: 20_000 }, () => {
     await chooseEntry(user, /^BULC student/);
     await fillPersonal(user);
     await next(user);
-    await user.click(screen.getByRole('checkbox', { name: /Add social ticket/ }));
+    await user.click(screen.getByRole('checkbox', { name: /Add DJ Night ticket/ }));
     await next(user);
     await next(user, /Continue to payment/);
     await heading('Payment');
@@ -276,8 +276,8 @@ describe('registration wizard', { timeout: 20_000 }, () => {
       await user.type(screen.getByLabelText(`Member ${n} in-game name / ID`), `P${n}`);
     }
     await next(user);
-    await heading('Social ticket');
-    expect(screen.getByText('Team social ticket policy TBC')).toBeInTheDocument();
+    await heading('DJ Night ticket');
+    expect(screen.getByText('Team DJ Night ticket policy TBC')).toBeInTheDocument();
     await next(user);
     await heading('Fee summary');
     expect(

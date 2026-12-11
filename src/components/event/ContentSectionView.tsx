@@ -66,6 +66,50 @@ export function ContentSectionView({ section }: { section: ContentSection }) {
               ))}
             </ol>
           )}
+          {block.table && (
+            <div className="overflow-hidden rounded-xl border border-line">
+              <table className="w-full text-xs sm:text-sm">
+                <caption className="sr-only">{block.table.caption}</caption>
+                <thead>
+                  <tr className="bg-surface-2">
+                    {block.table.columns.map((column) => (
+                      <th
+                        key={column}
+                        scope="col"
+                        className="px-1.5 py-2.5 text-left font-semibold text-fg sm:px-3"
+                      >
+                        {column}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {block.table.rows.map((row) => (
+                    <tr key={row.join('|')} className="border-t border-line">
+                      {row.map((cell, cellIndex) =>
+                        cellIndex === 0 ? (
+                          <th
+                            key={`${cellIndex}-${cell}`}
+                            scope="row"
+                            className="px-1.5 py-2.5 text-left font-semibold text-fg sm:px-3"
+                          >
+                            {cell}
+                          </th>
+                        ) : (
+                          <td
+                            key={`${cellIndex}-${cell}`}
+                            className="px-1.5 py-2.5 text-fg-muted tabular sm:px-3"
+                          >
+                            {cell}
+                          </td>
+                        ),
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
           {block.weights && (
             <ul className="space-y-3">
               {block.weights.map((weight) => (

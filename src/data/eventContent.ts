@@ -12,16 +12,20 @@ import type {
  *
  * This is the single source of event facts for the frontend. Pages, the fee
  * engine and admin screens read from it; nothing else may hardcode prices,
- * prizes or competition details. Source: organizer brief dated 30 Nov 2026.
+ * prizes or competition details.
  *
- * Unconfirmed facts are `null` or flagged `confirmed: false` and are tracked in
- * DECISIONS.md. Do not replace them with guesses.
+ * Source: the organizers' updated brief of 10 Dec 2026, with their 13 review
+ * instructions applied where they differ (no public seat counts, Rs 8,000
+ * prize pool on cards, no standalone "open to all" promotion, DJ Night as the
+ * event social). Unconfirmed facts stay `null` and are tracked in DECISIONS.md.
+ * Do not replace them with guesses.
  */
 
 // ---------------------------------------------------------------------------
-// Shared fee and prize tiers (from the brief's fee and prize tables)
+// Shared fee and prize tiers (from the brief's fee and prize table)
 // ---------------------------------------------------------------------------
 
+// `social` is the DJ Night ticket policy (legacy field name, see DjNightContent).
 const individualFee = (basis: CompetitionFee['basis']): CompetitionFee => ({
   basis,
   bulc: { amount: 300, social: 'optional_addon', socialCoverage: 'registrant' },
@@ -56,35 +60,26 @@ const optionalGamingHandle: ExtraFieldConfig = {
   helpText: 'Optional. Helps organizers prepare brackets.',
 };
 
-const noSections = {
-  overview: null,
-  format: null,
-  judging: null,
-  rules: null,
-  whatToBring: null,
-} as const satisfies Competition['sections'];
-
-const laptopAndCharger = [{ bullets: ['Laptop and charger'] }];
-
 // ---------------------------------------------------------------------------
 // Competitions (11)
 // ---------------------------------------------------------------------------
 
 const competitions: Competition[] = [
+  // ----------------------------------------------------------------- Tech
   {
     id: 'cloud-quest',
     slug: 'cloud-quest',
     name: 'Cloud Quest',
     shortName: 'Cloud Quest',
     tagline: null,
-    summary: 'A timed, hands-on Google Cloud competition on Google Skills labs.',
+    summary:
+      'A hands-on Google Cloud competition in two rounds: a practical lab challenge and an MCQ assessment.',
     category: 'tech',
     societyId: 'gdgoc-bulc',
     societyCredit: 'organized',
     groupId: null,
     icon: 'cloud',
     entry: { kind: 'individual', label: 'Individual' },
-    duration: 'Round 1: 2 hr 15 min · Round 2: 30 min',
     fee: individualFee('per_person'),
     prizes: standardPrizes('participant'),
     capacity: { cap: null, unit: 'participants' },
@@ -92,39 +87,57 @@ const competitions: Competition[] = [
       overview: [
         {
           paragraphs: [
-            'A timed, hands-on Google Cloud competition on Google Skills labs. Individual entry.',
+            'An individual, hands-on Google Cloud competition in two rounds: a practical challenge on assigned Google Skills labs (100 marks) and a 30-question MCQ assessment (30 marks). Total: 130 marks.',
           ],
         },
       ],
-      format: [
+      rules: [
         {
-          heading: 'Round 1 — Practical',
-          paragraphs: ['2 hr 15 min, 100 marks. Labs:'],
-          bullets: [
-            'Build a Secure Google Cloud Network',
-            'Implementing Cloud Load Balancing for Compute Engine',
-            'Build a Website on Google Cloud',
+          paragraphs: [
+            'Use only the Google Cloud environment and lab access assigned by the organizers. Practical instructions and access details are given during the competition.',
           ],
         },
         {
-          heading: 'Round 2 — MCQs',
-          paragraphs: ['30 min, 30 questions, 30 marks. No negative marking.'],
+          heading: 'Permitted',
+          bullets: [
+            'Google Cloud Console',
+            'The assigned Google Skills lab instructions',
+            'Official Google Cloud documentation',
+            'The Google Cloud CLI reference',
+          ],
+          paragraphs: ['AI tools may be used, but you must carry out and verify your own work.'],
         },
         {
-          heading: 'Submission',
-          paragraphs: ['One PDF of timestamped evidence. Submissions close at minute 135.'],
+          heading: 'Not allowed',
+          bullets: [
+            'Collaboration',
+            'Sharing credentials, screenshots or solutions',
+            'Pre-completed work',
+            'Pre-built templates or copied external code',
+          ],
+        },
+        {
+          heading: 'Evidence',
+          paragraphs: [
+            'Screenshots are required for practical work. Each must show the full desktop, the relevant Google Cloud account or project details, and the taskbar clock. Cropped, zoomed or edited screenshots are not accepted.',
+          ],
+        },
+      ],
+      submission: [
+        {
+          paragraphs: [
+            'All screenshots, labelled in order (Practical Task 1, Practical Task 2…), in one Word document named FullName_Cloud, plus the completed MCQ Google Form before the deadline. Late or wrongly named submissions may be rejected or penalized.',
+          ],
         },
       ],
       judging: [
         {
+          heading: 'Marking',
           paragraphs: [
-            'Final score out of 130 (practical 100 + MCQs 30).',
-            'Ties are broken on practical marks first, then a short oral verification.',
+            'Partial marks may be given for valid progress. Ties are decided on practical marks first, then a short oral technical check.',
           ],
         },
       ],
-      rules: null,
-      whatToBring: [{ bullets: ['Laptop and charger', 'A stable internet connection is needed'] }],
     },
     extraFields: [],
     registrationOpen: true,
@@ -136,18 +149,59 @@ const competitions: Competition[] = [
     name: 'Data Hackathon',
     shortName: 'Data Hackathon',
     tagline: null,
-    summary: 'An individual data hackathon by GDGoC BULC. Full details coming soon.',
+    summary:
+      'A natural language processing challenge: classify multilingual customer-support complaints.',
     category: 'tech',
     societyId: 'gdgoc-bulc',
     societyCredit: 'organized',
     groupId: null,
     icon: 'database',
     entry: { kind: 'individual', label: 'Individual' },
-    duration: null,
     fee: individualFee('per_person'),
     prizes: standardPrizes('participant'),
     capacity: { cap: null, unit: 'participants' },
-    sections: noSections,
+    sections: {
+      overview: [
+        {
+          paragraphs: [
+            'A natural language processing and predictive modelling challenge. Build a model that classifies multilingual customer-support complaints, including informal expressions, spelling variations and mixed-language text.',
+            'You receive training data, test data and a sample submission file. Use the training data to build your model and the test data to generate final predictions.',
+          ],
+        },
+      ],
+      rules: [
+        {
+          heading: 'Allowed',
+          bullets: [
+            'AI tools and large language models',
+            'Google Colab, VS Code, Jupyter Notebook or any suitable environment',
+            'Python libraries and machine learning frameworks',
+          ],
+          paragraphs: [
+            'Preprocessing, text cleaning, feature engineering, and traditional or deep learning models are all encouraged.',
+          ],
+        },
+        {
+          heading: 'Not allowed',
+          bullets: [
+            'Accessing hidden test labels',
+            'Manually editing test predictions',
+            'Exploiting the evaluation system',
+            'Sharing solutions with other competitors',
+          ],
+        },
+      ],
+      submission: [
+        {
+          bullets: [
+            'A. submission.csv with predictions for the test records, in the format of sample_submission.csv',
+            'B. Your complete source code as .ipynb or .py for verification',
+          ],
+          paragraphs: ['Late submissions are not accepted.'],
+        },
+      ],
+      judging: null,
+    },
     extraFields: [],
     registrationOpen: true,
     visible: true,
@@ -165,7 +219,6 @@ const competitions: Competition[] = [
     groupId: null,
     icon: 'sparkles',
     entry: { kind: 'individual', label: 'Individual' },
-    duration: '2–3 hours',
     fee: individualFee('per_person'),
     prizes: standardPrizes('participant'),
     capacity: { cap: null, unit: 'participants' },
@@ -173,29 +226,29 @@ const competitions: Competition[] = [
       overview: [
         {
           paragraphs: [
-            'Participants turn an idea into a functional, visually appealing website using AI coding tools. The theme or problem statement is revealed at the start.',
+            'Turn an idea into a functional, visually appealing website using AI coding tools. The theme or problem statement is revealed at the start.',
           ],
         },
+      ],
+      rules: [
         {
           heading: 'Tools allowed',
           bullets: ['ChatGPT', 'Claude', 'Gemini', 'Cursor', 'Lovable', 'Bolt', 'Other AI tools'],
+          paragraphs: ['AI-generated code is encouraged.'],
         },
-      ],
-      format: [
         {
-          steps: [
-            'Challenge reveal',
-            'Ideation and planning',
-            'AI-assisted development',
-            'Final submission',
-            'Evaluation and demo',
-            'Winner announcement',
+          heading: 'Rules',
+          bullets: [
+            'Pre-built projects are not allowed.',
+            'All development must happen during the competition.',
+            'You must be able to explain your solution.',
           ],
         },
+      ],
+      submission: [
         {
-          heading: 'Submission',
           paragraphs: [
-            'A functional website, its source code and a live deployment link, followed by a 3–5 minute live demo.',
+            'A functional website, its source code and a live deployment link, followed by a live demo to the judges.',
           ],
         },
       ],
@@ -211,17 +264,6 @@ const competitions: Competition[] = [
           ],
         },
       ],
-      rules: [
-        {
-          bullets: [
-            'AI-generated code is encouraged.',
-            'Pre-built projects are not allowed.',
-            'All work must happen within the allotted time.',
-            'Participants must be able to explain their solution.',
-          ],
-        },
-      ],
-      whatToBring: laptopAndCharger,
     },
     extraFields: [],
     registrationOpen: true,
@@ -230,45 +272,83 @@ const competitions: Competition[] = [
   {
     id: 'ctf',
     slug: 'ctf',
-    name: 'Capture the Flag (CTF)',
+    name: 'Capture the Flag',
     shortName: 'CTF',
-    tagline: null,
+    tagline: 'Hack smart. Hack fair. Stay in scope.',
     summary:
-      'An individual cybersecurity challenge covering web security, cryptography and forensics.',
+      'An onsite cybersecurity challenge covering web security, cryptography and forensics, on a live scoreboard.',
     category: 'tech',
     societyId: 'owasp-bulc',
     societyCredit: 'organized',
     groupId: null,
     icon: 'shield',
     entry: { kind: 'individual', label: 'Individual' },
-    duration: null,
     fee: individualFee('per_person'),
     prizes: standardPrizes('participant'),
+    // Internal cap from the 30 Nov brief; not in the 10 Dec brief and never
+    // shown publicly. Confirm before live launch (DECISIONS V6).
     capacity: { cap: 25, unit: 'participants' },
     sections: {
       overview: [
         {
           paragraphs: [
-            'An individual cybersecurity challenge covering web security, cryptography and forensics, with a live scoreboard.',
+            'An onsite cybersecurity challenge covering web security, cryptography and forensics, ranked on a live scoreboard.',
           ],
         },
       ],
-      format: null,
-      judging: null,
       rules: [
         {
-          heading: 'Seats',
           paragraphs: [
-            'Limited to 25 seats. A seat is held once your payment is submitted and confirmed after an organizer verifies it.',
+            'Strictly onsite. Stay within the designated network and interact only with the challenges provided by OWASP BULC.',
+          ],
+        },
+        {
+          heading: 'In scope',
+          bullets: [
+            'Challenge servers',
+            'CTF web applications',
+            'Provided containers and services',
+            'Downloadable files',
+          ],
+        },
+        {
+          heading: 'Out of scope',
+          bullets: [
+            'The scoreboard or platform',
+            "Other participants' devices or accounts",
+            'Organizer infrastructure',
+            'External systems',
+          ],
+        },
+        {
+          heading: 'Flags',
+          paragraphs: [
+            'Flags are case-sensitive; submit them without extra spaces. The flag format is shown on the platform. Do not brute-force flag submissions.',
+          ],
+        },
+        {
+          heading: 'Not allowed',
+          bullets: [
+            'Attacking other participants (DoS, MITM, ARP spoofing, session hijacking, flag stealing)',
+            'Exhausting or disrupting services',
+            'Credential stuffing',
+            'Using worms and disruptive tools',
+          ],
+        },
+        {
+          heading: 'Allowed',
+          paragraphs: [
+            'Standard CTF tools, scripts and VMs. The internet may be used for documentation and research, but not for outsourcing or live help.',
+            'Do not share flags or solutions. Account sharing is forbidden; keep your credentials secure. Report bugs or issues to the organizers immediately.',
           ],
         },
       ],
-      whatToBring: [
+      submission: null,
+      judging: [
         {
-          bullets: [
-            'Laptop and charger',
-            'BULC students: student ID card',
-            'Students from other universities: CNIC',
+          heading: 'Scoring',
+          paragraphs: [
+            'Ranked by total points, with tie-breakers. Organizers may adjust scoring or disqualify participants; their decisions are final.',
           ],
         },
       ],
@@ -277,6 +357,7 @@ const competitions: Competition[] = [
     registrationOpen: true,
     visible: true,
   },
+  // ------------------------------------------------------------- Creative
   {
     id: 'graphic-design',
     slug: 'graphic-design',
@@ -284,22 +365,79 @@ const competitions: Competition[] = [
     shortName: 'Graphic Design',
     tagline: null,
     summary:
-      'An individual graphic design competition powered by Canva Student Chapter BULC. Full details coming soon.',
+      'A live design challenge revealed to everyone at the start. Original work only: no AI design tools.',
     category: 'creative',
     societyId: 'canva-bulc',
     societyCredit: 'powered',
     groupId: null,
     icon: 'palette',
     entry: { kind: 'individual', label: 'Individual' },
-    duration: null,
     fee: individualFee('per_person'),
     prizes: standardPrizes('participant'),
     capacity: { cap: null, unit: 'participants' },
-    sections: noSections,
+    sections: {
+      overview: [
+        {
+          paragraphs: [
+            'The design task is revealed to everyone at the same time when the competition starts. Planning counts within the competition time.',
+          ],
+        },
+      ],
+      rules: [
+        {
+          heading: 'Software',
+          paragraphs: [
+            'Any design software is allowed (for example Canva, Adobe Illustrator, Photoshop, Figma, Affinity). Bring your laptop fully charged with your charger, with your software installed, updated and signed in, and make sure you can export PNG or JPG and share an editable link.',
+          ],
+        },
+        {
+          heading: 'Do',
+          bullets: [
+            'Create original work during the competition.',
+            'Include every element the task asks for.',
+            "Follow the organizers' and judges' instructions.",
+          ],
+        },
+        {
+          heading: 'Do not',
+          bullets: [
+            'Use AI-generated images, designs or text, or AI design tools.',
+            "Use a design made before the event or someone else's finished template.",
+            "Copy another designer's work or use copyrighted characters or real brand logos.",
+            'Talk to other participants about your design, share files or look at their screens.',
+            'Use your phone for design help.',
+          ],
+        },
+      ],
+      submission: [
+        {
+          paragraphs: [
+            'An editable design link, submitted before time ends. Make sure it opens and can be edited.',
+          ],
+        },
+      ],
+      judging: [
+        {
+          weights: [
+            { label: 'Concept and message', percent: 30 },
+            { label: 'Typography', percent: 20 },
+            { label: 'Colour and composition', percent: 20 },
+            { label: 'Consistency', percent: 15 },
+            { label: 'Originality', percent: 15 },
+          ],
+        },
+        {
+          paragraphs: [
+            'You can lose marks or be disqualified for AI use, non-original or pre-made work, copying, outside help, late submission, or a link that cannot be opened or edited.',
+          ],
+        },
+      ],
+    },
     extraFields: [],
     registrationOpen: true,
     visible: true,
   },
+  // -------------------------------------------------------------- Startup
   {
     id: 'launchpad-live',
     slug: 'launchpad-live',
@@ -307,29 +445,28 @@ const competitions: Competition[] = [
     shortName: 'Launchpad Live',
     tagline: null,
     summary:
-      'Pitch a new startup idea or an existing venture that tackles a real-world problem with social impact.',
-    category: 'business',
+      'Pitch an innovative, feasible and sustainable startup idea that solves a real-world problem and creates social or environmental impact.',
+    category: 'startup',
     societyId: 'rizq-bulc',
     societyCredit: 'organized',
     groupId: null,
     icon: 'rocket',
     entry: { kind: 'team', label: 'Team of 1–4', minMembers: 1, maxMembers: 4, unitNoun: 'team' },
-    duration: '5-minute pitch + 3-minute Q&A per team',
     fee: teamFee('per_team'),
     prizes: {
       ...standardPrizes('team'),
       opportunityPackage: {
-        title: 'RIZQ opportunity package',
+        title: 'Winning team opportunity',
+        shortLabel: 'RIZQ mentorship',
         providedBy: 'rizq-bulc',
         items: [
-          'Mentorship from Musa Aamir, Co-founder of RIZQ',
-          'Refinement of the winning idea into a practical social business model',
-          'Support in pursuing registration with the Yunus Centre global network, subject to eligibility and approval. RIZQ is the only organization in Pakistan affiliated with Yunus Centre, Bangladesh.',
-          "A link to the 3 Zero Club, a youth-led initiative based on Professor Muhammad Yunus's vision of zero poverty, zero unemployment and zero net carbon emissions",
-          'Continued guidance from RIZQ throughout development',
+          'Mentorship from Musa Aamir, Co-founder of RIZQ, to refine the idea into a practical social business model',
+          'Guidance towards the Yunus Centre network and the 3 Zero Club (Zero Poverty, Zero Unemployment, Zero Net Carbon Emissions)',
         ],
         disclaimer:
-          'Registration support is subject to eligibility and approval; it is not a guarantee of registration or funding.',
+          'This is subject to mentor availability and eligibility; any registration with the Yunus Centre network is subject to its own review and approval.',
+        context:
+          'RIZQ is the only organization in Pakistan affiliated with Yunus Centre, Bangladesh.',
       },
     },
     capacity: { cap: null, unit: 'teams' },
@@ -337,19 +474,51 @@ const competitions: Competition[] = [
       overview: [
         {
           paragraphs: [
-            'Teams pitch new startup ideas or existing ventures that address real-world problems with social impact.',
+            'Pitch an innovative, feasible and sustainable startup idea that solves a real-world problem and creates positive social or environmental impact.',
           ],
         },
       ],
-      format: [{ paragraphs: ['A 5-minute pitch followed by 3 minutes of Q&A.'] }],
-      judging: [
+      rules: [
         {
-          bullets: ['Innovation', 'Feasibility', 'Business potential', 'Social impact'],
-          paragraphs: ['Judges to be announced.'],
+          heading: 'Teams',
+          bullets: [
+            '1–4 members; solo participation is allowed. Open to BULC students and students of other universities.',
+            'Each team may submit one startup idea, at concept, prototype, MVP or early-venture stage.',
+            'All registered team members should be present during the pitch and carry a valid student ID.',
+          ],
+        },
+        {
+          heading: 'Pitch',
+          paragraphs: [
+            "A presentation followed by judges' Q&A. A prototype or working-model demo may be included. Cover the problem, solution, target beneficiaries or customers, social impact, business model, feasibility and growth plan.",
+          ],
+        },
+        {
+          heading: 'Originality',
+          paragraphs: [
+            "All ideas and materials must be the team's original work. Plagiarism or misrepresentation may lead to disqualification. Respect the time limit and the judges' instructions.",
+          ],
         },
       ],
-      rules: null,
-      whatToBring: null,
+      submission: [
+        {
+          heading: 'At registration',
+          paragraphs: [
+            'Submit a short description of your startup (problem, solution, beneficiaries and expected impact) and a pitch deck. Prototype links or product visuals are welcome.',
+          ],
+        },
+      ],
+      judging: [
+        {
+          weights: [
+            { label: 'Social impact and relevance', percent: 25 },
+            { label: 'Innovation and originality', percent: 20 },
+            { label: 'Feasibility', percent: 20 },
+            { label: 'Business model and sustainability', percent: 20 },
+            { label: 'Pitch and communication', percent: 15 },
+          ],
+        },
+      ],
     },
     extraFields: [
       { key: 'teamName', label: 'Team name', required: true, pendingConfirmation: false },
@@ -361,30 +530,30 @@ const competitions: Competition[] = [
       },
       {
         key: 'startupDescription',
-        label: 'Short description',
+        label: 'Short startup description',
         required: true,
         pendingConfirmation: false,
-        helpText: 'A few sentences on the problem and your idea.',
+        helpText: 'Cover the problem, your solution, the beneficiaries and the expected impact.',
       },
     ],
     registrationOpen: true,
     visible: true,
   },
+  // --------------------------------------------------------------- Debate
   {
     id: 'mun',
     slug: 'mun',
-    name: 'One Day MUN Committee (Crisis Committee)',
+    name: 'One Day MUN Committee',
     shortName: 'MUN',
     tagline: null,
     summary:
-      'A single full-day Crisis Committee where delegates represent countries, political figures or stakeholders.',
+      'A one-day Crisis MUN: represent a country, political figure or stakeholder as a diplomatic crisis unfolds.',
     category: 'debate',
     societyId: 'debates-bulc',
     societyCredit: 'organized',
     groupId: null,
     icon: 'landmark',
     entry: { kind: 'individual', label: 'Individual delegate' },
-    duration: 'Full day',
     fee: munFee,
     prizes: {
       winner: { label: 'Best Delegate', amount: 5000 },
@@ -398,26 +567,47 @@ const competitions: Competition[] = [
       overview: [
         {
           paragraphs: [
-            'A single Crisis Committee with evolving scenarios. Delegates represent countries, political figures or stakeholders.',
-            'Runs as a full-day committee, led by a Dais and a Crisis Directorate.',
+            'A one-day Crisis MUN that simulates a diplomatic crisis. Delegates represent assigned countries, political figures or other stakeholders, analyse an unfolding situation, negotiate with other delegates and propose solutions. The crisis evolves through the day with unexpected developments that call for strategic decisions, diplomacy and collaboration.',
           ],
         },
       ],
-      format: [
+      rules: [
         {
+          heading: 'Structure',
+          paragraphs: [
+            'A single Crisis Committee with individual delegate registrations, open to students of all universities. A Dais moderates proceedings and a Crisis Directorate introduces developments and runs the simulation.',
+          ],
+        },
+        {
+          heading: 'Agenda and allotments',
+          paragraphs: [
+            'Revealed on social media and emailed to registered delegates before the event day.',
+          ],
+        },
+        {
+          heading: 'Proceedings',
           steps: [
-            'Opening briefing',
-            'General debate',
-            'Moderated and unmoderated caucuses',
-            'Crisis updates',
-            'Directives',
-            'Final proceedings',
+            'Opening briefing: the crisis scenario, committee background and rules of procedure',
+            'General debate: delegates present their positions on the initial crisis',
+            'Moderated caucuses: focused discussion on specific parts of the situation',
+            'Unmoderated caucuses: negotiation, alliances and strategy',
+            'Crisis updates: new developments from the Crisis Directorate that need immediate responses',
+            'Directives and policy proposals: delegates submit actions and solutions',
+            'Final proceedings: delegates present final decisions and work towards resolving the crisis',
           ],
         },
       ],
-      judging: null,
-      rules: null,
-      whatToBring: null,
+      submission: null,
+      judging: [
+        {
+          heading: 'Awards',
+          bullets: [
+            'Best Delegate: Rs 5,000',
+            'Outstanding Delegate: Rs 3,000',
+            'Certificates for Honourable Mentions',
+          ],
+        },
+      ],
     },
     extraFields: [
       {
@@ -425,37 +615,59 @@ const competitions: Competition[] = [
         label: 'Prior MUN experience',
         required: false,
         pendingConfirmation: true,
-        helpText: 'Optional until confirmed by Debates Society BULC.',
+        helpText: 'Optional until confirmed by the Debating Society.',
       },
       {
         key: 'munPortfolioPreference',
         label: 'Portfolio preference',
         required: false,
         pendingConfirmation: true,
-        helpText: 'Optional until confirmed by Debates Society BULC.',
+        helpText: 'Optional until confirmed by the Debating Society.',
       },
     ],
     registrationOpen: true,
     visible: true,
   },
+  // --------------------------------------------------------------- Gaming
   {
     id: 'chess',
     slug: 'chess',
-    name: 'Gaming Arena: Chess',
+    name: 'Chess',
     shortName: 'Chess',
     tagline: null,
-    summary: 'A rapid chess tournament. Individual entry.',
+    summary: 'A rapid tournament under the FIDE Laws of Chess, in Swiss or knockout rounds.',
     category: 'gaming',
     societyId: 'rizq-bulc',
     societyCredit: 'organized',
     groupId: 'gaming-arena',
     icon: 'crown',
     entry: { kind: 'individual', label: 'Individual' },
-    duration: null,
     fee: individualFee('per_person_per_game'),
     prizes: standardPrizes('participant'),
     capacity: { cap: null, unit: 'participants' },
-    sections: { ...noSections, format: [{ paragraphs: ['Rapid tournament.'] }] },
+    sections: {
+      overview: [
+        {
+          paragraphs: [
+            'Rapid tournament. The format (Swiss rounds or knockout) depends on the number of players and is announced by the arbiter.',
+          ],
+        },
+      ],
+      rules: [
+        {
+          bullets: [
+            'FIDE Laws of Chess apply. Touch-move is in force: a piece you touch must be moved if it has a legal move.',
+            'Press the clock with the same hand you used to move. An illegal move must be corrected and may be penalized by the arbiter.',
+            'A player whose flag falls loses, unless the opponent cannot checkmate with the remaining pieces (then it is a draw).',
+            'Draws may be offered only after making your own move. Ties in the standings are decided by tie-break games announced by the arbiter.',
+            'No talking, notes, electronic help or outside advice during games. Phones must stay silent and away from the board.',
+            "Report to your board on time when called; failure to report may result in a forfeit. The arbiter's decision is final.",
+          ],
+        },
+      ],
+      submission: null,
+      judging: null,
+    },
     extraFields: [optionalGamingHandle],
     registrationOpen: true,
     visible: true,
@@ -463,21 +675,41 @@ const competitions: Competition[] = [
   {
     id: 'tekken',
     slug: 'tekken',
-    name: 'Gaming Arena: Tekken',
+    name: 'Tekken',
     shortName: 'Tekken',
     tagline: null,
-    summary: 'A 1v1 knockout Tekken tournament. Individual entry.',
+    summary: 'A single-elimination Tekken 7 knockout, with best-of-3 finals.',
     category: 'gaming',
     societyId: 'rizq-bulc',
     societyCredit: 'organized',
     groupId: 'gaming-arena',
     icon: 'swords',
     entry: { kind: 'individual', label: 'Individual' },
-    duration: null,
     fee: individualFee('per_person_per_game'),
     prizes: standardPrizes('participant'),
     capacity: { cap: null, unit: 'participants' },
-    sections: { ...noSections, format: [{ paragraphs: ['1v1 knockout.'] }] },
+    sections: {
+      overview: [
+        {
+          paragraphs: [
+            'Played on Tekken 7. Single elimination (knockout), with no losers bracket.',
+            'Initial rounds are best of 1; quarter-finals and semi-finals best of 3; the grand final best of 3 or best of 5.',
+          ],
+        },
+      ],
+      rules: [
+        {
+          bullets: [
+            'Standard competitive settings. Macros, turbo functions, unauthorized controller modifications and intentional use of exploits or glitches are not allowed.',
+            'No pausing an active match without a valid reason or organizer approval. A match may only be restarted with organizer approval.',
+            'Be ready when your match is called; failure to report on time may result in a walkover or disqualification.',
+            "Respect opponents, organizers and spectators. Report any dispute to the tournament officials. The head organizer's decision is final.",
+          ],
+        },
+      ],
+      submission: null,
+      judging: null,
+    },
     extraFields: [optionalGamingHandle],
     registrationOpen: true,
     visible: true,
@@ -485,21 +717,53 @@ const competitions: Competition[] = [
   {
     id: 'fifa',
     slug: 'fifa',
-    name: 'Gaming Arena: FIFA / EA Sports FC',
+    name: 'FIFA / EA Sports FC',
     shortName: 'FIFA / EA FC',
     tagline: null,
-    summary: 'A 1v1 knockout FIFA / EA Sports FC tournament. Individual entry.',
+    summary: 'EA Sports FC 25, 1v1: knockout or group stage, with best-of-3 semi-finals and final.',
     category: 'gaming',
     societyId: 'rizq-bulc',
     societyCredit: 'organized',
     groupId: 'gaming-arena',
     icon: 'trophy',
     entry: { kind: 'individual', label: 'Individual' },
-    duration: null,
     fee: individualFee('per_person_per_game'),
     prizes: standardPrizes('participant'),
     capacity: { cap: null, unit: 'participants' },
-    sections: { ...noSections, format: [{ paragraphs: ['1v1 knockout.'] }] },
+    sections: {
+      overview: [
+        {
+          paragraphs: [
+            'Played on EA Sports FC 25. 1v1 knockout or group stage, depending on the number of players. Semi-finals and final are best of 3.',
+            'A draw after regular time is decided by extra time, then penalties.',
+          ],
+        },
+      ],
+      rules: [
+        {
+          heading: 'Match settings',
+          paragraphs: [
+            "Normal game speed, current squads, injuries on, handballs off; weather and stadium are the home player's choice. Settings cannot change during a match without mutual agreement.",
+          ],
+        },
+        {
+          heading: 'Play',
+          bullets: [
+            'Players may pick any club team; both players agree on teams before starting, and teams cannot change after the match starts. Custom tactics and formations are allowed.',
+            'Pause only when the ball is out of play, at most 3 pauses per player per match. No glitches, exploits, intentional time-wasting or disconnecting to avoid defeat.',
+            'Provide a screenshot of the final score. Report disputes to the organizer immediately.',
+          ],
+        },
+        {
+          heading: 'Penalties',
+          paragraphs: [
+            "First offence a warning; second offence a goal deduction or match penalty; serious offence disqualification. Late arrival gives the opponent a walkover; cheating means immediate disqualification. The organizer's decision is final.",
+          ],
+        },
+      ],
+      submission: null,
+      judging: null,
+    },
     extraFields: [optionalGamingHandle],
     registrationOpen: true,
     visible: true,
@@ -507,10 +771,11 @@ const competitions: Competition[] = [
   {
     id: 'pubg-mobile',
     slug: 'pubg-mobile',
-    name: 'Gaming Arena: PUBG Mobile',
+    name: 'PUBG Mobile',
     shortName: 'PUBG Mobile',
     tagline: null,
-    summary: 'Squads of four compete over multiple matches on placement points and eliminations.',
+    summary:
+      'Squads of four, four matches across four maps, ranked on placement points plus kills. On campus only.',
     category: 'gaming',
     societyId: 'rizq-bulc',
     societyCredit: 'organized',
@@ -518,25 +783,55 @@ const competitions: Competition[] = [
     icon: 'crosshair',
     entry: {
       kind: 'team',
-      label: 'Squad of exactly 4',
+      label: 'Squad of 4',
       minMembers: 4,
       maxMembers: 4,
       unitNoun: 'squad',
     },
-    duration: null,
     fee: teamFee('per_squad'),
     prizes: standardPrizes('squad'),
     capacity: { cap: null, unit: 'teams' },
     sections: {
-      ...noSections,
-      format: [
+      overview: [
         {
           paragraphs: [
-            'Squads of exactly four play multiple matches, scored on placement points and eliminations.',
+            '4 matches across Erangel, Sanhok, Miramar and Rondo. The map order is decided by the organizers and announced at the event.',
           ],
         },
       ],
+      rules: [
+        {
+          heading: 'On-campus only',
+          paragraphs: [
+            'Every player must be physically present at the university. Remote play is strictly prohibited; if any player is found playing from outside the university, the whole squad is disqualified.',
+          ],
+        },
+        {
+          heading: 'Squads and matches',
+          bullets: [
+            'Squads are identified by the name of the captain listed at registration. The complete squad must be present and ready before the tournament begins.',
+            'Matches start once the room is ready and are not delayed for any player or team.',
+            "Send questions about your squad, registration or rules to an organizer before the tournament begins. The organizers' decision is final.",
+          ],
+        },
+      ],
+      submission: null,
+      judging: [
+        {
+          heading: 'Scoring',
+          paragraphs: [
+            'Squads are ranked by total points across all 4 matches: placement points plus 2 points for each kill.',
+          ],
+          table: {
+            caption: 'Placement points per match',
+            columns: ['Placement', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th–8th'],
+            rows: [['Points', '10', '6', '5', '4', '3', '2', '1']],
+          },
+        },
+      ],
     },
+    // Squad name and in-game IDs are revised in U4 (squads are identified by the
+    // captain's name in the 10 Dec brief).
     extraFields: [
       { key: 'teamName', label: 'Squad name', required: true, pendingConfirmation: false },
       {
@@ -560,10 +855,18 @@ export const eventContent: EventContent = {
   event: {
     name: 'BULCATHON',
     edition: 2026,
+    editionLabel: 'First edition',
     slogan: 'THINK. BUILD. LEAD.',
+    about:
+      'BULCATHON 2026 is the first edition of a one-day inter-university festival of tech, ideas, debate and gaming at Bahria University Lahore Campus. Organized by GDGoC BULC with five co-organizing societies, it brings 11 competitions and 2 open sessions under one roof, and closes with a DJ Night.',
+    // Reviewer overrides (F03, F06): the standalone "every university is
+    // welcome" line is removed and "register your seat" reads "register".
+    invitation:
+      'GDGoC BULC, together with TEDx Bahria University, OWASP BULC, RIZQ BULC, the Debating Society and Canva Student Community BULC, invites you to the first-ever BULCATHON at Bahria University Lahore Campus on 16 December 2026. Code against the clock, hunt flags, pitch a startup, argue a crisis at MUN, or take the gaming crown. Hear from professors and TEDx speakers between rounds. Then stay for the DJ Night that closes the day. Pick your format, register, and come ready to Think. Build. Lead.',
     date: {
-      proposedDate: '2026-12-17',
-      confirmed: false,
+      proposedDate: '2026-12-16',
+      confirmed: true,
+      // No official start time yet (DECISIONS V9).
       startsAt: null,
       endsAt: null,
       timeZone: 'Asia/Karachi',
@@ -575,57 +878,67 @@ export const eventContent: EventContent = {
       city: 'Lahore',
     },
     organizerId: 'gdgoc-bulc',
-    eligibility: 'Open to BULC students and students from other universities.',
-    format:
-      'A one-day event. Competitions run in parallel within a window of up to 5 hours; the MUN runs all day.',
+    eligibility: 'Open to BULC students and students of all universities.',
     contact: { email: null, whatsapp: null, instagram: null },
   },
   societies: [
     {
       id: 'gdgoc-bulc',
-      name: 'Google Developer Group on Campus BULC',
+      name: 'Google Developer Groups on Campus BULC',
       shortName: 'GDGoC BULC',
       role: 'organizer',
       description: null,
       logo: null,
       links: [],
-      activitySummary: 'Organizer of BULCATHON 2026',
+      activitySummary:
+        "Runs Cloud Quest, the Data Hackathon, the Vibe Coding Web Dev Competition and The Professors' Panel",
     },
     {
-      id: 'debates-bulc',
-      name: 'Debates Society BULC',
-      shortName: 'Debates Society',
-      role: 'collaborator',
+      id: 'tedx-bahria',
+      name: 'TEDx Bahria University',
+      shortName: 'TEDx Bahria University',
+      role: 'co-organizer',
       description: null,
       logo: null,
       links: [],
-      activitySummary: 'Runs the One Day MUN Committee',
-    },
-    {
-      id: 'rizq-bulc',
-      name: 'RIZQ BULC Chapter',
-      shortName: 'RIZQ BULC',
-      role: 'collaborator',
-      description: null,
-      logo: null,
-      links: [],
-      activitySummary: 'Runs Launchpad Live and the Gaming Arena',
+      activitySummary: 'Runs the TEDTalk Session',
     },
     {
       id: 'owasp-bulc',
       name: 'OWASP BULC Chapter',
       shortName: 'OWASP BULC',
-      role: 'collaborator',
+      role: 'co-organizer',
       description: null,
       logo: null,
       links: [],
       activitySummary: 'Runs Capture the Flag',
     },
     {
+      id: 'rizq-bulc',
+      name: 'RIZQ BULC Chapter',
+      shortName: 'RIZQ BULC',
+      role: 'co-organizer',
+      description: null,
+      logo: null,
+      links: [],
+      activitySummary:
+        'Runs Launchpad Live: RIZQ Social Startup Challenge and the BULCATHON Gaming Arena',
+    },
+    {
+      id: 'debates-bulc',
+      name: 'Debating Society, Bahria University',
+      shortName: 'Debating Society',
+      role: 'co-organizer',
+      description: null,
+      logo: null,
+      links: [],
+      activitySummary: 'Runs the One Day MUN Committee',
+    },
+    {
       id: 'canva-bulc',
-      name: 'Canva Student Chapter BULC',
+      name: 'Canva Student Community BULC',
       shortName: 'Canva BULC',
-      role: 'collaborator',
+      role: 'co-organizer',
       description: null,
       logo: null,
       links: [],
@@ -633,15 +946,27 @@ export const eventContent: EventContent = {
     },
   ],
   competitions,
+  groups: [
+    {
+      id: 'gaming-arena',
+      name: 'BULCATHON Gaming Arena',
+      societyId: 'rizq-bulc',
+      notes: [
+        'Consoles and controllers are provided for Tekken and FIFA; boards and clocks for Chess.',
+        'Each game is registered and paid for separately.',
+      ],
+    },
+  ],
   sessions: [
     {
       id: 'professors-panel',
       slug: 'professors-panel',
       title: "The Professors' Panel",
       societyId: 'gdgoc-bulc',
-      summary: 'Senior faculty from national and international universities talk about studies.',
+      summary:
+        'Senior faculty from national and international universities talk to students about studies.',
       description: [
-        'Senior faculty from national and international universities talk about studies.',
+        'Senior faculty from national and international universities talk to students about studies.',
       ],
       icon: 'graduation-cap',
       freeEntry: true,
@@ -654,9 +979,9 @@ export const eventContent: EventContent = {
       id: 'tedtalk',
       slug: 'tedtalk',
       title: 'TEDTalk Session',
-      societyId: 'gdgoc-bulc',
-      summary: 'A free-entry talk session hosted by GDGoC BULC.',
-      description: ['A free-entry talk session hosted by GDGoC BULC. Details to be announced.'],
+      societyId: 'tedx-bahria',
+      summary: 'Talks by invited speakers.',
+      description: ['Talks by invited speakers, hosted by TEDx Bahria University.'],
       icon: 'mic',
       freeEntry: true,
       registrationRequired: false,
@@ -665,36 +990,72 @@ export const eventContent: EventContent = {
       visible: true,
     },
   ],
-  community: [
-    {
-      id: 'rizq-little-stars',
-      title: 'RIZQ Little Stars',
-      societyId: 'rizq-bulc',
-      summary:
-        'About 20–25 children from a local child welfare organization visit the campus for a day of community engagement.',
-      activities: [
-        'Ice-breakers',
-        'Games',
-        'Educational and recreational activities',
-        'Goodie bags',
-      ],
-      confirmed: false,
-      visible: false,
-      publicRegistration: false,
-    },
-  ],
-  socialTicket: {
+  djNight: {
+    name: 'DJ Night',
     standalone: { bulc: 500, outsider: 1000 },
     bulcAddOn: 500,
-    description: 'Entry to the BULCATHON social.',
-    inclusions: null,
+    description:
+      'BULCATHON closes with a DJ Night, the social that brings every division together after the last round. Coders, designers, founders, delegates and gamers swap the labs and the arena for music, lights and a dance floor to celebrate the first edition.',
+    attendance: 'Every participant and ticket holder, BULC students and outsiders alike.',
   },
+  generalRules: [
+    {
+      id: 'eligibility',
+      title: 'Eligibility',
+      text: 'Open to BULC students and students of all universities. Carry a valid student ID on the event day (outsiders may also carry a CNIC).',
+    },
+    {
+      id: 'entry',
+      title: 'Entry',
+      text: 'All Tech and Creative competitions are individual. Compete only in the format stated for your competition.',
+    },
+    {
+      id: 'devices',
+      title: 'Devices and internet',
+      text: 'Participants are encouraged to bring their own devices and internet. Devices and internet will also be provided by the organizers.',
+    },
+    {
+      id: 'fees',
+      title: 'Fees',
+      text: 'Outsider fees include the DJ Night ticket. BULC participants can buy a DJ Night ticket for {{dj.bulcAddOn}} (included for MUN delegates).',
+    },
+    {
+      id: 'prizes',
+      title: 'Prizes',
+      text: 'Every competition awards Rs 5,000 to the winner and Rs 3,000 to the runner-up.',
+    },
+    {
+      id: 'time-slots',
+      title: 'One competition per time slot',
+      text: 'Competitions run in parallel, so a participant can enter only one of the competitions running at the same time.',
+    },
+    {
+      id: 'integrity',
+      title: 'Integrity',
+      text: 'All work must be your own and created during the competition. Plagiarism, copying, sharing solutions or unauthorized help leads to disqualification.',
+    },
+    {
+      id: 'conduct',
+      title: 'Conduct',
+      text: 'Respect fellow participants, organizers, judges and university staff, and follow Bahria University rules on campus. Abusive language, harassment and cheating will not be tolerated.',
+    },
+    {
+      id: 'belongings',
+      title: 'Belongings',
+      text: 'You are responsible for your own devices and work. Save your work regularly.',
+    },
+    {
+      id: 'decisions',
+      title: 'Decisions',
+      text: "Judges' and organizers' decisions are final. Rule updates will be posted on the website and shared with registered participants.",
+    },
+  ],
   clashGroups: [
     {
       id: 'parallel-window',
-      label: 'Parallel competition window',
+      label: 'Parallel competitions',
       description:
-        'Competitions run in parallel, so one person can take part in only one of them. Applies to all paid competitions until the run-of-show is confirmed.',
+        'Competitions run in parallel, so a participant can enter only one of the competitions running at the same time. Applies to all paid competitions until the schedule is confirmed.',
       competitionIds: competitions.map((competition) => competition.id),
       confirmed: false,
     },
@@ -703,6 +1064,7 @@ export const eventContent: EventContent = {
     globalOpen: true,
     deadline: null,
     liveRegistrationEnabled: false,
+    // Fees are unchanged by the 10 Dec brief, so existing quotes stay valid.
     configVersion: 1,
   },
   payment: {
@@ -717,38 +1079,59 @@ export const eventContent: EventContent = {
     {
       id: 'eligibility',
       question: 'Who can take part?',
-      answer: ['BULCATHON 2026 is open to BULC students and to students from other universities.'],
+      answer: ['BULC students and students from any other university.'],
     },
     {
       id: 'multiple-competitions',
       question: 'Can I enter more than one competition?',
       answer: [
-        'Not if they run at the same time. Competitions run in parallel within a window of up to 5 hours, and the MUN runs all day, so each person can take part in one competition.',
-        'Each registration covers one competition. A second registration with the same email or phone number for a clashing competition is blocked. This may change once the final schedule is confirmed.',
-      ],
-    },
-    {
-      id: 'social-ticket',
-      question: "What's included in the social ticket?",
-      answer: [
-        'Students from other universities get a social ticket with every paid competition registration. BULC students can add one for {{social.bulcAddOn}}; MUN delegates already have it included in their fee.',
-        'If you only want to attend the social, a standalone ticket costs {{social.standalone.bulc}} for BULC students and {{social.standalone.outsider}} for students from other universities.',
-        'Details of the social programme will be announced.',
-      ],
-    },
-    {
-      id: 'what-to-bring',
-      question: 'What should I bring?',
-      answer: [
-        'It depends on the competition. Each competition page has a "What to bring" section — for example, most technical competitions need a laptop and charger.',
+        "Yes, as long as they don't run at the same time. Chess, Tekken and FIFA are paid per game.",
       ],
       link: { label: 'Browse competitions', to: '/competitions' },
+    },
+    {
+      id: 'laptop',
+      question: 'Do I need my own laptop?',
+      answer: [
+        "You're encouraged to bring your own devices and internet, but devices and internet will also be provided by the organizers.",
+      ],
+    },
+    {
+      id: 'what-to-carry',
+      question: 'What should I carry?',
+      answer: ['A valid student ID. Outsiders may also carry a CNIC.'],
+    },
+    {
+      id: 'dj-night',
+      question: 'Is the DJ Night included?',
+      answer: [
+        'Yes for outsiders with any paid registration and for all MUN delegates. BULC students in other competitions can add it for {{dj.bulcAddOn}}.',
+        'A DJ Night ticket on its own (no competition) costs {{dj.standalone.bulc}} for BULC students and {{dj.standalone.outsider}} for outsiders.',
+      ],
+    },
+    {
+      id: 'free-sessions',
+      question: 'Are the sessions free?',
+      answer: ["Yes. The Professors' Panel and TEDTalk Session are free for everyone."],
+      link: { label: 'View sessions', to: '/sessions' },
+    },
+    {
+      id: 'mun-allotments',
+      question: 'When are MUN allotments shared?',
+      answer: [
+        'The agenda and allotments are posted on social media and emailed to registered delegates before the event day.',
+      ],
+    },
+    {
+      id: 'rule-updates',
+      question: 'Where will rule updates be posted?',
+      answer: ['On this website, and shared with registered participants.'],
     },
     {
       id: 'payment-verification',
       question: 'How is my payment verified?',
       answer: [
-        'When you register you submit your transaction ID and a screenshot of your payment. Your registration starts as Pending verification.',
+        'When you register you upload a screenshot of your payment and the details of the account you paid from. Your registration starts as Pending verification.',
         'An organizer then checks the payment and changes your status to Confirmed. Payment details will be published when registration opens.',
       ],
     },
@@ -756,14 +1139,6 @@ export const eventContent: EventContent = {
       id: 'refunds',
       question: 'What is the refund policy?',
       answer: ['{{payment.refundPolicy}}'],
-    },
-    {
-      id: 'free-sessions',
-      question: 'Do I need to pay for the sessions?',
-      answer: [
-        "No. The Professors' Panel and the TEDTalk Session are free entry. Speakers will be announced.",
-      ],
-      link: { label: 'View sessions', to: '/sessions' },
     },
   ],
 };

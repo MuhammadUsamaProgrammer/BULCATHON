@@ -17,7 +17,7 @@ export type QuoteResult =
 const fail = (code: QuoteErrorCode, message: string): QuoteResult => ({ ok: false, code, message });
 
 const COVERAGE_NOTICE =
-  'Whether the included social ticket covers every team member has not been confirmed by the organizers yet.';
+  'Whether the included DJ Night ticket covers every team member has not been confirmed by the organizers yet.';
 
 /**
  * Calculates the amount due for one registration from canonical config.
@@ -31,14 +31,14 @@ export function quoteRegistration(content: EventContent, input: QuoteInput): Quo
   const configVersion = content.registration.configVersion;
 
   if (input.mode === 'social_only') {
-    const amount = content.socialTicket.standalone[input.affiliation];
+    const amount = content.djNight.standalone[input.affiliation];
     return {
       ok: true,
       quote: {
         lines: [
           {
             kind: 'social_standalone',
-            label: `Social ticket only (${AFFILIATION_LABELS[input.affiliation]})`,
+            label: `DJ Night ticket only (${AFFILIATION_LABELS[input.affiliation]})`,
             amount,
           },
         ],
@@ -85,9 +85,9 @@ export function quoteRegistration(content: EventContent, input: QuoteInput): Quo
 
   if (fee.social === 'included') {
     if (input.socialAddOn) {
-      return fail('social_addon_unavailable', 'A social ticket is already included in this fee.');
+      return fail('social_addon_unavailable', 'A DJ Night ticket is already included in this fee.');
     }
-    lines.push({ kind: 'social_included', label: 'Social ticket included', amount: 0 });
+    lines.push({ kind: 'social_included', label: 'DJ Night ticket included', amount: 0 });
     if (fee.socialCoverage === 'unresolved_team') {
       socialEntitlement = 'included_coverage_unresolved';
       notices.push(COVERAGE_NOTICE);
@@ -99,13 +99,13 @@ export function quoteRegistration(content: EventContent, input: QuoteInput): Quo
     if (fee.socialCoverage === 'unresolved_team') {
       return fail(
         'team_social_policy_unresolved',
-        'Social tickets for teams are not available yet: the organizers have not confirmed whether one ticket covers the captain or every member.',
+        'DJ Night tickets for teams are not available yet: the organizers have not confirmed whether one ticket covers the captain or every member.',
       );
     }
     lines.push({
       kind: 'social_addon',
-      label: 'Social ticket add-on',
-      amount: content.socialTicket.bulcAddOn,
+      label: 'DJ Night ticket add-on',
+      amount: content.djNight.bulcAddOn,
     });
     socialEntitlement = 'addon';
   }

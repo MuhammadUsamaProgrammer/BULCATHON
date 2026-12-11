@@ -133,7 +133,7 @@ export function AdminRegistrationPage() {
             {record.id}
           </h1>
           <p className="mt-2 text-fg-muted">
-            {competition?.name ?? 'Social ticket only'} · submitted{' '}
+            {competition?.name ?? 'DJ Night ticket only'} · submitted{' '}
             {formatPktTimestamp(record.createdAt)} PKT
           </p>
         </div>
@@ -293,7 +293,7 @@ export function AdminRegistrationPage() {
           {record.quote.requiresPolicyApproval && (
             <Notice tone="warning" className="mt-3" title="Depends on an unconfirmed policy">
               {record.quote.notices.join(' ') ||
-                'Team social ticket coverage has not been confirmed.'}
+                'Team DJ Night ticket coverage has not been confirmed.'}
             </Notice>
           )}
         </Section>

@@ -163,7 +163,7 @@ describe('admin demo', () => {
       const services = await signedInServices();
       const { unmount } = renderApp('/admin/settings', services);
 
-      const cap = await screen.findByLabelText('Seat cap for Capture the Flag (CTF)');
+      const cap = await screen.findByLabelText('Seat cap for Capture the Flag');
       await user.clear(cap);
       await user.type(cap, '1');
       await user.click(screen.getByRole('button', { name: 'Save settings' }));
@@ -174,7 +174,7 @@ describe('admin demo', () => {
       await user.clear(cap);
       await user.type(cap, '25');
       await user.click(
-        screen.getByRole('checkbox', { name: 'Registration open for Capture the Flag (CTF)' }),
+        screen.getByRole('checkbox', { name: 'Registration open for Capture the Flag' }),
       );
       await user.click(screen.getByRole('button', { name: 'Save settings' }));
       expect(await screen.findByText(/Settings saved/)).toBeInTheDocument();

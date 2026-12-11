@@ -1,11 +1,36 @@
 import type { EventDate } from './types';
 
+/**
+ * `precision` tells the UI what the countdown target means: `time` is an
+ * announced start time; `day` is the start of the event day (00:00 in the event
+ * time zone), used while no start time has been announced. A `day` countdown
+ * must be labelled as counting to the event day, never as a start time.
+ */
+export type CountdownPrecision = 'time' | 'day';
+
 export type EventTiming =
   | { state: 'unconfirmed'; label: string }
-  | { state: 'date_only'; label: string }
-  | { state: 'upcoming'; label: string; startsAt: Date }
+  | { state: 'upcoming'; label: string; startsAt: Date; precision: CountdownPrecision }
   | { state: 'live'; label: string; startsAt: Date }
+  /** On the event day when no start time has been announced. */
+  | { state: 'event_day'; label: string }
   | { state: 'ended'; label: string; startsAt: Date };
+
+/** UTC offsets of the supported event time zones (Pakistan has no daylight saving). */
+const TIME_ZONE_OFFSETS: Record<EventDate['timeZone'], string> = {
+  'Asia/Karachi': '+05:00',
+};
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Start of a calendar day (YYYY-MM-DD) in the event time zone, or `null`. */
+export function startOfEventDay(
+  isoDate: string | null,
+  timeZone: EventDate['timeZone'],
+): Date | null {
+  if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return null;
+  return parseTimestamp(`${isoDate}T00:00:00${TIME_ZONE_OFFSETS[timeZone]}`);
+}
 
 /** Parses an ISO-8601 timestamp; returns `null` for missing or invalid values. */
 export function parseTimestamp(value: string | null): Date | null {
@@ -16,7 +41,7 @@ export function parseTimestamp(value: string | null): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-/** Formats a date in the event time zone, e.g. "Thursday, 17 December 2026". */
+/** Formats a date in the event time zone, e.g. "Wednesday, 16 December 2026". */
 export function formatEventDate(date: Date, timeZone: EventDate['timeZone']): string {
   return new Intl.DateTimeFormat('en-GB', {
     timeZone,
@@ -27,7 +52,7 @@ export function formatEventDate(date: Date, timeZone: EventDate['timeZone']): st
   }).format(date);
 }
 
-/** Formats a timestamp in the event time zone with time, e.g. "17 Dec 2026, 9:00 am PKT". */
+/** Formats a timestamp in the event time zone with time, e.g. "16 Dec 2026, 9:00 am PKT". */
 export function formatEventDateTime(date: Date, timeZone: EventDate['timeZone']): string {
   return new Intl.DateTimeFormat('en-GB', {
     timeZone,
@@ -43,9 +68,11 @@ export function formatEventDateTime(date: Date, timeZone: EventDate['timeZone'])
 /**
  * Resolves what the site may say about the event date.
  *
- * Only a confirmed date with a valid, offset-qualified start timestamp yields a
- * countdown-capable state. A confirmed date without a start time shows the
- * date without a countdown; an unconfirmed date shows its placeholder label.
+ * - Unconfirmed: the placeholder label only.
+ * - Confirmed with an announced start time: countdown to that time, then live
+ *   and ended states.
+ * - Confirmed without a start time: countdown to the start of the event day,
+ *   a neutral event-day state during that day, then ended. No time is invented.
  */
 export function getEventTiming(date: EventDate, now: Date = new Date()): EventTiming {
   if (!date.confirmed) {
@@ -54,20 +81,20 @@ export function getEventTiming(date: EventDate, now: Date = new Date()): EventTi
 
   const startsAt = parseTimestamp(date.startsAt);
   if (!startsAt) {
-    if (date.proposedDate && /^\d{4}-\d{2}-\d{2}$/.test(date.proposedDate)) {
-      // Noon UTC keeps the calendar day stable in Asia/Karachi (UTC+5).
-      const day = new Date(`${date.proposedDate}T12:00:00Z`);
-      return { state: 'date_only', label: formatEventDate(day, date.timeZone) };
-    }
-    return { state: 'unconfirmed', label: date.unconfirmedLabel };
+    const dayStart = startOfEventDay(date.proposedDate, date.timeZone);
+    if (!dayStart) return { state: 'unconfirmed', label: date.unconfirmedLabel };
+    const label = formatEventDate(dayStart, date.timeZone);
+    if (now < dayStart) return { state: 'upcoming', label, startsAt: dayStart, precision: 'day' };
+    if (now.getTime() - dayStart.getTime() < DAY_MS) return { state: 'event_day', label };
+    return { state: 'ended', label, startsAt: dayStart };
   }
 
   const label = formatEventDate(startsAt, date.timeZone);
   const endsAt = parseTimestamp(date.endsAt);
 
-  if (now < startsAt) return { state: 'upcoming', label, startsAt };
+  if (now < startsAt) return { state: 'upcoming', label, startsAt, precision: 'time' };
   if (endsAt && now >= endsAt) return { state: 'ended', label, startsAt };
-  if (!endsAt && now.getTime() - startsAt.getTime() >= 24 * 60 * 60 * 1000) {
+  if (!endsAt && now.getTime() - startsAt.getTime() >= DAY_MS) {
     return { state: 'ended', label, startsAt };
   }
   return { state: 'live', label, startsAt };

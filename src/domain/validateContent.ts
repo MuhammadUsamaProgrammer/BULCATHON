@@ -47,6 +47,9 @@ function checkLinks(links: SocialLink[], path: string, issues: ContentIssue[]) {
     if (!isHttpsUrl(link.url)) {
       issues.push({ path: `${path}[${index}].url`, message: 'Links must be absolute https URLs.' });
     }
+    if (!link.label.trim()) {
+      issues.push({ path: `${path}[${index}].label`, message: 'Links need an accessible label.' });
+    }
   });
 }
 
@@ -64,6 +67,7 @@ function checkFee(fee: AffiliationFee, path: string, issues: ContentIssue[]) {
 function checkCompetition(
   competition: Competition,
   societyIds: Set<string>,
+  groupIds: Set<string>,
   issues: ContentIssue[],
 ) {
   const base = `competitions[${competition.id}]`;
@@ -87,6 +91,13 @@ function checkCompetition(
     issues.push({
       path: `${base}.societyId`,
       message: `References unknown society "${competition.societyId}".`,
+    });
+  }
+
+  if (competition.groupId !== null && !groupIds.has(competition.groupId)) {
+    issues.push({
+      path: `${base}.groupId`,
+      message: `References unknown group "${competition.groupId}".`,
     });
   }
 
@@ -236,8 +247,17 @@ export function validateEventContent(content: EventContent): ContentIssue[] {
   )) {
     issues.push({ path: 'competitions', message: `Duplicate competition ID "${duplicate}".` });
   }
+  const groupIds = new Set<string>(content.groups.map((group) => group.id));
+  for (const group of content.groups) {
+    if (!societyIds.has(group.societyId)) {
+      issues.push({
+        path: `groups[${group.id}].societyId`,
+        message: `References unknown society "${group.societyId}".`,
+      });
+    }
+  }
   for (const competition of content.competitions) {
-    checkCompetition(competition, societyIds, issues);
+    checkCompetition(competition, societyIds, groupIds, issues);
   }
 
   // Sessions.
@@ -255,20 +275,6 @@ export function validateEventContent(content: EventContent): ContentIssue[] {
       issues.push({
         path: `sessions[${session.id}].speakers`,
         message: 'Speakers are marked confirmed but none are listed.',
-      });
-    }
-  }
-  for (const program of content.community) {
-    if (!societyIds.has(program.societyId)) {
-      issues.push({
-        path: `community[${program.id}].societyId`,
-        message: `References unknown society "${program.societyId}".`,
-      });
-    }
-    if (program.visible && !program.confirmed) {
-      issues.push({
-        path: `community[${program.id}].visible`,
-        message: 'Unconfirmed community programmes must stay hidden.',
       });
     }
   }
@@ -295,19 +301,19 @@ export function validateEventContent(content: EventContent): ContentIssue[] {
     }
   }
 
-  // Social ticket pricing.
+  // DJ Night ticket pricing.
   for (const affiliation of AFFILIATIONS) {
-    if (!isNonNegativeInteger(content.socialTicket.standalone[affiliation])) {
+    if (!isNonNegativeInteger(content.djNight.standalone[affiliation])) {
       issues.push({
-        path: `socialTicket.standalone.${affiliation}`,
-        message: 'Social ticket price must be a non-negative integer.',
+        path: `djNight.standalone.${affiliation}`,
+        message: 'DJ Night ticket price must be a non-negative integer.',
       });
     }
   }
-  if (!isNonNegativeInteger(content.socialTicket.bulcAddOn)) {
+  if (!isNonNegativeInteger(content.djNight.bulcAddOn)) {
     issues.push({
-      path: 'socialTicket.bulcAddOn',
-      message: 'Social add-on price must be a non-negative integer.',
+      path: 'djNight.bulcAddOn',
+      message: 'DJ Night add-on price must be a non-negative integer.',
     });
   }
 
@@ -315,6 +321,12 @@ export function validateEventContent(content: EventContent): ContentIssue[] {
   const { date } = content.event;
   if (date.proposedDate !== null && !/^\d{4}-\d{2}-\d{2}$/.test(date.proposedDate)) {
     issues.push({ path: 'event.date.proposedDate', message: 'Proposed date must be YYYY-MM-DD.' });
+  }
+  if (date.confirmed && date.proposedDate === null && date.startsAt === null) {
+    issues.push({
+      path: 'event.date',
+      message: 'A confirmed date needs a calendar date or a start time.',
+    });
   }
   for (const key of ['startsAt', 'endsAt'] as const) {
     if (date[key] !== null && !parseTimestamp(date[key])) {
@@ -382,6 +394,19 @@ export function validateEventContent(content: EventContent): ContentIssue[] {
       });
     }
   });
+
+  // General rules: unique IDs and fully resolvable tokens.
+  for (const duplicate of findDuplicates(content.generalRules.map((rule) => rule.id))) {
+    issues.push({ path: 'generalRules', message: `Duplicate rule ID "${duplicate}".` });
+  }
+  for (const rule of content.generalRules) {
+    if (/\{\{.*?\}\}/.test(resolveContentTokens(rule.text, content))) {
+      issues.push({
+        path: `generalRules[${rule.id}].text`,
+        message: 'Rule contains an unknown {{token}}.',
+      });
+    }
+  }
 
   // FAQs: unique IDs and fully resolvable tokens.
   for (const duplicate of findDuplicates(content.faqs.map((faq) => faq.id))) {

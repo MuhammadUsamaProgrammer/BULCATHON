@@ -21,7 +21,7 @@ export interface ConflictCheckInput {
 export interface SubmissionReceipt {
   registrationId: string;
   competitionId: CompetitionId | null;
-  /** Competition name or "Social ticket only". */
+  /** Competition name or "DJ Night ticket only". */
   itemLabel: string;
   amount: AmountPKR;
   status: RegistrationStatusValue;

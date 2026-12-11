@@ -33,7 +33,7 @@ export const STEPS: { id: StepId; title: string }[] = [
   { id: 'type', title: 'Participant type' },
   { id: 'personal', title: 'Personal details' },
   { id: 'competition', title: 'Competition' },
-  { id: 'social', title: 'Social ticket' },
+  { id: 'social', title: 'DJ Night ticket' },
   { id: 'summary', title: 'Fee summary' },
   { id: 'payment', title: 'Payment' },
   { id: 'confirmation', title: 'Confirmation' },
@@ -131,7 +131,7 @@ function withAffiliation(draft: RegistrationDraft, affiliation: Affiliation): Dr
       },
     },
     notice: changed
-      ? 'Your fee, social ticket and ID fields were updated for your new selection.'
+      ? 'Your fee, DJ Night ticket and ID fields were updated for your new selection.'
       : null,
   };
 }

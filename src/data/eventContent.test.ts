@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   countCompetitionsByCategory,
   findCompetitionBySlug,
+  getCompetitionPrizePool,
   getEventStats,
   getPrizePoolTotal,
-  getPublicCommunityPrograms,
   getVisibleCompetitions,
+  resolveContentTokens,
 } from '@/domain/content';
 import { getCountdownTarget, getEventTiming } from '@/domain/eventDate';
 import type { CompetitionId } from '@/domain/types';
@@ -42,43 +43,72 @@ describe('canonical event content', () => {
     expect(getVisibleCompetitions(eventContent)).toHaveLength(11);
   });
 
-  it('splits competitions into Tech 4, Creative 1, Business 1, Debate 1, Gaming 4', () => {
+  it('splits competitions into Tech 4, Creative 1, Startup 1, Debate 1, Gaming 4', () => {
     expect(countCompetitionsByCategory(getVisibleCompetitions(eventContent))).toEqual({
       all: 11,
       tech: 4,
       creative: 1,
-      business: 1,
+      startup: 1,
       debate: 1,
       gaming: 4,
     });
   });
 
-  it('totals a Rs 88,000 cash prize pool (11 × 5,000 + 3,000)', () => {
+  it('totals a Rs 88,000 cash prize pool (55,000 to winners, 33,000 to runners-up)', () => {
     expect(getPrizePoolTotal(eventContent.competitions)).toBe(88_000);
+    let winners = 0;
+    let runnersUp = 0;
     for (const c of eventContent.competitions) {
       expect(c.prizes.winner.amount).toBe(5000);
       expect(c.prizes.runnerUp.amount).toBe(3000);
+      winners += c.prizes.winner.amount ?? 0;
+      runnersUp += c.prizes.runnerUp.amount ?? 0;
+    }
+    expect([winners, runnersUp]).toEqual([55_000, 33_000]);
+  });
+
+  it('gives every competition card a Rs 8,000 prize pool, never multiplied by members (F05)', () => {
+    for (const c of eventContent.competitions) {
+      expect(getCompetitionPrizePool(c)).toBe(8000);
     }
   });
 
-  it('reports 11 competitions, 2 free sessions, 5 societies and the prize pool', () => {
+  it('reports 11 competitions, 5 divisions, 2 free sessions, 6 societies and the prize pool', () => {
     expect(getEventStats(eventContent)).toEqual({
       competitionCount: 11,
+      divisionCount: 5,
       freeSessionCount: 2,
-      societyCount: 5,
+      societyCount: 6,
       prizePool: 88_000,
     });
   });
 
-  it('has one organizer and four collaborators', () => {
-    const roles = eventContent.societies.map((s) => [s.id, s.role]);
+  it('has GDGoC BULC as organizer and the five co-organizers from the brief', () => {
+    const roles = eventContent.societies.map((s) => [s.id, s.name, s.role]);
     expect(roles).toEqual([
-      ['gdgoc-bulc', 'organizer'],
-      ['debates-bulc', 'collaborator'],
-      ['rizq-bulc', 'collaborator'],
-      ['owasp-bulc', 'collaborator'],
-      ['canva-bulc', 'collaborator'],
+      ['gdgoc-bulc', 'Google Developer Groups on Campus BULC', 'organizer'],
+      ['tedx-bahria', 'TEDx Bahria University', 'co-organizer'],
+      ['owasp-bulc', 'OWASP BULC Chapter', 'co-organizer'],
+      ['rizq-bulc', 'RIZQ BULC Chapter', 'co-organizer'],
+      ['debates-bulc', 'Debating Society, Bahria University', 'co-organizer'],
+      ['canva-bulc', 'Canva Student Community BULC', 'co-organizer'],
     ]);
+  });
+
+  it("credits the TEDTalk Session to TEDx and the Professors' Panel to GDGoC", () => {
+    const bySession = Object.fromEntries(eventContent.sessions.map((s) => [s.id, s.societyId]));
+    expect(bySession).toEqual({ 'professors-panel': 'gdgoc-bulc', tedtalk: 'tedx-bahria' });
+  });
+
+  it('groups the four games in the RIZQ Gaming Arena', () => {
+    expect(eventContent.groups).toHaveLength(1);
+    expect(eventContent.groups[0]).toMatchObject({
+      id: 'gaming-arena',
+      name: 'BULCATHON Gaming Arena',
+      societyId: 'rizq-bulc',
+    });
+    const arena = eventContent.competitions.filter((c) => c.groupId === 'gaming-arena');
+    expect(arena.map((c) => c.id)).toEqual(['chess', 'tekken', 'fifa', 'pubg-mobile']);
   });
 
   it('assigns each competition to the society named in the brief', () => {
@@ -168,9 +198,10 @@ describe('canonical event content', () => {
       });
     });
 
-    it('social ticket: standalone BULC 500 / outsider 1,000, BULC add-on 500', () => {
-      expect(eventContent.socialTicket.standalone).toEqual({ bulc: 500, outsider: 1000 });
-      expect(eventContent.socialTicket.bulcAddOn).toBe(500);
+    it('DJ Night: standalone BULC 500 / outsider 1,000, BULC add-on 500', () => {
+      expect(eventContent.djNight.name).toBe('DJ Night');
+      expect(eventContent.djNight.standalone).toEqual({ bulc: 500, outsider: 1000 });
+      expect(eventContent.djNight.bulcAddOn).toBe(500);
     });
   });
 
@@ -182,10 +213,94 @@ describe('canonical event content', () => {
       { label: 'Honourable Mentions', amount: null, note: 'Certificates' },
     ]);
     expect(competition('pubg-mobile').prizes.awardedPer).toBe('squad');
-    expect(competition('launchpad-live').prizes.opportunityPackage).not.toBeNull();
+    expect(competition('launchpad-live').prizes.opportunityPackage).toMatchObject({
+      title: 'Winning team opportunity',
+      providedBy: 'rizq-bulc',
+    });
   });
 
-  it('caps CTF at 25 individual seats and leaves every other format uncapped', () => {
+  it('states the Launchpad opportunity conditions without promising acceptance', () => {
+    const pkg = competition('launchpad-live').prizes.opportunityPackage;
+    expect(pkg?.items.join(' ')).toContain('Musa Aamir');
+    expect(pkg?.items.join(' ')).toContain('3 Zero Club');
+    expect(pkg?.disclaimer).toContain('subject to mentor availability and eligibility');
+    expect(pkg?.disclaimer).toContain('its own review and approval');
+  });
+
+  it('migrates the full Dec 10 rules for every competition', () => {
+    for (const c of eventContent.competitions) {
+      expect(c.sections.overview, c.id).not.toBeNull();
+      expect(c.sections.rules, c.id).not.toBeNull();
+    }
+    const text = (id: CompetitionId) => JSON.stringify(competition(id).sections);
+    expect(text('cloud-quest')).toContain('FullName_Cloud');
+    expect(text('cloud-quest')).toContain('MCQ Google Form');
+    expect(text('cloud-quest')).not.toContain('PDF');
+    expect(text('data-hackathon')).toContain('submission.csv');
+    expect(text('graphic-design')).toContain('AI-generated images, designs or text');
+    expect(text('launchpad-live')).toContain('pitch deck');
+    expect(
+      competition('mun').sections.rules?.find((b) => b.heading === 'Proceedings')?.steps,
+    ).toHaveLength(7);
+    expect(text('tekken')).toContain('Tekken 7');
+    expect(text('fifa')).toContain('EA Sports FC 25');
+    expect(competition('pubg-mobile').sections.judging?.[0]?.table?.rows).toEqual([
+      ['Points', '10', '6', '5', '4', '3', '2', '1'],
+    ]);
+  });
+
+  it('keeps the official AI policies: allowed for Vibe Coding, forbidden for Graphic Design', () => {
+    expect(JSON.stringify(competition('vibe-coding').sections)).toContain(
+      'AI-generated code is encouraged.',
+    );
+    expect(JSON.stringify(competition('graphic-design').sections)).toContain('AI design tools');
+  });
+
+  it('carries none of the superseded 30 Nov details', () => {
+    const all = JSON.stringify(eventContent);
+    for (const stale of [
+      '17 December',
+      '2026-12-17',
+      'Debates Society',
+      'Canva Student Chapter',
+      'Little Stars',
+      '"business"',
+      'social ticket',
+      'register your seat',
+      'Build a Secure Google Cloud Network',
+      '2 hr 15 min',
+      '5-minute pitch',
+      'Limited to 25 seats',
+      'transaction ID',
+    ]) {
+      expect(all, stale).not.toContain(stale);
+    }
+  });
+
+  it('lists the ten general rules with resolved DJ Night prices', () => {
+    expect(eventContent.generalRules.map((r) => r.title)).toEqual([
+      'Eligibility',
+      'Entry',
+      'Devices and internet',
+      'Fees',
+      'Prizes',
+      'One competition per time slot',
+      'Integrity',
+      'Conduct',
+      'Belongings',
+      'Decisions',
+    ]);
+    const fees = eventContent.generalRules.find((r) => r.id === 'fees');
+    expect(resolveContentTokens(fees?.text ?? '', eventContent)).toContain('Rs 500');
+  });
+
+  it('applies the reviewer wording overrides to the invitation (F03, F06)', () => {
+    expect(eventContent.event.invitation).toContain('16 December 2026');
+    expect(eventContent.event.invitation).not.toMatch(/every other university|your seat/);
+    expect(eventContent.event.about).toContain('closes with a DJ Night');
+  });
+
+  it('keeps the internal CTF cap of 25 (never shown publicly) and no other caps', () => {
     for (const c of eventContent.competitions) {
       if (c.id === 'ctf') {
         expect(c.capacity).toEqual({ cap: 25, unit: 'participants' });
@@ -211,17 +326,21 @@ describe('canonical event content', () => {
     }
   });
 
-  it('keeps the unconfirmed event date out of the countdown', () => {
-    expect(eventContent.event.date.confirmed).toBe(false);
-    expect(getCountdownTarget(eventContent.event.date)).toBeNull();
-    expect(getEventTiming(eventContent.event.date)).toEqual({
-      state: 'unconfirmed',
-      label: 'Date to be announced',
+  it('confirms 16 December 2026 without inventing a start time (F02)', () => {
+    const { date } = eventContent.event;
+    expect(date).toMatchObject({
+      proposedDate: '2026-12-16',
+      confirmed: true,
+      startsAt: null,
+      timeZone: 'Asia/Karachi',
     });
-  });
-
-  it('hides RIZQ Little Stars until confirmed', () => {
-    expect(getPublicCommunityPrograms(eventContent)).toEqual([]);
+    const before = new Date('2026-12-11T09:00:00Z');
+    expect(getEventTiming(date, before)).toMatchObject({
+      state: 'upcoming',
+      label: 'Wednesday, 16 December 2026',
+      precision: 'day',
+    });
+    expect(getCountdownTarget(date, before)?.toISOString()).toBe('2026-12-15T19:00:00.000Z');
   });
 
   it('contains no invented contact details, payment accounts or refund policy', () => {

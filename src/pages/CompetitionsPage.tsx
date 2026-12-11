@@ -57,7 +57,7 @@ export function CompetitionsPage() {
       <PageHeader
         eyebrow="Compete"
         title="Competitions"
-        description={`${counts.all} competitions across tech, creative, business, debate and gaming. Competitions run in parallel, so each person can enter one.`}
+        description={`${counts.all} competitions in 5 divisions: tech, creative, startup, debate and gaming. Competitions run in parallel, so you can enter one per time slot.`}
       />
       <Container className="py-12">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
@@ -96,7 +96,7 @@ export function CompetitionsPage() {
                   headingLevel="h2"
                   competition={entry.competition}
                   society={entry.society}
-                  socialTicket={content.socialTicket}
+                  djNight={content.djNight}
                   status={entry.status}
                   availability={entry.availability}
                 />

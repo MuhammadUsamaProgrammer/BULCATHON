@@ -29,14 +29,14 @@ describe('Home page', () => {
       .getByRole('heading', { level: 2, name: /Organized by students/ })
       .closest('section') as HTMLElement;
     expect(within(societies).getByText('Organizer')).toBeInTheDocument();
-    expect(within(societies).getAllByText('Collaborator')).toHaveLength(4);
+    expect(within(societies).getAllByText('Co-organizer')).toHaveLength(5);
 
     const social = screen
-      .getByRole('heading', { level: 2, name: 'The BULCATHON Social' })
+      .getByRole('heading', { level: 2, name: 'DJ Night' })
       .closest('section') as HTMLElement;
     expect(social).toHaveTextContent('Rs 500');
     expect(social).toHaveTextContent('Rs 1,000');
-    expect(within(social).getByRole('link', { name: /Get a social ticket/ })).toHaveAttribute(
+    expect(within(social).getByRole('link', { name: /Buy DJ Night Ticket/ })).toHaveAttribute(
       'href',
       '/register?mode=social',
     );
@@ -55,16 +55,30 @@ describe('Home page', () => {
     );
   });
 
-  it('hides the countdown and RIZQ Little Stars while unconfirmed', async () => {
-    renderApp('/');
+  it('hides the countdown while the date is unconfirmed', async () => {
+    const content = contentWith((c) => {
+      c.event.date.confirmed = false;
+    });
+    renderApp('/', servicesWith(content));
     await screen.findByRole('heading', { level: 1 });
     expect(screen.queryByRole('timer')).not.toBeInTheDocument();
-    expect(screen.queryByText('RIZQ Little Stars')).not.toBeInTheDocument();
+    expect(screen.getAllByText('Date to be announced').length).toBeGreaterThan(0);
   });
 
-  it('shows a countdown once the date and start time are confirmed', async () => {
+  it('counts down to the event day while no start time is announced', async () => {
     const content = contentWith((c) => {
-      c.event.date.confirmed = true;
+      c.event.date.proposedDate = '2099-12-16';
+    });
+    renderApp('/', servicesWith(content));
+    expect(
+      await screen.findByRole('timer', {
+        name: /Countdown to event day, Wednesday, 16 December 2099/,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('counts down to an announced start time once one is confirmed', async () => {
+    const content = contentWith((c) => {
       c.event.date.startsAt = '2099-12-17T09:00:00+05:00';
     });
     renderApp('/', servicesWith(content));
@@ -72,22 +86,6 @@ describe('Home page', () => {
       await screen.findByRole('timer', { name: /Countdown to BULCATHON 2026/ }),
     ).toBeInTheDocument();
     expect(screen.queryByText('Date to be announced')).not.toBeInTheDocument();
-  });
-
-  it('shows RIZQ Little Stars without a registration action once confirmed', async () => {
-    const content = contentWith((c) => {
-      const program = c.community[0];
-      if (program) {
-        program.confirmed = true;
-        program.visible = true;
-      }
-    });
-    renderApp('/', servicesWith(content));
-    const heading = await screen.findByRole('heading', { name: 'RIZQ Little Stars' });
-    const card = heading.closest('section') as HTMLElement;
-    expect(within(card).getByText('Informational only')).toBeInTheDocument();
-    expect(within(card).queryByRole('link')).not.toBeInTheDocument();
-    expect(within(card).queryByRole('button')).not.toBeInTheDocument();
   });
 });
 
@@ -100,7 +98,6 @@ describe('Sessions page', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'TEDTalk Session' })).toBeInTheDocument();
     expect(screen.getAllByText('Speakers to be announced')).toHaveLength(2);
     expect(screen.getAllByText('Free Entry')).toHaveLength(2);
-    expect(screen.queryByText('RIZQ Little Stars')).not.toBeInTheDocument();
   });
 
   it('renders confirmed speakers with the reusable speaker card', async () => {
@@ -150,14 +147,14 @@ describe('SpeakerCard', () => {
 });
 
 describe('Societies page', () => {
-  it('shows the organizer and four collaborators with placeholders and activity links', async () => {
+  it('shows the organizer and five co-organizers with placeholders and activity links', async () => {
     renderApp('/societies');
     const organizerSection = (
-      await screen.findByRole('heading', { level: 2, name: 'Organizing society' })
+      await screen.findByRole('heading', { level: 2, name: 'Organizer' })
     ).closest('section') as HTMLElement;
     expect(
       within(organizerSection).getByRole('heading', {
-        name: 'Google Developer Group on Campus BULC',
+        name: 'Google Developer Groups on Campus BULC',
       }),
     ).toBeInTheDocument();
     expect(within(organizerSection).getByRole('link', { name: 'Cloud Quest' })).toHaveAttribute(
@@ -169,14 +166,18 @@ describe('Societies page', () => {
     ).toHaveAttribute('href', '/sessions#professors-panel');
 
     const collaborators = screen
-      .getByRole('heading', { level: 2, name: 'Collaborating societies' })
+      .getByRole('heading', { level: 2, name: 'Co-organizers' })
       .closest('section') as HTMLElement;
     expect(
       within(collaborators)
         .getAllByRole('listitem')
         .filter((li) => li.parentElement?.closest('li') === null),
-    ).toHaveLength(4);
-    expect(screen.getAllByText('Description coming soon.')).toHaveLength(5);
+    ).toHaveLength(5);
+    expect(screen.getAllByText('Description coming soon.')).toHaveLength(6);
+    expect(within(collaborators).getByRole('link', { name: 'TEDTalk Session' })).toHaveAttribute(
+      'href',
+      '/sessions#tedtalk',
+    );
     expect(within(collaborators).getByRole('link', { name: 'CTF' })).toHaveAttribute(
       'href',
       '/competitions/ctf',
@@ -190,12 +191,12 @@ describe('FAQ & Contact page', () => {
     const user = userEvent.setup();
     renderApp('/faq');
     const question = await screen.findByRole('button', {
-      name: "What's included in the social ticket?",
+      name: 'Is the DJ Night included?',
     });
     expect(question).toHaveAttribute('aria-expanded', 'false');
     await user.click(question);
     expect(question).toHaveAttribute('aria-expanded', 'true');
-    const panel = screen.getByRole('region', { name: "What's included in the social ticket?" });
+    const panel = screen.getByRole('region', { name: 'Is the DJ Night included?' });
     expect(panel).toHaveTextContent('Rs 500');
     expect(panel).toHaveTextContent('Rs 1,000');
     expect(panel).not.toHaveTextContent('{{');

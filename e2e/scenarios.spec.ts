@@ -10,17 +10,17 @@ import {
 } from './helpers';
 
 test.describe('registration scenarios', () => {
-  test('standalone social ticket for a student from another university', async ({ page }) => {
+  test('standalone DJ Night ticket for a student from another university', async ({ page }) => {
     await page.goto('/register?mode=social');
-    await startRegistration(page, /Social ticket only/, {
+    await startRegistration(page, /DJ Night ticket only/, {
       socialAffiliation: /No, another university/,
     });
-    await expectStep(page, 'Social ticket');
+    await expectStep(page, 'DJ Night ticket');
     await expect(page.getByText('Competition (not needed)')).toBeVisible();
     await continueStep(page);
     expect(await totalDue(page)).toBe('Rs 1,000');
     await payAndSubmit(page);
-    await expect(page.getByText('Social ticket only')).toBeVisible();
+    await expect(page.getByText('DJ Night ticket only')).toBeVisible();
   });
 
   test('Launchpad Live team of 1 (BULC) costs Rs 1,000', async ({ page }) => {
@@ -32,7 +32,7 @@ test.describe('registration scenarios', () => {
     await page.getByLabel('Startup or idea name').fill('Demo Idea');
     await page.getByLabel('Short description').fill('A synthetic pitch.');
     await continueStep(page);
-    await expect(page.getByText('Team social ticket policy TBC')).toBeVisible();
+    await expect(page.getByText('Team DJ Night ticket policy TBC')).toBeVisible();
     await continueStep(page);
     expect(await totalDue(page)).toBe('Rs 1,000');
     await payAndSubmit(page);
@@ -83,25 +83,25 @@ test.describe('registration scenarios', () => {
     await payAndSubmit(page);
   });
 
-  test('MUN delegate (BULC) has the social ticket included at Rs 1,000', async ({ page }) => {
+  test('MUN delegate (BULC) has the DJ Night ticket included at Rs 1,000', async ({ page }) => {
     await page.goto('/register?competition=mun');
     await startRegistration(page, /^BULC student/);
     await expectStep(page, 'Competition');
     await expect(page.getByLabel(/Prior MUN experience/)).toBeVisible();
     await continueStep(page);
-    await expect(page.getByText('Social ticket included', { exact: true })).toBeVisible();
+    await expect(page.getByText('DJ Night ticket included', { exact: true })).toBeVisible();
     await continueStep(page);
     expect(await totalDue(page)).toBe('Rs 1,000');
     await payAndSubmit(page);
   });
 
-  test('outsider individual entry (Graphic Designing) is Rs 1,000 with social included', async ({
+  test('outsider individual entry (Graphic Designing) is Rs 1,000 with DJ Night included', async ({
     page,
   }) => {
     await page.goto('/register?competition=graphic-design');
     await startRegistration(page, /^Student from another university/);
     await continueStep(page);
-    await expect(page.getByText('Social ticket included', { exact: true })).toBeVisible();
+    await expect(page.getByText('DJ Night ticket included', { exact: true })).toBeVisible();
     await continueStep(page);
     expect(await totalDue(page)).toBe('Rs 1,000');
     await payAndSubmit(page);

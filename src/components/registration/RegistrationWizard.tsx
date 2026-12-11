@@ -47,7 +47,7 @@ const STEP_DESCRIPTIONS: Partial<Record<StepId, string>> = {
   type: 'Tell us how you are taking part.',
   personal: 'Your details are used for your registration and status updates.',
   competition: 'Pick one competition and add any details it needs.',
-  social: 'Social ticket options for your registration.',
+  social: 'DJ Night ticket options for your registration.',
   summary: 'Check everything before payment.',
   payment: 'Submit your payment evidence.',
 };

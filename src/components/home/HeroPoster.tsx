@@ -8,7 +8,7 @@ import { cn } from '@/lib/cn';
 const TILES: { category: CompetitionCategory; span: string }[] = [
   { category: 'tech', span: 'col-span-3' },
   { category: 'creative', span: 'col-span-3' },
-  { category: 'business', span: 'col-span-2' },
+  { category: 'startup', span: 'col-span-2' },
   { category: 'debate', span: 'col-span-2' },
   { category: 'gaming', span: 'col-span-2' },
 ];

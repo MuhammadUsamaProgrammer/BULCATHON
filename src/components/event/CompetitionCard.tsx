@@ -5,7 +5,7 @@ import { CATEGORY_LABELS } from '@/domain/content';
 import { describePrizes } from '@/domain/feeDisplay';
 import { formatPKR } from '@/domain/money';
 import type { RegistrationStatus } from '@/domain/registrationStatus';
-import type { Competition, Society, SocialTicketPricing } from '@/domain/types';
+import type { Competition, Society, DjNightContent } from '@/domain/types';
 import type { CompetitionAvailability } from '@/services/contracts';
 import { cn } from '@/lib/cn';
 import { CompetitionArt } from './art/CompetitionArt';
@@ -18,7 +18,7 @@ import { SocietyLogo } from './SocietyLogo';
 export interface CompetitionCardProps {
   competition: Competition;
   society: Society | undefined;
-  socialTicket: SocialTicketPricing;
+  djNight: DjNightContent;
   status: RegistrationStatus;
   availability?: CompetitionAvailability;
   headingLevel?: 'h2' | 'h3';
@@ -27,7 +27,7 @@ export interface CompetitionCardProps {
 export function CompetitionCard({
   competition,
   society,
-  socialTicket,
+  djNight,
   status,
   availability,
   headingLevel: Heading = 'h3',
@@ -105,7 +105,7 @@ export function CompetitionCard({
         </dl>
 
         <div className="mt-4">
-          <FeeTable competition={competition} socialTicket={socialTicket} compact />
+          <FeeTable competition={competition} djNight={djNight} compact />
         </div>
 
         {availability && availability.cap !== null && (

@@ -19,7 +19,7 @@ describe('Competitions page', () => {
     [/^All/, 11],
     [/^Tech/, 4],
     [/^Creative/, 1],
-    [/^Business/, 1],
+    [/^Startup/, 1],
     [/^Debate/, 1],
     [/^Gaming/, 4],
   ])('filter %s shows %i cards without duplicates and keeps focus', async (name, expected) => {
@@ -116,9 +116,7 @@ describe('Competitions page', () => {
     });
     renderApp('/competitions', servicesWith(content, { ctf: { pending: 10, confirmed: 15 } }));
     const items = await results();
-    const chess = items.find((item) =>
-      item.textContent?.includes('Gaming Arena: Chess'),
-    ) as HTMLElement;
+    const chess = items.find((item) => item.textContent?.includes('Chess')) as HTMLElement;
     const ctf = items.find((item) => item.textContent?.includes('Capture the Flag')) as HTMLElement;
     expect(within(chess).getByText('Registration closed')).toBeInTheDocument();
     expect(await within(ctf).findByText('Sold out')).toBeInTheDocument();

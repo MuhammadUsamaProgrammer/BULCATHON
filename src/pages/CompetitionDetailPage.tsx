@@ -1,4 +1,4 @@
-import { ChevronRight, Clock, Gift, Trophy, Users } from 'lucide-react';
+import { ChevronRight, Gift, Trophy, Users } from 'lucide-react';
 import { Link, useParams } from 'react-router';
 import { CATEGORY_TONES } from '@/components/event/categories';
 import { CompetitionRegisterCta } from '@/components/event/CompetitionRegisterCta';
@@ -19,12 +19,12 @@ import { useCompetitionEntries } from '@/hooks/useCompetitionEntries';
 import { useEventContent } from '@/hooks/useEventContent';
 import { NotFoundPage } from './NotFoundPage';
 
+/** The brief's competition template. Sections the organizers did not supply are omitted. */
 const SECTION_ORDER: { key: keyof CompetitionSections; title: string }[] = [
   { key: 'overview', title: 'Overview' },
-  { key: 'format', title: 'Format and rounds' },
-  { key: 'judging', title: 'Judging criteria' },
   { key: 'rules', title: 'Rules' },
-  { key: 'whatToBring', title: 'What to bring' },
+  { key: 'submission', title: 'Submission' },
+  { key: 'judging', title: 'Judging and scoring' },
 ];
 
 function teamSizeLabel(competition: Competition): string | null {
@@ -126,7 +126,9 @@ export function CompetitionDetailPage() {
 
       <Container className="grid grid-cols-[minmax(0,1fr)] gap-10 py-12 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="space-y-12">
-          {SECTION_ORDER.map(({ key, title }) => (
+          {SECTION_ORDER.filter(
+            ({ key }) => key === 'overview' || competition.sections[key] !== null,
+          ).map(({ key, title }) => (
             <section key={key} aria-labelledby={`section-${key}`}>
               <h2 id={`section-${key}`} className="mb-4 text-2xl font-bold text-fg">
                 {title}
@@ -156,6 +158,7 @@ export function CompetitionDetailPage() {
                     </li>
                   ))}
                 </ul>
+                {opportunity.context && <p className="mt-5 text-fg-muted">{opportunity.context}</p>}
                 <p className="mt-5 text-sm text-fg-subtle">{opportunity.disclaimer}</p>
               </Card>
             </section>
@@ -205,13 +208,6 @@ export function CompetitionDetailPage() {
                   </span>
                 </dd>
               </div>
-              <div>
-                <dt className="sr-only">Duration</dt>
-                <dd className={`flex gap-3 ${competition.duration ? 'text-fg' : 'text-fg-subtle'}`}>
-                  <Clock aria-hidden className="mt-0.5 size-4 shrink-0 text-cyan" />
-                  {competition.duration ?? 'Duration to be announced'}
-                </dd>
-              </div>
             </dl>
 
             {availability && availability.cap !== null && (
@@ -223,7 +219,7 @@ export function CompetitionDetailPage() {
 
             <div>
               <h3 className="mb-2 text-sm font-semibold text-fg">Registration fee</h3>
-              <FeeTable competition={competition} socialTicket={content.socialTicket} />
+              <FeeTable competition={competition} djNight={content.djNight} />
             </div>
 
             <div>

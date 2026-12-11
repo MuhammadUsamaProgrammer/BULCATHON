@@ -74,7 +74,7 @@ describe('mock registration service', () => {
     expect(result.data).toMatchObject({
       status: 'pending_verification',
       amount: 300,
-      itemLabel: 'Capture the Flag (CTF)',
+      itemLabel: 'Capture the Flag',
       emailDelivery: 'simulated',
       isDemo: true,
     });
@@ -244,7 +244,7 @@ describe('mock registration service', () => {
     const first = await services.registration.submitRegistration(social, 'a');
     expect(first.ok && [first.data.amount, first.data.itemLabel]).toEqual([
       500,
-      'Social ticket only',
+      'DJ Night ticket only',
     ]);
     expect(await ctfRemaining(services)).toBe(25);
 

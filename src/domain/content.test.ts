@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { eventContent } from '@/data/eventContent';
-import { findCompetitionBySlug, resolveContentTokens } from './content';
+import { findCompetitionBySlug, parseCategoryFilter, resolveContentTokens } from './content';
 import { formatPKR } from './money';
 
 describe('formatPKR', () => {
@@ -19,7 +19,7 @@ describe('formatPKR', () => {
 
 describe('findCompetitionBySlug', () => {
   it('finds visible competitions and ignores unknown or empty slugs', () => {
-    expect(findCompetitionBySlug(eventContent, 'ctf')?.name).toBe('Capture the Flag (CTF)');
+    expect(findCompetitionBySlug(eventContent, 'ctf')?.name).toBe('Capture the Flag');
     expect(findCompetitionBySlug(eventContent, 'nope')).toBeUndefined();
     expect(findCompetitionBySlug(eventContent, null)).toBeUndefined();
     expect(findCompetitionBySlug(eventContent, '')).toBeUndefined();
@@ -27,10 +27,10 @@ describe('findCompetitionBySlug', () => {
 });
 
 describe('resolveContentTokens', () => {
-  it('fills prices from the social ticket config', () => {
+  it('fills prices from the DJ Night config', () => {
     expect(
       resolveContentTokens(
-        'Add-on {{social.bulcAddOn}}; standalone {{social.standalone.bulc}} / {{ social.standalone.outsider }}',
+        'Add-on {{dj.bulcAddOn}}; standalone {{dj.standalone.bulc}} / {{ dj.standalone.outsider }}',
         eventContent,
       ),
     ).toBe('Add-on Rs 500; standalone Rs 500 / Rs 1,000');
@@ -44,5 +44,15 @@ describe('resolveContentTokens', () => {
 
   it('leaves unknown tokens untouched so validation can flag them', () => {
     expect(resolveContentTokens('{{unknown.token}}', eventContent)).toBe('{{unknown.token}}');
+  });
+});
+
+describe('parseCategoryFilter', () => {
+  it('accepts the five divisions and maps the legacy business value to startup', () => {
+    expect(parseCategoryFilter('startup')).toBe('startup');
+    expect(parseCategoryFilter('business')).toBe('startup');
+    expect(parseCategoryFilter('gaming')).toBe('gaming');
+    expect(parseCategoryFilter('unknown')).toBe('all');
+    expect(parseCategoryFilter(null)).toBe('all');
   });
 });

@@ -68,7 +68,7 @@ export function createMockAdminService(store: DemoStore): AdminService {
         })),
         {
           id: 'social' as const,
-          label: 'Social ticket only',
+          label: 'DJ Night ticket only',
           counts: countByStatus(state.registrations.filter((r) => r.mode === 'social_only')),
         },
       ];

@@ -23,7 +23,7 @@ export const DEMO_SCENARIOS: DemoScenario[] = [
   {
     id: 'competition-closed',
     title: 'Chess registration closed',
-    description: 'Turns off registration for Gaming Arena: Chess only.',
+    description: 'Turns off registration for Chess only.',
   },
   {
     id: 'registration-closed',
@@ -154,9 +154,9 @@ export function createDemoControls(store: DemoStore): DemoControls {
             ...state,
             content: {
               ...state.content,
-              socialTicket: {
-                ...state.content.socialTicket,
-                bulcAddOn: state.content.socialTicket.bulcAddOn + 100,
+              djNight: {
+                ...state.content.djNight,
+                bulcAddOn: state.content.djNight.bulcAddOn + 100,
               },
               registration: {
                 ...state.content.registration,

@@ -214,7 +214,7 @@ describe('fee engine acceptance matrix', () => {
   it('stamps the config version and reads prices from config, not constants', () => {
     const content = structuredClone(eventContent);
     content.registration.configVersion = 7;
-    content.socialTicket.bulcAddOn = 600;
+    content.djNight.bulcAddOn = 600;
     const result = quoteRegistration(content, {
       mode: 'competition',
       affiliation: 'bulc',

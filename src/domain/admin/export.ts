@@ -54,7 +54,10 @@ export function exportColumns(competition: Competition | null): CsvColumn<Regist
   ];
 
   if (competition === null) {
-    columns.push({ header: 'Competition', value: (r) => r.competitionId ?? 'Social ticket only' });
+    columns.push({
+      header: 'Competition',
+      value: (r) => r.competitionId ?? 'DJ Night ticket only',
+    });
   }
 
   if (competition?.entry.kind === 'team') {
@@ -105,7 +108,7 @@ export function exportColumns(competition: Competition | null): CsvColumn<Regist
   }
 
   columns.push(
-    { header: 'Social ticket', value: (r) => SOCIAL_LABELS[r.socialEntitlement] },
+    { header: 'DJ Night ticket', value: (r) => SOCIAL_LABELS[r.socialEntitlement] },
     { header: 'Amount (PKR)', value: (r) => r.quote.total },
     { header: 'Transaction ID', value: (r) => r.payment.transactionId },
   );

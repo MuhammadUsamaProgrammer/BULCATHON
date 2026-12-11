@@ -22,12 +22,12 @@ export function RegisterPage() {
     <>
       <PageMeta
         title="Register"
-        description="Register for a BULCATHON 2026 competition or the social."
+        description="Register for a BULCATHON 2026 competition or buy a DJ Night ticket."
       />
       <PageHeader
         eyebrow="Registration"
         title="Register"
-        description="One registration covers one competition (with its social ticket where applicable) or a standalone social ticket."
+        description="One registration covers one competition (plus the DJ Night ticket where it applies) or a DJ Night ticket on its own."
         className="print:hidden"
       />
       <Container className="space-y-8 py-10">

@@ -11,7 +11,7 @@ export function ParticipantTypeStep({
   dispatch,
   preselectedCompetitionId,
 }: StepProps & { preselectedCompetitionId: CompetitionId | null }) {
-  const { socialTicket } = content;
+  const { djNight } = content;
   const entry = entryChoiceOf(draft);
 
   return (
@@ -31,12 +31,12 @@ export function ParticipantTypeStep({
           {
             value: 'outsider',
             label: 'Student from another university',
-            description: 'Competition entry includes a social ticket.',
+            description: 'Competition entry includes the DJ Night ticket.',
           },
           {
             value: 'social',
-            label: 'Social ticket only',
-            description: `Not competing — just the social. ${formatPKR(socialTicket.standalone.bulc)} for BULC students, ${formatPKR(socialTicket.standalone.outsider)} for other universities.`,
+            label: 'DJ Night ticket only',
+            description: `Not competing — just the DJ Night. ${formatPKR(djNight.standalone.bulc)} for BULC students, ${formatPKR(djNight.standalone.outsider)} for other universities.`,
           },
         ]}
       />
@@ -55,9 +55,7 @@ export function ParticipantTypeStep({
               value: 'bulc',
               label: 'Yes, BULC student',
               aside: (
-                <span className="font-semibold text-fg">
-                  {formatPKR(socialTicket.standalone.bulc)}
-                </span>
+                <span className="font-semibold text-fg">{formatPKR(djNight.standalone.bulc)}</span>
               ),
             },
             {
@@ -65,7 +63,7 @@ export function ParticipantTypeStep({
               label: 'No, another university',
               aside: (
                 <span className="font-semibold text-fg">
-                  {formatPKR(socialTicket.standalone.outsider)}
+                  {formatPKR(djNight.standalone.outsider)}
                 </span>
               ),
             },

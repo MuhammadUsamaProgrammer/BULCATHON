@@ -257,8 +257,8 @@ export function CompetitionStep(
   return (
     <div className="space-y-8">
       <Notice tone="info" title="One competition per registration">
-        Competitions run in parallel, so each person can enter one. To attend only the social, go
-        back and choose a social ticket.
+        Competitions run in parallel, so each person can enter one. To attend only the DJ Night, go
+        back and choose a DJ Night ticket.
       </Notice>
 
       <ChoiceCards<CompetitionId>

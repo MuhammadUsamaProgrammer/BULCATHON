@@ -4,7 +4,7 @@ import { PRIMARY_NAV, REGISTER_PATH } from '@/app/navigation';
 import { Tagline } from '@/components/brand/Tagline';
 import { ButtonLink } from '@/components/ui/Button';
 import { Container } from '@/components/ui/Container';
-import { getCollaborators, getOrganizer } from '@/domain/content';
+import { getCoOrganizers, getOrganizer } from '@/domain/content';
 import { getEventTiming } from '@/domain/eventDate';
 import { useEventContent } from '@/hooks/useEventContent';
 import { Wordmark } from './Wordmark';
@@ -17,7 +17,7 @@ export function Footer() {
   const { content } = useEventContent();
   const { event } = content;
   const organizer = getOrganizer(content);
-  const collaborators = getCollaborators(content);
+  const coOrganizers = getCoOrganizers(content);
   const timing = getEventTiming(event.date);
   const { email, whatsapp, instagram } = event.contact;
   const hasContact = Boolean(email || whatsapp || instagram);
@@ -83,7 +83,7 @@ export function Footer() {
                 </Link>
               </li>
             )}
-            {collaborators.map((society) => (
+            {coOrganizers.map((society) => (
               <li key={society.id}>
                 <Link to="/societies" className={footerLinkClass}>
                   {society.name}

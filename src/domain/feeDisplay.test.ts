@@ -11,21 +11,21 @@ const get = (slug: string) => {
 
 describe('describeFees', () => {
   it('describes an individual tech competition', () => {
-    expect(describeFees(get('vibe-coding'), eventContent.socialTicket)).toEqual({
+    expect(describeFees(get('vibe-coding'), eventContent.djNight)).toEqual({
       basis: 'Per person',
       lines: [
         {
           affiliation: 'bulc',
           label: 'BULC students',
           amount: 'Rs 300',
-          socialNote: 'Optional social ticket +Rs 500',
+          socialNote: 'Optional DJ Night ticket +Rs 500',
           pendingPolicy: false,
         },
         {
           affiliation: 'outsider',
           label: 'Other universities',
           amount: 'Rs 1,000',
-          socialNote: 'Social ticket included',
+          socialNote: 'DJ Night ticket included',
           pendingPolicy: false,
         },
       ],
@@ -33,19 +33,19 @@ describe('describeFees', () => {
   });
 
   it('shows MUN social as included for both affiliations', () => {
-    const { lines } = describeFees(get('mun'), eventContent.socialTicket);
+    const { lines } = describeFees(get('mun'), eventContent.djNight);
     expect(lines.map((line) => [line.amount, line.socialNote])).toEqual([
-      ['Rs 1,000', 'Social ticket included'],
-      ['Rs 1,500', 'Social ticket included'],
+      ['Rs 1,000', 'DJ Night ticket included'],
+      ['Rs 1,500', 'DJ Night ticket included'],
     ]);
   });
 
   it('flags unresolved team social policies instead of inventing totals', () => {
-    const { basis, lines } = describeFees(get('pubg-mobile'), eventContent.socialTicket);
+    const { basis, lines } = describeFees(get('pubg-mobile'), eventContent.djNight);
     expect(basis).toBe('Per squad of 4');
     expect(lines.map((line) => [line.amount, line.socialNote, line.pendingPolicy])).toEqual([
-      ['Rs 1,000', 'Team social ticket policy TBC', true],
-      ['Rs 2,500', 'Social ticket included · member coverage TBC', true],
+      ['Rs 1,000', 'Team DJ Night ticket policy TBC', true],
+      ['Rs 2,500', 'DJ Night ticket included · member coverage TBC', true],
     ]);
   });
 });
@@ -75,7 +75,7 @@ describe('describePrizes', () => {
     const launchpad = describePrizes(get('launchpad-live'));
     expect(launchpad.lines[0]).toEqual({
       label: 'Winner',
-      value: 'Rs 5,000 + RIZQ opportunity package',
+      value: 'Rs 5,000 + RIZQ mentorship',
     });
     expect(launchpad.awardNote).toBe('Prizes are awarded per team.');
   });

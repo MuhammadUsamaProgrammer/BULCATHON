@@ -181,7 +181,7 @@ function RegistrationList() {
   const update = (patch: Partial<RegistrationQuery>) =>
     setQuery((current) => ({ ...current, page: 1, ...patch }));
   const nameFor = (id: string | null) =>
-    id ? (content.competitions.find((c) => c.id === id)?.shortName ?? id) : 'Social ticket only';
+    id ? (content.competitions.find((c) => c.id === id)?.shortName ?? id) : 'DJ Night ticket only';
 
   return (
     <section aria-labelledby="registrations-heading" className="space-y-5">
@@ -221,7 +221,7 @@ function RegistrationList() {
                 {competition.shortName}
               </option>
             ))}
-            <option value="social">Social ticket only</option>
+            <option value="social">DJ Night ticket only</option>
           </select>
         </div>
         <div>

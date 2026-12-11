@@ -48,7 +48,7 @@ export function SocietyCard({
         <SocietyLogo society={society} size={featured ? 'lg' : 'sm'} />
         <div className="min-w-0">
           <Badge tone={society.role === 'organizer' ? 'cyan' : 'neutral'}>
-            {society.role === 'organizer' ? 'Organizer' : 'Collaborator'}
+            {society.role === 'organizer' ? 'Organizer' : 'Co-organizer'}
           </Badge>
           <Heading className={cn('mt-2 font-semibold text-fg', featured ? 'text-2xl' : 'text-lg')}>
             {society.name}

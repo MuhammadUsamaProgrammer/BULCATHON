@@ -2,7 +2,6 @@ import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router';
 import { CATEGORY_ART } from '@/components/event/art/palette';
 import { CATEGORY_ICONS } from '@/components/event/categories';
-import { CommunityProgramCard } from '@/components/event/CommunityProgramCard';
 import { CompetitionCard } from '@/components/event/CompetitionCard';
 import { SessionFeature } from '@/components/event/SessionFeature';
 import { SocialTicketHighlight } from '@/components/event/SocialTicketHighlight';
@@ -17,10 +16,9 @@ import {
   CATEGORY_LABELS,
   countCompetitionsByCategory,
   findSociety,
-  getCollaborators,
+  getCoOrganizers,
   getCompetitionsBySociety,
   getOrganizer,
-  getPublicCommunityPrograms,
   getSessionsBySociety,
   getVisibleSessions,
 } from '@/domain/content';
@@ -34,8 +32,7 @@ export function HomePage() {
   const counts = countCompetitionsByCategory(entries.map((entry) => entry.competition));
   const sessions = getVisibleSessions(content);
   const organizer = getOrganizer(content);
-  const collaborators = getCollaborators(content);
-  const community = getPublicCommunityPrograms(content);
+  const coOrganizers = getCoOrganizers(content);
 
   return (
     <>
@@ -87,7 +84,7 @@ export function HomePage() {
                 <CompetitionCard
                   competition={entry.competition}
                   society={entry.society}
-                  socialTicket={content.socialTicket}
+                  djNight={content.djNight}
                   status={entry.status}
                   availability={entry.availability}
                 />
@@ -145,7 +142,7 @@ export function HomePage() {
               />
             )}
             <ul className="grid gap-5 sm:grid-cols-2">
-              {collaborators.map((society) => (
+              {coOrganizers.map((society) => (
                 <li key={society.id}>
                   <SocietyCard
                     society={society}
@@ -160,27 +157,6 @@ export function HomePage() {
       </section>
 
       <SocialTicketHighlight content={content} />
-
-      {community.length > 0 && (
-        <section aria-labelledby="community-heading" className="pb-20">
-          <Container>
-            <SectionHeading
-              id="community-heading"
-              eyebrow="Community"
-              title="Beyond the competitions"
-            />
-            <div className="mt-10 space-y-5">
-              {community.map((program) => (
-                <CommunityProgramCard
-                  key={program.id}
-                  program={program}
-                  society={findSociety(content, program.societyId)}
-                />
-              ))}
-            </div>
-          </Container>
-        </section>
-      )}
     </>
   );
 }

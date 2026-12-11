@@ -3,6 +3,7 @@ import type {
   AmountPKR,
   Competition,
   CompetitionCategory,
+  CompetitionGroupId,
   EventContent,
   Session,
   Society,
@@ -13,7 +14,7 @@ import { COMPETITION_CATEGORIES } from './types';
 export const CATEGORY_LABELS: Record<CompetitionCategory, string> = {
   tech: 'Tech',
   creative: 'Creative',
-  business: 'Business',
+  startup: 'Startup',
   debate: 'Debate',
   gaming: 'Gaming',
 };
@@ -48,8 +49,12 @@ export function getOrganizer(content: EventContent): Society | undefined {
   return findSociety(content, content.event.organizerId);
 }
 
-export function getCollaborators(content: EventContent): Society[] {
-  return content.societies.filter((society) => society.role === 'collaborator');
+export function getCoOrganizers(content: EventContent): Society[] {
+  return content.societies.filter((society) => society.role === 'co-organizer');
+}
+
+export function findCompetitionGroup(content: EventContent, id: CompetitionGroupId) {
+  return content.groups.find((group) => group.id === id);
 }
 
 export function getCompetitionsBySociety(content: EventContent, id: SocietyId): Competition[] {
@@ -64,11 +69,6 @@ export function getSessionsBySociety(content: EventContent, id: SocietyId): Sess
   return getVisibleSessions(content).filter((session) => session.societyId === id);
 }
 
-/** Community programmes shown publicly only once confirmed and visible. */
-export function getPublicCommunityPrograms(content: EventContent) {
-  return content.community.filter((program) => program.confirmed && program.visible);
-}
-
 export function countCompetitionsByCategory(
   competitions: Competition[],
 ): Record<CompetitionCategory | 'all', number> {
@@ -81,17 +81,22 @@ export function countCompetitionsByCategory(
   return { all: competitions.length, ...counts };
 }
 
-/** Cash prize pool: winner + runner-up for every competition, counted once per entry. */
+/** One competition's cash pool: winner + runner-up, counted once per entry (never per member). */
+export function getCompetitionPrizePool(competition: Competition): AmountPKR {
+  return (competition.prizes.winner.amount ?? 0) + (competition.prizes.runnerUp.amount ?? 0);
+}
+
+/** Total cash prize pool across competitions. */
 export function getPrizePoolTotal(competitions: Competition[]): AmountPKR {
   return competitions.reduce(
-    (total, competition) =>
-      total + (competition.prizes.winner.amount ?? 0) + (competition.prizes.runnerUp.amount ?? 0),
+    (total, competition) => total + getCompetitionPrizePool(competition),
     0,
   );
 }
 
 export interface EventStats {
   competitionCount: number;
+  divisionCount: number;
   freeSessionCount: number;
   societyCount: number;
   prizePool: AmountPKR;
@@ -101,7 +106,9 @@ export function getEventStats(content: EventContent): EventStats {
   const competitions = getVisibleCompetitions(content);
   return {
     competitionCount: competitions.length,
+    divisionCount: new Set(competitions.map((competition) => competition.category)).size,
     freeSessionCount: getVisibleSessions(content).filter((session) => session.freeEntry).length,
+    // Societies only; the host university is not counted as a society.
     societyCount: content.societies.length,
     prizePool: getPrizePoolTotal(competitions),
   };
@@ -113,9 +120,9 @@ export function getEventStats(content: EventContent): EventStats {
  */
 export function resolveContentTokens(text: string, content: EventContent): string {
   const tokens: Record<string, string> = {
-    'social.bulcAddOn': formatPKR(content.socialTicket.bulcAddOn),
-    'social.standalone.bulc': formatPKR(content.socialTicket.standalone.bulc),
-    'social.standalone.outsider': formatPKR(content.socialTicket.standalone.outsider),
+    'dj.bulcAddOn': formatPKR(content.djNight.bulcAddOn),
+    'dj.standalone.bulc': formatPKR(content.djNight.standalone.bulc),
+    'dj.standalone.outsider': formatPKR(content.djNight.standalone.outsider),
     'payment.refundPolicy':
       content.payment.refundPolicy ??
       'The refund policy is being finalized and will be published here.',
@@ -126,9 +133,17 @@ export function resolveContentTokens(text: string, content: EventContent): strin
 
 export type CategoryFilterValue = CompetitionCategory | 'all';
 
-/** Validates a `?category=` value; anything unknown falls back to `all`. */
+/** Old category values still accepted from bookmarked URLs. */
+const LEGACY_CATEGORY_ALIASES: Record<string, CompetitionCategory> = { business: 'startup' };
+
+/** Validates a `?category=` value; legacy aliases map forward, anything unknown falls back to `all`. */
 export function parseCategoryFilter(value: string | null | undefined): CategoryFilterValue {
-  return COMPETITION_CATEGORIES.find((category) => category === value) ?? 'all';
+  if (!value) return 'all';
+  return (
+    COMPETITION_CATEGORIES.find((category) => category === value) ??
+    LEGACY_CATEGORY_ALIASES[value] ??
+    'all'
+  );
 }
 
 /** Case-insensitive match on name, short name, society and category. */

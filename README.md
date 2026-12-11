@@ -2,10 +2,11 @@
 
 **THINK. BUILD. LEAD.**
 
-Website for BULCATHON 2026, a one-day university technology festival at
-Bahria University Lahore Campus, organized by Google Developer Group on Campus
-BULC with Debates Society BULC, RIZQ BULC Chapter, OWASP BULC Chapter and Canva
-Student Chapter BULC.
+Website for BULCATHON 2026, the first edition of a one-day inter-university
+festival of tech, ideas, debate and gaming at Bahria University Lahore Campus on
+16 December 2026. Organized by Google Developer Groups on Campus BULC with
+TEDx Bahria University, OWASP BULC Chapter, RIZQ BULC Chapter, the Debating
+Society and Canva Student Community BULC.
 
 The site covers the public event pages, participant registration and organizer
 administration.
@@ -95,7 +96,7 @@ updates every page.
 
 - Unknown facts stay `null` or `confirmed: false`; the site then shows
   "Date to be announced", "Details coming soon" or "coming soon" states.
-- FAQ answers may use `{{tokens}}` (for example `{{social.bulcAddOn}}`) so
+- FAQ answers may use `{{tokens}}` (for example `{{dj.bulcAddOn}}`) so
   prices are never duplicated as text.
 - Run `npm run validate:content` after editing. Validation catches duplicate
   IDs, broken society references, impossible fees, invalid team sizes, bad

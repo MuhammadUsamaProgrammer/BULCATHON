@@ -213,7 +213,9 @@ function toReceipt(
     registrationId: record.id,
     competitionId: record.competitionId,
     itemLabel:
-      record.mode === 'social_only' ? 'Social ticket only' : competitionName(record.competitionId),
+      record.mode === 'social_only'
+        ? 'DJ Night ticket only'
+        : competitionName(record.competitionId),
     amount: record.quote.total,
     status: record.status,
     emailTo: record.participant.email,

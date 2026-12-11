@@ -121,7 +121,7 @@ export function AdminSettingsPage() {
           <CheckboxField
             path="globalOpen"
             label="Accept registrations"
-            description="Turning this off closes registration for every competition and the social ticket."
+            description="Turning this off closes registration for every competition and DJ Night tickets."
             checked={form.globalOpen}
             onChange={(globalOpen) => edit({ globalOpen })}
           />

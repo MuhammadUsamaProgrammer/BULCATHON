@@ -91,16 +91,16 @@ export function FeeSummaryStep({
       )}
 
       <SummarySection
-        title="Social ticket"
+        title="DJ Night ticket"
         step={draft.mode === 'social_only' ? 'type' : 'social'}
         onEdit={onEdit}
       >
-        {quote?.socialEntitlement === 'standalone' && 'Standalone social ticket.'}
-        {quote?.socialEntitlement === 'addon' && 'Social ticket added.'}
+        {quote?.socialEntitlement === 'standalone' && 'Standalone DJ Night ticket.'}
+        {quote?.socialEntitlement === 'addon' && 'DJ Night ticket added.'}
         {quote?.socialEntitlement === 'included' && 'Included in your registration fee.'}
         {quote?.socialEntitlement === 'included_coverage_unresolved' &&
           'Included for your team; per-member coverage not yet confirmed.'}
-        {quote?.socialEntitlement === 'none' && 'No social ticket.'}
+        {quote?.socialEntitlement === 'none' && 'No DJ Night ticket.'}
         {!quote && '—'}
       </SummarySection>
 

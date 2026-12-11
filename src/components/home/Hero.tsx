@@ -71,13 +71,27 @@ export function Hero({ content, now }: { content: EventContent; now?: Date }) {
 
           {timing.state === 'upcoming' && (
             <div className="mt-8">
-              <Countdown target={timing.startsAt} label={`${event.name} ${event.edition}`} />
+              {timing.precision === 'day' ? (
+                <Countdown
+                  target={timing.startsAt}
+                  label={`event day, ${timing.label}`}
+                  doneLabel="It's event day"
+                />
+              ) : (
+                <Countdown target={timing.startsAt} label={`${event.name} ${event.edition}`} />
+              )}
             </div>
           )}
           {timing.state === 'live' && (
             <p className="mt-8 inline-flex items-center gap-2 font-display text-lg font-semibold text-accent-mark">
               <Radio aria-hidden className="size-5" />
               Happening now
+            </p>
+          )}
+          {timing.state === 'event_day' && (
+            <p className="mt-8 inline-flex items-center gap-2 font-display text-lg font-semibold text-accent-mark">
+              <Radio aria-hidden className="size-5" />
+              It&apos;s event day
             </p>
           )}
           {timing.state === 'ended' && (

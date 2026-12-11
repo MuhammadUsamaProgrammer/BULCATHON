@@ -16,7 +16,7 @@ test('participant registers for CTF and an organizer approves the payment', asyn
   // Home → competitions with a category filter.
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1, name: /BULCATHON\s*2026/ })).toBeVisible();
-  await expect(page.getByText('Date to be announced').first()).toBeVisible();
+  await expect(page.getByText('Wednesday, 16 December 2026').first()).toBeVisible();
   await page.getByRole('link', { name: 'Explore Competitions' }).click();
   await page
     .getByRole('group', { name: 'Filter by category' })
@@ -27,22 +27,20 @@ test('participant registers for CTF and an organizer approves the payment', asyn
   ).toHaveCount(4);
 
   // Detail page with demo seat count → preselected registration.
-  await page.getByRole('link', { name: 'View details for Capture the Flag (CTF)' }).click();
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'Capture the Flag (CTF)' }),
-  ).toBeVisible();
+  await page.getByRole('link', { name: 'View details for Capture the Flag' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Capture the Flag' })).toBeVisible();
   await expect(page.getByText('23 of 25 seats left').first()).toBeVisible();
   await page.getByRole('link', { name: 'Register for this competition' }).first().click();
   await expect(page).toHaveURL(/\/register\?competition=ctf$/);
-  await expect(page.getByText('Registering for Capture the Flag (CTF)')).toBeVisible();
+  await expect(page.getByText('Registering for Capture the Flag')).toBeVisible();
 
-  // Wizard: BULC student, social add-on, Rs 800, demo payment.
+  // Wizard: BULC student, DJ Night add-on, Rs 800, demo payment.
   await startRegistration(page, /^BULC student/);
   await expectStep(page, 'Competition');
   await expect(page.getByRole('radio', { name: /Capture the Flag/ })).toBeChecked();
   await continueStep(page);
-  await expectStep(page, 'Social ticket');
-  await page.getByRole('checkbox', { name: /Add social ticket — Rs 500/ }).check();
+  await expectStep(page, 'DJ Night ticket');
+  await page.getByRole('checkbox', { name: /Add DJ Night ticket — Rs 500/ }).check();
   await continueStep(page);
   expect(await totalDue(page)).toBe('Rs 800');
   const id = await payAndSubmit(page);
@@ -73,9 +71,7 @@ test('participant registers for CTF and an organizer approves the payment', asyn
     page.getByRole('row', { name: new RegExp(id) }).getByText('Confirmed'),
   ).toBeVisible();
   await clientNavigate(page, '/competitions/ctf');
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'Capture the Flag (CTF)' }),
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Capture the Flag' })).toBeVisible();
   await expect(page.getByText('22 of 25 seats left').first()).toBeVisible();
 
   expect(consoleErrors).toEqual([]);
