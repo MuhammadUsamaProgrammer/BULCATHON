@@ -30,6 +30,8 @@ export interface RegistrationDraft {
   extras: IndividualExtras;
   socialAddOn: boolean;
   sender: SenderAccountDetails;
+  /** Code applied at the fee summary (validated by the service). */
+  couponCode: string | null;
 }
 
 export const BULC_UNIVERSITY_NAME = 'Bahria University Lahore Campus';
@@ -84,6 +86,7 @@ export function emptyDraft(): RegistrationDraft {
     extras: { gamingHandle: '', munExperience: '', munPortfolioPreference: '' },
     socialAddOn: false,
     sender: emptySender(),
+    couponCode: null,
   };
 }
 
@@ -188,6 +191,7 @@ export function buildRegistrationRequest(
       },
       screenshot: files.screenshot,
     },
+    couponCode: draft.couponCode,
     acknowledgedQuote,
   };
 }

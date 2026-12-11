@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import {
   applyScenario,
+  axeViolations,
   clientNavigate,
   continueStep,
   expectStep,
@@ -108,6 +109,41 @@ test.describe('registration scenarios', () => {
     await continueStep(page);
     expect(await totalDue(page)).toBe('Rs 1,000');
     await payAndSubmit(page);
+  });
+
+  test('synthetic discount codes: invalid, zero-payable and applied', async ({ page }) => {
+    await page.goto('/register?competition=vibe-coding');
+    // No codes exist until the demo control adds the synthetic ones.
+    await applyScenario(page, 'Add synthetic test coupons');
+    await startRegistration(page, /^BULC student/);
+    await expectStep(page, 'Competition');
+    await continueStep(page);
+    await expectStep(page, 'DJ Night ticket');
+    await continueStep(page);
+    await expectStep(page, 'Fee summary');
+    expect(await totalDue(page)).toBe('Rs 300');
+
+    const code = page.getByRole('textbox', { name: /Discount code/ });
+    await code.fill('DEMO-OFF');
+    await code.press('Enter');
+    await expect(page.getByText('This discount code is no longer active.')).toBeVisible();
+    expect(await totalDue(page)).toBe('Rs 300');
+    expect(await axeViolations(page)).toEqual([]);
+
+    await code.fill('DEMO-FULL');
+    await page.getByRole('button', { name: 'Apply', exact: true }).click();
+    await expect(page.getByText('Nothing to pay', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Continue to payment/ })).toBeDisabled();
+    expect(await axeViolations(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Remove code' }).click();
+
+    await page.getByRole('textbox', { name: /Discount code/ }).fill('demo-fixed100');
+    await page.getByRole('button', { name: 'Apply', exact: true }).click();
+    await expect(page.getByText('Discount code DEMO-FIXED100 applied.')).toBeVisible();
+    expect(await totalDue(page)).toBe('Rs 200');
+    expect(await axeViolations(page)).toEqual([]);
+    await payAndSubmit(page);
+    await expect(page.getByText('Rs 200').first()).toBeVisible();
   });
 
   test('sold-out CTF is closed in the wizard and on its page', async ({ page }) => {

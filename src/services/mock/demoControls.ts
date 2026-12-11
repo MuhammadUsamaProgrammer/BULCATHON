@@ -1,3 +1,4 @@
+import { DEMO_COUPONS } from '@/data/demoCoupons';
 import { DEMO_CLASH_IDENTITY } from '@/data/demoFixtures';
 import type { RegistrationRecord } from '@/domain/registration/types';
 import type { DemoControls, DemoScenario, DemoScenarioId } from '../contracts/demo';
@@ -45,6 +46,12 @@ export const DEMO_SCENARIOS: DemoScenario[] = [
     title: 'Organizer changes a fee',
     description:
       'Raises the BULC social add-on by Rs 100 and bumps the config version, so an open wizard must re-confirm the amount.',
+  },
+  {
+    id: 'demo-coupons',
+    title: 'Add synthetic test coupons',
+    description:
+      'Adds DEMO-FIXED100 (Rs 100 off), DEMO-10OFF (10%), DEMO-COMP10 (10% of the competition fee), DEMO-FULL (100%, blocked), DEMO-EXPIRED and DEMO-OFF. Not real promotions.',
   },
 ];
 
@@ -156,6 +163,16 @@ export function createDemoControls(store: DemoStore): DemoControls {
         }
         case 'submission-failure':
           return { ...state, failNextSubmissions: state.failNextSubmissions + 1 };
+        case 'demo-coupons': {
+          const existing = new Set(state.coupons.map((coupon) => coupon.code));
+          return {
+            ...state,
+            coupons: [
+              ...state.coupons,
+              ...DEMO_COUPONS.filter((coupon) => !existing.has(coupon.code)),
+            ],
+          };
+        }
         case 'fee-change':
           return {
             ...state,

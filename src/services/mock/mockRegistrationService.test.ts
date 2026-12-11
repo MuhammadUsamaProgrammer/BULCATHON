@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEMO_COUPONS } from '@/data/demoCoupons';
 import { DEMO_CLASH_IDENTITY, DEMO_REGISTRATIONS } from '@/data/demoFixtures';
 import { quoteRegistration } from '@/domain/registration/fees';
 import { normalizeEmail, normalizePhone } from '@/domain/registration/identity';
@@ -335,5 +336,147 @@ describe('demo fixtures', () => {
       expect(normalizeEmail(r.participant.email)).toMatch(/@example\.com$/);
       expect(normalizePhone(r.participant.phone)).not.toBeNull();
     }
+  });
+});
+
+describe('discount coupons', () => {
+  const coupons = DEMO_COUPONS;
+
+  function couponRequest(services: MockServices, code: string, total: number) {
+    const { content } = services.store.getState();
+    return buildRegistrationRequest(
+      content,
+      draft({ couponCode: code }),
+      { screenshot, pitchDeck: null, productVisuals: [] },
+      { total, configVersion: content.registration.configVersion },
+    );
+  }
+
+  const ctfInput = {
+    mode: 'competition' as const,
+    affiliation: 'bulc' as const,
+    competitionId: 'ctf' as const,
+    socialAddOn: false,
+  };
+
+  it('has no active codes by default', async () => {
+    const services = createMockServices();
+    expect(services.store.getState().coupons).toEqual([]);
+    expect(
+      await services.registration.previewCoupon({ ...ctfInput, couponCode: 'DEMO-FIXED100' }),
+    ).toMatchObject({ ok: false, error: { code: 'coupon_invalid' } });
+  });
+
+  it('adds only DEMO- codes through the demo control', () => {
+    const services = createMockServices();
+    services.demo?.applyScenario('demo-coupons');
+    services.demo?.applyScenario('demo-coupons');
+    const codes = services.store.getState().coupons.map((coupon) => coupon.code);
+    expect(codes).toHaveLength(DEMO_COUPONS.length);
+    expect(codes.every((code) => code.startsWith('DEMO-'))).toBe(true);
+  });
+
+  it('previews a discounted quote without recording a use', async () => {
+    const services = createMockServices({ coupons });
+    const result = await services.registration.previewCoupon({
+      ...ctfInput,
+      couponCode: 'demo-fixed100',
+    });
+    expect(result).toMatchObject({
+      ok: true,
+      data: { total: 200, discount: { code: 'DEMO-FIXED100', discount: 100 } },
+    });
+    expect(
+      await services.registration.previewCoupon({ ...ctfInput, couponCode: 'DEMO-EXPIRED' }),
+    ).toMatchObject({ ok: false, error: { code: 'coupon_invalid', message: /expired/ } });
+    expect(services.store.getState().registrations).toHaveLength(0);
+  });
+
+  it('stores the discount in the immutable fee snapshot', async () => {
+    const services = createMockServices({ coupons });
+    const result = await services.registration.submitRegistration(
+      couponRequest(services, 'DEMO-FIXED100', 200),
+      'k',
+    );
+    expect(result).toMatchObject({ ok: true, data: { amount: 200 } });
+    const record = services.store.getState().registrations[0];
+    expect(record?.quote.total).toBe(200);
+    expect(record?.quote.discount).toMatchObject({ code: 'DEMO-FIXED100', subtotal: 300 });
+    expect(record?.quote.lines.at(-1)).toMatchObject({ kind: 'discount', amount: -100 });
+
+    // Changing the coupon later does not rewrite the snapshot.
+    services.store.setState((state) => ({
+      ...state,
+      coupons: state.coupons.map((coupon) =>
+        coupon.code === 'DEMO-FIXED100' ? { ...coupon, value: 50 } : coupon,
+      ),
+    }));
+    expect(services.store.getState().registrations[0]?.quote.total).toBe(200);
+  });
+
+  it('re-validates the code at submission', async () => {
+    const services = createMockServices({ coupons });
+    const req = couponRequest(services, 'DEMO-FIXED100', 200);
+    services.store.setState((state) => ({
+      ...state,
+      coupons: state.coupons.map((coupon) =>
+        coupon.code === 'DEMO-FIXED100' ? { ...coupon, enabled: false } : coupon,
+      ),
+    }));
+    expect(await services.registration.submitRegistration(req, 'k')).toMatchObject({
+      ok: false,
+      error: { code: 'coupon_invalid', message: /removed from your total/ },
+    });
+    expect(services.store.getState().registrations).toHaveLength(0);
+  });
+
+  it('rejects a total that does not match the discounted quote', async () => {
+    const services = createMockServices({ coupons });
+    expect(
+      await services.registration.submitRegistration(
+        couponRequest(services, 'DEMO-FIXED100', 300),
+        'k',
+      ),
+    ).toMatchObject({ ok: false, error: { code: 'quote_changed' } });
+  });
+
+  it('blocks zero-payable registrations until the policy is approved', async () => {
+    const services = createMockServices({ coupons });
+    expect(
+      await services.registration.submitRegistration(couponRequest(services, 'DEMO-FULL', 0), 'k'),
+    ).toMatchObject({ ok: false, error: { code: 'policy_unresolved', message: /nothing to pay/ } });
+    expect(services.store.getState().registrations).toHaveLength(0);
+  });
+
+  it('enforces usage limits from active registrations', async () => {
+    const limited = DEMO_COUPONS.filter((coupon) => coupon.code === 'DEMO-FIXED100').map(
+      (coupon) => ({ ...coupon, maxRedemptions: 1 }),
+    );
+    const services = createMockServices({ coupons: limited });
+    const first = await services.registration.submitRegistration(
+      couponRequest(services, 'DEMO-FIXED100', 200),
+      'k1',
+    );
+    expect(first.ok).toBe(true);
+    expect(
+      await services.registration.previewCoupon({
+        ...ctfInput,
+        competitionId: 'vibe-coding',
+        couponCode: 'DEMO-FIXED100',
+      }),
+    ).toMatchObject({ ok: false, error: { message: /usage limit/ } });
+
+    // Rejecting the registration releases its use.
+    services.store.setState((state) => ({
+      ...state,
+      registrations: state.registrations.map((record) => ({ ...record, status: 'rejected' })),
+    }));
+    expect(
+      await services.registration.previewCoupon({
+        ...ctfInput,
+        competitionId: 'vibe-coding',
+        couponCode: 'DEMO-FIXED100',
+      }),
+    ).toMatchObject({ ok: true });
   });
 });

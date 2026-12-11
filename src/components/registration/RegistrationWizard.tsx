@@ -5,9 +5,10 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Notice } from '@/components/ui/Notice';
 import { findCompetitionBySlug } from '@/domain/content';
+import { ZERO_PAYABLE_MESSAGE } from '@/domain/registration/coupons';
 import { quoteRegistration } from '@/domain/registration/fees';
 import { buildRegistrationRequest, type RegistrationDraft } from '@/domain/registration/request';
-import type { FileMeta } from '@/domain/registration/types';
+import type { FileMeta, Quote, QuoteInput } from '@/domain/registration/types';
 import { type FieldErrors, validatePayment } from '@/domain/registration/validation';
 import {
   getCompetitionRegistrationStatus,
@@ -87,6 +88,10 @@ export function RegistrationWizard({
   const [busy, setBusy] = useState<'idle' | 'checking' | 'submitting'>('idle');
   const [submitError, setSubmitError] = useState<ServiceError | null>(null);
   const [receipt, setReceipt] = useState<SubmissionReceipt | null>(null);
+  /** Server-priced quote for the applied code, tied to the inputs it was priced for. */
+  const [couponQuote, setCouponQuote] = useState<{ key: string; quote: Quote } | null>(null);
+  const [couponBusy, setCouponBusy] = useState(false);
+  const [couponError, setCouponError] = useState<string | null>(null);
 
   const headingRef = useRef<HTMLHeadingElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -106,26 +111,94 @@ export function RegistrationWizard({
     [content, remainingSeats],
   );
 
-  const quoteResult = useMemo(
+  const quoteInput = useMemo<QuoteInput | null>(
     () =>
       draft.mode && draft.affiliation
-        ? quoteRegistration(content, {
+        ? {
             mode: draft.mode,
             affiliation: draft.affiliation,
             competitionId: draft.competitionId,
             socialAddOn: draft.socialAddOn,
             memberAffiliations: draft.team.members.map((member) => member.affiliation),
-          })
+          }
         : null,
-    [content, draft],
+    [draft.mode, draft.affiliation, draft.competitionId, draft.socialAddOn, draft.team.members],
   );
-  const quote = quoteResult?.ok ? quoteResult.quote : null;
+  const quoteResult = useMemo(
+    () => (quoteInput ? quoteRegistration(content, quoteInput) : null),
+    [content, quoteInput],
+  );
+  const baseQuote = quoteResult?.ok ? quoteResult.quote : null;
+  // A discount is shown only while it was priced for exactly these inputs.
+  const couponKey =
+    draft.couponCode && quoteInput && baseQuote
+      ? JSON.stringify([quoteInput, draft.couponCode, baseQuote.configVersion, baseQuote.total])
+      : null;
+  const couponCurrent = couponKey !== null && couponQuote?.key === couponKey;
+  const couponStale = couponKey !== null && !couponCurrent;
+  const quote = couponCurrent ? couponQuote.quote : baseQuote;
+  const zeroPayableBlocked =
+    quote !== null && quote.total === 0 && !content.registration.allowZeroPayable;
   const changedSince =
     acknowledged &&
     quote &&
     (quote.total !== acknowledged.total || quote.configVersion !== acknowledged.configVersion)
       ? acknowledged.total
       : null;
+
+  const previewCoupon = useCallback(
+    async (code: string) => {
+      if (!quoteInput || !baseQuote) return null;
+      setCouponBusy(true);
+      const result = await services.registration.previewCoupon({ ...quoteInput, couponCode: code });
+      setCouponBusy(false);
+      return result;
+    },
+    [services, quoteInput, baseQuote],
+  );
+
+  // When the selection changes after a code was applied, check the code again
+  // against the new fee; if it no longer applies, remove it and say why.
+  useEffect(() => {
+    if (!couponStale || !draft.couponCode || step !== 'summary' || !quoteInput) return;
+    const code = draft.couponCode;
+    let cancelled = false;
+    void services.registration.previewCoupon({ ...quoteInput, couponCode: code }).then((result) => {
+      if (cancelled) return;
+      if (result.ok) {
+        setCouponQuote({ key: couponKey ?? '', quote: result.data });
+        return;
+      }
+      setDraft((current) => ({ ...current, couponCode: null }));
+      setCouponQuote(null);
+      setCouponError(`Discount code ${code} was removed: ${result.error.message}`);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [couponStale, couponKey, draft.couponCode, step, quoteInput, services]);
+
+  const applyCoupon = async (raw: string) => {
+    setCouponError(null);
+    const result = await previewCoupon(raw);
+    if (!result || !quoteInput || !baseQuote) return;
+    if (!result.ok) {
+      setCouponError(result.error.message);
+      return;
+    }
+    const code = result.data.discount?.code ?? raw.trim().toUpperCase();
+    setDraft((current) => ({ ...current, couponCode: code }));
+    setCouponQuote({
+      key: JSON.stringify([quoteInput, code, baseQuote.configVersion, baseQuote.total]),
+      quote: result.data,
+    });
+  };
+
+  const removeCoupon = () => {
+    setDraft((current) => ({ ...current, couponCode: null }));
+    setCouponQuote(null);
+    setCouponError(null);
+  };
 
   // Move focus to the step heading on navigation, or to the first invalid field.
   useEffect(() => {
@@ -156,6 +229,7 @@ export function RegistrationWizard({
   const goTo = (target: StepId) => {
     setStep(target);
     setErrors({});
+    setCouponError(null);
     setBlockingMessages([]);
     setSubmitError(null);
     setMaxReached((current) =>
@@ -190,6 +264,11 @@ export function RegistrationWizard({
     });
     if (step === 'summary' && changedSince !== null && !acceptChange) {
       stepErrors.acknowledgeQuote = 'Please accept the updated total to continue.';
+    }
+    if (step === 'summary' && couponStale) {
+      stepErrors.couponCode = 'Please wait while your discount code is checked.';
+    } else if (step === 'summary' && zeroPayableBlocked) {
+      stepErrors.couponCode = ZERO_PAYABLE_MESSAGE;
     }
     if (Object.keys(stepErrors).length > 0) {
       // Step errors render inline next to their fields.
@@ -273,6 +352,12 @@ export function RegistrationWizard({
     }
 
     const { error } = result;
+    if (error.code === 'coupon_invalid') {
+      removeCoupon();
+      goTo('summary');
+      setCouponError(error.message);
+      return;
+    }
     if (error.code === 'quote_changed') {
       goTo('summary');
       setSubmitError(error);
@@ -298,6 +383,8 @@ export function RegistrationWizard({
 
   const restart = () => {
     setDraft(initialDraft());
+    setCouponQuote(null);
+    setCouponError(null);
     setReceipt(null);
     setAcknowledged(null);
     setMaxReached(0);
@@ -428,6 +515,14 @@ export function RegistrationWizard({
                 {...stepProps}
                 quote={quote}
                 quoteError={quoteResult && !quoteResult.ok ? quoteResult.message : null}
+                coupon={{
+                  applied: couponCurrent ? (draft.couponCode ?? null) : null,
+                  checking: couponBusy || couponStale,
+                  error: couponError ?? errors.couponCode ?? null,
+                  zeroPayableBlocked,
+                  onApply: applyCoupon,
+                  onRemove: removeCoupon,
+                }}
                 changedSince={changedSince}
                 acknowledgedChange={acceptChange}
                 onAcknowledgeChange={setAcceptChange}
@@ -484,7 +579,11 @@ export function RegistrationWizard({
               ) : (
                 <Button
                   type="submit"
-                  disabled={busy !== 'idle' || (step === 'summary' && !quote)}
+                  disabled={
+                    busy !== 'idle' ||
+                    (step === 'summary' &&
+                      (!quote || couponBusy || couponStale || zeroPayableBlocked))
+                  }
                   trailingIcon={
                     busy === 'checking' ? (
                       <LoaderCircle

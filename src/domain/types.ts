@@ -424,6 +424,11 @@ export interface RegistrationSettings {
   liveRegistrationEnabled: boolean;
   /** Bumped whenever fees or registration rules change. */
   configVersion: number;
+  /**
+   * Whether a registration may be submitted with nothing to pay (e.g. a 100 %
+   * discount). `false` until the organizers approve a review flow (V4).
+   */
+  allowZeroPayable: boolean;
   /** Launchpad Live upload limits (proposed; organizers to confirm, open question V8). */
   uploads: {
     pitchDeck: UploadRule;

@@ -1,4 +1,5 @@
 import type { Affiliation, AmountPKR, CompetitionId } from '../types';
+import type { AppliedDiscount } from './coupons';
 
 /**
  * Registration intent: a competition entry or a DJ Night ticket on its own.
@@ -98,7 +99,8 @@ export interface IndividualExtras {
 export type SocialEntitlement =
   'none' | 'included' | 'included_coverage_unresolved' | 'addon' | 'standalone';
 
-export type QuoteLineKind = 'entry' | 'social_addon' | 'social_included' | 'social_standalone';
+export type QuoteLineKind =
+  'entry' | 'social_addon' | 'social_included' | 'social_standalone' | 'discount';
 
 export interface QuoteLine {
   kind: QuoteLineKind;
@@ -120,6 +122,8 @@ export interface Quote {
    * Allowed in the Phase 1 demo; blocks live checkout.
    */
   requiresPolicyApproval: boolean;
+  /** Applied discount code, if any (absent on quotes made before coupons). */
+  discount?: AppliedDiscount | null;
 }
 
 export interface QuoteInput {
@@ -129,6 +133,8 @@ export interface QuoteInput {
   socialAddOn: boolean;
   /** Affiliations of team members other than the captain. */
   memberAffiliations?: Affiliation[];
+  /** Optional discount code to preview or apply. */
+  couponCode?: string | null;
 }
 
 /** The cleaned request a registration service receives. */
@@ -143,6 +149,8 @@ export interface RegistrationRequest {
   extras: Partial<IndividualExtras>;
   socialAddOn: boolean;
   payment: { sender: SenderAccountDetails; screenshot: FileMeta };
+  /** The discount code applied at the fee summary, if any. */
+  couponCode: string | null;
   /** The total and config version the registrant reviewed. */
   acknowledgedQuote: { total: AmountPKR; configVersion: number };
 }

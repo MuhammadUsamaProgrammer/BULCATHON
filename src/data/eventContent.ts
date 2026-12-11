@@ -1123,6 +1123,8 @@ export const eventContent: EventContent = {
     liveRegistrationEnabled: false,
     // Fees are unchanged by the 10 Dec brief, so existing quotes stay valid.
     configVersion: 1,
+    // Zero-payable registrations stay blocked until organizers approve (V4).
+    allowZeroPayable: false,
     // Proposed limits (open question V8). Production validates again on the server.
     uploads: {
       pitchDeck: {

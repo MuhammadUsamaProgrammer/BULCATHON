@@ -38,6 +38,11 @@ export interface SubmissionReceipt {
 export interface RegistrationService {
   /** Calculates the fee from current published configuration. */
   quoteRegistration(input: QuoteInput): Promise<Result<Quote>>;
+  /**
+   * Previews a discount code against the current quote. Never consumes the
+   * code; the submission validates it again.
+   */
+  previewCoupon(input: QuoteInput & { couponCode: string }): Promise<Result<Quote>>;
   /** Early clash/duplicate feedback; the submission re-checks everything. */
   checkConflicts(input: ConflictCheckInput): Promise<Result<string[]>>;
   /**

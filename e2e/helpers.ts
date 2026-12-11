@@ -54,11 +54,10 @@ export async function payAndSubmit(page: Page): Promise<string> {
   return id;
 }
 
+/** The total due: the last footer cell (a discount adds a subtotal row above it). */
 export async function totalDue(page: Page): Promise<string> {
-  return (
-    (await page.getByRole('table', { name: 'Fee breakdown' }).locator('tfoot td').textContent()) ??
-    ''
-  );
+  const cell = page.getByRole('table', { name: 'Fee breakdown' }).locator('tfoot td').last();
+  return (await cell.textContent()) ?? '';
 }
 
 /** Applies a demo scenario from the registration page's demo panel. */

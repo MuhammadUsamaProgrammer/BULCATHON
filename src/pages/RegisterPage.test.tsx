@@ -374,3 +374,127 @@ describe('registration wizard', { timeout: 20_000 }, () => {
     expect(router.state.location.search).not.toMatch(/@|demo\.user/);
   });
 });
+
+describe('discount codes', { timeout: 20_000 }, () => {
+  /** BULC Vibe Coding with the DJ Night add-on: Rs 300 + Rs 500. */
+  async function toSummary(user: UserEvent) {
+    await chooseEntry(user, /^BULC student/);
+    await fillPersonal(user);
+    await heading('Competition');
+    await next(user);
+    await heading('DJ Night ticket');
+    await user.click(screen.getByRole('checkbox', { name: /Add DJ Night ticket — Rs 500/ }));
+    await next(user);
+    await heading('Fee summary');
+  }
+
+  async function applyCode(user: UserEvent, code: string) {
+    await user.type(screen.getByRole('textbox', { name: /Discount code/ }), code);
+    await user.click(screen.getByRole('button', { name: 'Apply' }));
+  }
+
+  const breakdown = () => screen.getByRole('table', { name: 'Fee breakdown' });
+
+  function servicesWithCoupons() {
+    const services = createMockServices();
+    services.demo?.applyScenario('demo-coupons');
+    return services;
+  }
+
+  it('applies a code, shows the discount line and records it on submission', async () => {
+    const { user, services } = setup('/register?competition=vibe-coding', servicesWithCoupons());
+    await toSummary(user);
+    await applyCode(user, 'demo-fixed100');
+
+    expect(await screen.findByText(/applied\./)).toHaveTextContent(
+      'Discount code DEMO-FIXED100 applied.',
+    );
+    expect(within(breakdown()).getByText('−Rs 100')).toBeInTheDocument();
+    expect(within(breakdown()).getByText('Rs 700')).toBeInTheDocument();
+
+    await next(user, /Continue to payment/);
+    await pay(user);
+    await heading('You’re registered');
+    const [record] = services.store.getState().registrations;
+    expect(record?.quote.total).toBe(700);
+    expect(record?.quote.discount?.code).toBe('DEMO-FIXED100');
+  });
+
+  it('shows an inline error for an invalid code and keeps the total', async () => {
+    const { user } = setup('/register?competition=vibe-coding', servicesWithCoupons());
+    await toSummary(user);
+    await applyCode(user, 'DEMO-EXPIRED');
+    const field = screen.getByRole('textbox', { name: /Discount code/ });
+    await waitFor(() =>
+      expect(field).toHaveAccessibleDescription(/This discount code has expired/),
+    );
+    expect(within(breakdown()).getByText('Rs 800')).toBeInTheDocument();
+    expect(within(breakdown()).queryByText(/^−Rs/)).not.toBeInTheDocument();
+  });
+
+  it('removes an applied code and restores the total', async () => {
+    const { user } = setup('/register?competition=vibe-coding', servicesWithCoupons());
+    await toSummary(user);
+    await applyCode(user, 'DEMO-COMP10');
+    expect(await within(breakdown()).findByText('Rs 770')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Remove code' }));
+    expect(within(breakdown()).getByText('Rs 800')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /Discount code/ })).toBeInTheDocument();
+  });
+
+  it('re-checks the code when the selection changes', async () => {
+    const { user } = setup('/register?competition=vibe-coding', servicesWithCoupons());
+    await toSummary(user);
+    await applyCode(user, 'DEMO-COMP10');
+    expect(await within(breakdown()).findByText('Rs 770')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Edit dj night ticket' }));
+    await heading('DJ Night ticket');
+    await user.click(screen.getByRole('checkbox', { name: /Add DJ Night ticket — Rs 500/ }));
+    await next(user);
+    await heading('Fee summary');
+    // Rs 300 less 10%: the old Rs 770 is never shown for the new selection.
+    expect(await within(breakdown()).findByText('Rs 270')).toBeInTheDocument();
+    expect(within(breakdown()).queryByText('Rs 770')).not.toBeInTheDocument();
+    expect(screen.getByText(/applied\./)).toHaveTextContent('DEMO-COMP10');
+  });
+
+  it('removes a code that no longer applies after the selection changes', async () => {
+    const services = createMockServices();
+    services.demo?.applyScenario('demo-coupons');
+    services.store.setState((state) => ({
+      ...state,
+      coupons: state.coupons.map((coupon) =>
+        coupon.code === 'DEMO-FIXED100' ? { ...coupon, components: 'dj' as const } : coupon,
+      ),
+    }));
+    const { user } = setup('/register?competition=vibe-coding', services);
+    await toSummary(user);
+    await applyCode(user, 'DEMO-FIXED100');
+    expect(await within(breakdown()).findByText('Rs 700')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Edit dj night ticket' }));
+    await heading('DJ Night ticket');
+    await user.click(screen.getByRole('checkbox', { name: /Add DJ Night ticket — Rs 500/ }));
+    await next(user);
+    await heading('Fee summary');
+    const field = await screen.findByRole('textbox', { name: /Discount code/ });
+    await waitFor(() =>
+      expect(field).toHaveAccessibleDescription(/Discount code DEMO-FIXED100 was removed/),
+    );
+    // The line and the total are both Rs 300, with no discount line.
+    expect(within(breakdown()).getAllByText('Rs 300')).toHaveLength(2);
+    expect(within(breakdown()).queryByText(/^−Rs/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Continue to payment/ })).toBeEnabled();
+  });
+
+  it('blocks checkout when a code leaves nothing to pay', async () => {
+    const { user } = setup('/register?competition=vibe-coding', servicesWithCoupons());
+    await toSummary(user);
+    await applyCode(user, 'DEMO-FULL');
+    expect(await screen.findByText('Nothing to pay')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Continue to payment/ })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Remove code' }));
+    expect(screen.getByRole('button', { name: /Continue to payment/ })).toBeEnabled();
+  });
+});
