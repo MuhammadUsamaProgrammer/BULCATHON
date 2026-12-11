@@ -77,9 +77,11 @@ function clashRecord(at: string): RegistrationRecord {
       department: 'Computer Science',
       semester: '3',
       enrollmentNumber: '03-DEMO-099',
+      cnic: '',
     },
     studentIdFile: null,
     team: null,
+    pitch: null,
     extras: {},
     socialEntitlement: 'none',
     quote: {
@@ -93,7 +95,12 @@ function clashRecord(at: string): RegistrationRecord {
       requiresPolicyApproval: false,
     },
     payment: {
-      transactionId: 'DEMO-TXN-CLASH1',
+      sender: {
+        accountHolder: 'Demo Clash Participant',
+        provider: 'Demo Bank',
+        accountLast4: '0099',
+      },
+      transactionId: null,
       screenshot: { name: 'demo-payment.png', size: 120_000, type: 'image/png' },
     },
     status: 'pending_verification',

@@ -5,19 +5,17 @@ import {
   continueStep,
   expectStep,
   payAndSubmit,
+  PDF,
   startRegistration,
   totalDue,
 } from './helpers';
 
 test.describe('registration scenarios', () => {
-  test('standalone DJ Night ticket for a student from another university', async ({ page }) => {
-    await page.goto('/register?mode=social');
-    await startRegistration(page, /DJ Night ticket only/, {
-      socialAffiliation: /No, another university/,
-    });
-    await expectStep(page, 'DJ Night ticket');
-    await expect(page.getByText('Competition (not needed)')).toBeVisible();
-    await continueStep(page);
+  test('DJ Night ticket only for a student from another university', async ({ page }) => {
+    await page.goto('/register?mode=dj-night');
+    await expect(page.getByRole('radio', { name: /DJ Night ticket only/ })).toBeChecked();
+    await startRegistration(page, /^Student from another university/);
+    // Competition and add-on steps are skipped.
     expect(await totalDue(page)).toBe('Rs 1,000');
     await payAndSubmit(page);
     await expect(page.getByText('DJ Night ticket only')).toBeVisible();
@@ -29,8 +27,11 @@ test.describe('registration scenarios', () => {
     await expectStep(page, 'Competition');
     await expect(page.getByText('1 member', { exact: true })).toBeVisible();
     await page.getByLabel('Team name').fill('Solo Founders');
-    await page.getByLabel('Startup or idea name').fill('Demo Idea');
-    await page.getByLabel('Short description').fill('A synthetic pitch.');
+    await page.getByLabel('Short startup description').fill('A synthetic pitch.');
+    await continueStep(page);
+    await expect(page.getByText('Pitch deck is required.')).toBeVisible();
+    await page.setInputFiles('input[name="pitch.deck"]', PDF);
+    await expect(page.getByText('demo-deck.pdf')).toBeVisible();
     await continueStep(page);
     await expect(page.getByText('Team DJ Night ticket policy TBC')).toBeVisible();
     await continueStep(page);
@@ -54,9 +55,11 @@ test.describe('registration scenarios', () => {
       await page.getByLabel(`Member ${n} email`).fill(`member${n}.e2e@example.com`);
       await page.getByLabel(`Member ${n} WhatsApp number`).fill(`0300 55500${n}${n}`);
       await page.getByLabel(`Member ${n} university`).fill('Demo University of Technology');
+      await page.getByLabel(`Member ${n} CNIC number`).fill(`00000-0000000-${n}`);
     }
     await page.getByLabel('Startup or idea name').fill('Demo Idea');
-    await page.getByLabel('Short description').fill('A synthetic pitch.');
+    await page.getByLabel('Short startup description').fill('A synthetic pitch.');
+    await page.setInputFiles('input[name="pitch.deck"]', PDF);
     await continueStep(page);
     await continueStep(page);
     expect(await totalDue(page)).toBe('Rs 2,500');
@@ -64,19 +67,19 @@ test.describe('registration scenarios', () => {
     await payAndSubmit(page);
   });
 
-  test('PUBG Mobile requires exactly four players and charges one flat fee', async ({ page }) => {
+  test('PUBG Mobile: four players led by the captain, one flat fee', async ({ page }) => {
     await page.goto('/register?competition=pubg-mobile');
     await startRegistration(page, /^BULC student/);
     await expectStep(page, 'Competition');
-    await page.getByLabel('Squad name').fill('Demo Squad');
+    await expect(page.getByLabel(/Squad name/)).toHaveCount(0);
     await continueStep(page);
-    await expect(page.getByLabel('Your in-game name / ID')).toBeFocused();
-    await page.getByLabel('Your in-game name / ID').fill('Cap1');
+    await expect(page.getByLabel('Member 2 name')).toBeFocused();
     for (const n of [2, 3, 4]) {
       await page.getByLabel(`Member ${n} name`).fill(`Player ${n}`);
       await page.getByLabel(`Member ${n} WhatsApp number`).fill(`0300 77700${n}${n}`);
-      await page.getByLabel(`Member ${n} in-game name / ID`).fill(`P${n}`);
     }
+    // In-game names are optional.
+    await page.getByLabel('Member 2 in-game name / ID').fill('P2');
     await continueStep(page);
     await continueStep(page);
     expect(await totalDue(page)).toBe('Rs 1,000');

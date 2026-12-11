@@ -29,7 +29,7 @@ export const DJ_NIGHT_PATH = '/dj-night';
  * standalone-ticket entry; U4 introduces the DJ-only intent and keeps this
  * link working as an alias.
  */
-export const DJ_TICKET_PATH = `${REGISTER_PATH}?mode=social`;
+export const DJ_TICKET_PATH = `${REGISTER_PATH}?mode=dj-night`;
 
 export function registerPathFor(competitionSlug?: string): string {
   return competitionSlug

@@ -90,7 +90,9 @@ export function ConfirmationStep({
           Next steps
         </h3>
         <ol className="mt-3 list-decimal space-y-2 pl-5 text-fg-muted">
-          <li>An organizer checks your transaction ID and payment screenshot.</li>
+          <li>
+            An organizer matches your sender account details and payment screenshot to the payment.
+          </li>
           <li>
             Your status changes from Pending verification to Confirmed once the payment is verified.
           </li>

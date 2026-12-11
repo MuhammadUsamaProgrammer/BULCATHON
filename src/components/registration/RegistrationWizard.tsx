@@ -6,11 +6,7 @@ import { Card } from '@/components/ui/Card';
 import { Notice } from '@/components/ui/Notice';
 import { findCompetitionBySlug } from '@/domain/content';
 import { quoteRegistration } from '@/domain/registration/fees';
-import {
-  buildRegistrationRequest,
-  emptyDraft,
-  type RegistrationDraft,
-} from '@/domain/registration/request';
+import { buildRegistrationRequest, type RegistrationDraft } from '@/domain/registration/request';
 import type { FileMeta } from '@/domain/registration/types';
 import { type FieldErrors, validatePayment } from '@/domain/registration/validation';
 import {
@@ -32,6 +28,7 @@ import { PersonalDetailsStep } from './steps/PersonalDetailsStep';
 import { SocialTicketStep } from './steps/SocialTicketStep';
 import {
   type DraftAction,
+  initialDraftFor,
   nextStep,
   previousStep,
   STEPS,
@@ -65,9 +62,14 @@ export function RegistrationWizard({
   const services = useServices();
   const availability = useAvailability();
 
+  const preselected = findCompetitionBySlug(content, preselectedCompetitionId);
   const initialDraft = useCallback(
-    (): RegistrationDraft => ({ ...emptyDraft(), mode: preselectSocial ? 'social_only' : null }),
-    [preselectSocial],
+    (): RegistrationDraft =>
+      initialDraftFor(content, {
+        preselectedCompetitionId: preselected?.id ?? null,
+        preselectDjNight: preselectSocial,
+      }),
+    [content, preselected?.id, preselectSocial],
   );
   const [draft, setDraft] = useState<RegistrationDraft>(initialDraft);
   const [step, setStep] = useState<StepId>('type');
@@ -75,7 +77,8 @@ export function RegistrationWizard({
   const [errors, setErrors] = useState<FieldErrors>({});
   const [blockingMessages, setBlockingMessages] = useState<string[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
-  const [studentIdFile, setStudentIdFile] = useState<File | null>(null);
+  const [pitchDeck, setPitchDeck] = useState<File | null>(null);
+  const [productVisuals, setProductVisuals] = useState<File[]>([]);
   const [screenshot, setScreenshot] = useState<File | null>(null);
   const [acknowledged, setAcknowledged] = useState<{ total: number; configVersion: number } | null>(
     null,
@@ -93,7 +96,6 @@ export function RegistrationWizard({
     tick: number;
   } | null>(null);
 
-  const preselected = findCompetitionBySlug(content, preselectedCompetitionId);
   const remainingSeats = useCallback(
     (id: CompetitionId) => availability.byId[id]?.remaining,
     [availability.byId],
@@ -142,8 +144,10 @@ export function RegistrationWizard({
 
   const dispatch = (action: DraftAction) => {
     const update = updateDraft(content, draft, action);
-    if (update.draft.affiliation !== draft.affiliation && update.draft.affiliation === 'bulc') {
-      setStudentIdFile(null);
+    if (update.draft.competitionId !== draft.competitionId) {
+      // Pitch files belong to the competition they were chosen for.
+      setPitchDeck(null);
+      setProductVisuals([]);
     }
     setDraft(update.draft);
     if (update.notice) setNotice(update.notice);
@@ -174,7 +178,14 @@ export function RegistrationWizard({
     const stepErrors = validateStep(step, {
       content,
       draft,
-      studentIdFile: toMeta(studentIdFile),
+      pitchFiles: {
+        deck: toMeta(pitchDeck),
+        visuals: productVisuals.map((file) => ({
+          name: file.name,
+          size: file.size,
+          type: file.type,
+        })),
+      },
       remainingSeats,
     });
     if (step === 'summary' && changedSince !== null && !acceptChange) {
@@ -217,7 +228,7 @@ export function RegistrationWizard({
       return;
     }
     const paymentErrors = validatePayment(
-      draft.transactionId,
+      draft.sender,
       toMeta(screenshot),
       content.payment.evidence,
     );
@@ -230,7 +241,15 @@ export function RegistrationWizard({
     const request = buildRegistrationRequest(
       content,
       draft,
-      { studentId: toMeta(studentIdFile), screenshot: screenshotMeta },
+      {
+        screenshot: screenshotMeta,
+        pitchDeck: toMeta(pitchDeck),
+        productVisuals: productVisuals.map((file) => ({
+          name: file.name,
+          size: file.size,
+          type: file.type,
+        })),
+      },
       acknowledged,
     );
     const fingerprint = JSON.stringify(request);
@@ -247,7 +266,8 @@ export function RegistrationWizard({
       setReceipt(result.data);
       // Drop file references so previews are revoked; nothing is retained.
       setScreenshot(null);
-      setStudentIdFile(null);
+      setPitchDeck(null);
+      setProductVisuals([]);
       goTo('confirmation');
       return;
     }
@@ -332,7 +352,7 @@ export function RegistrationWizard({
 
           {step === 'type' && preselected && (
             <Notice tone="info" className="mt-6" title={`Registering for ${preselected.name}`}>
-              Tell us how you are attending. Your fee depends on whether you are a BULC student.
+              Choose where you study. Your fee depends on whether you are a BULC student.
             </Notice>
           )}
 
@@ -388,19 +408,18 @@ export function RegistrationWizard({
                 preselectedCompetitionId={preselected?.id ?? null}
               />
             )}
-            {step === 'personal' && (
-              <PersonalDetailsStep
-                {...stepProps}
-                studentIdFile={studentIdFile}
-                onStudentIdFileChange={setStudentIdFile}
-              />
-            )}
+            {step === 'personal' && <PersonalDetailsStep {...stepProps} />}
             {step === 'competition' && (
               <CompetitionStep
                 {...stepProps}
                 statusFor={statusFor}
-                availabilityFor={(id) => availability.byId[id]}
                 notice={notice}
+                pitchFiles={{
+                  deck: pitchDeck,
+                  visuals: productVisuals,
+                  onDeckChange: setPitchDeck,
+                  onVisualsChange: setProductVisuals,
+                }}
               />
             )}
             {step === 'social' && <SocialTicketStep {...stepProps} />}

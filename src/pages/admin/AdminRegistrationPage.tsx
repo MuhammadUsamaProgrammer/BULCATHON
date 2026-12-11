@@ -13,6 +13,8 @@ import { Notice } from '@/components/ui/Notice';
 import { formatPktTimestamp } from '@/domain/admin/export';
 import { AFFILIATION_LABELS } from '@/domain/feeDisplay';
 import { formatPKR } from '@/domain/money';
+import { maskCnic } from '@/domain/registration/cnic';
+import { describeSender, maskAccountLast4 } from '@/domain/registration/sender';
 import { REGISTRATION_STATUS_LABELS } from '@/domain/registration/types';
 import { useAdminQuery } from '@/hooks/useAdminQuery';
 import { useEventContent } from '@/hooks/useEventContent';
@@ -153,7 +155,8 @@ export function AdminRegistrationPage() {
       {pending && (
         <Card className="flex flex-col gap-3 border-warning/40 p-5 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-fg-muted">
-            Check the transaction ID and screenshot, then record your decision.
+            Match the sender details and screenshot to the received payment, then record your
+            decision.
           </p>
           <div className="flex flex-wrap gap-3">
             <Button
@@ -180,32 +183,58 @@ export function AdminRegistrationPage() {
             <Field label="Affiliation" value={AFFILIATION_LABELS[record.affiliation]} />
             <Field label="Email" value={p.email} />
             <Field label="WhatsApp" value={p.phone} />
-            <Field label="University" value={p.university} />
-            <Field label="Department / program" value={p.department} />
-            <Field label="Semester" value={p.semester} />
+            <Field
+              label="Registration"
+              value={record.mode === 'social_only' ? 'DJ Night ticket only' : 'Competition entry'}
+            />
+            {p.university && <Field label="University" value={p.university} />}
+            {p.department && <Field label="Department / program" value={p.department} />}
+            {p.semester && <Field label="Semester" value={p.semester} />}
             {record.affiliation === 'bulc' && (
               <Field label="Enrollment number" value={p.enrollmentNumber} />
             )}
-            {record.affiliation === 'outsider' && (
+            {p.cnic && (
               <Field
-                label="Student ID card"
-                value={
-                  record.studentIdFile
-                    ? `${record.studentIdFile.name} (not stored in demo)`
-                    : 'Not provided'
-                }
+                label="CNIC (masked)"
+                value={<span className="font-mono">{maskCnic(p.cnic)}</span>}
+              />
+            )}
+            {record.studentIdFile && (
+              <Field
+                label="Student ID card (legacy)"
+                value={`${record.studentIdFile.name} (not stored in demo)`}
               />
             )}
           </dl>
         </Section>
 
         <Section title="Payment evidence">
-          <dl className="grid gap-4">
-            <Field
-              label="Transaction ID"
-              value={<span className="font-mono">{record.payment.transactionId}</span>}
-            />
+          <dl className="grid gap-4 sm:grid-cols-2">
+            {record.payment.sender ? (
+              <>
+                <Field label="Account holder" value={record.payment.sender.accountHolder} />
+                <Field label="Bank or wallet" value={record.payment.sender.provider} />
+                <Field
+                  label="Paying account"
+                  value={
+                    <span className="font-mono">
+                      {maskAccountLast4(record.payment.sender.accountLast4)}
+                    </span>
+                  }
+                />
+              </>
+            ) : (
+              <Field
+                label="Transaction ID (legacy record)"
+                value={<span className="font-mono">{record.payment.transactionId ?? '—'}</span>}
+              />
+            )}
           </dl>
+          {record.payment.sender && (
+            <p className="mt-2 text-xs text-fg-subtle">
+              Sender: {describeSender(record.payment.sender)}. Only the last 4 digits are collected.
+            </p>
+          )}
           <div className="mt-4 flex items-center gap-4 rounded-xl border border-dashed border-line-strong p-4">
             <span className="inline-flex size-16 shrink-0 items-center justify-center rounded-lg bg-surface-3 text-fg-subtle">
               <ImageOff aria-hidden className="size-7" />
@@ -225,7 +254,7 @@ export function AdminRegistrationPage() {
 
         {record.team && (
           <Section
-            title={`${record.team.teamName || 'Team'} (${record.team.members.length + 1} members)`}
+            title={`${record.team.teamName || `Captain ${p.fullName}`} (${record.team.members.length + 1} members)`}
           >
             <ul className="space-y-3">
               {record.team.members.map((member, index) => (
@@ -242,6 +271,7 @@ export function AdminRegistrationPage() {
                       member.email,
                       member.university,
                       AFFILIATION_LABELS[member.affiliation],
+                      member.cnic && `CNIC ${maskCnic(member.cnic)}`,
                       member.inGameId && `ID: ${member.inGameId}`,
                     ]
                       .filter(Boolean)
@@ -259,6 +289,29 @@ export function AdminRegistrationPage() {
               <div className="mt-3 text-sm">
                 <p className="font-medium text-fg">{record.team.startupName}</p>
                 <p className="text-fg-muted">{record.team.startupDescription}</p>
+              </div>
+            )}
+            {!record.team.startupName && record.team.startupDescription && (
+              <p className="mt-3 text-sm text-fg-muted">{record.team.startupDescription}</p>
+            )}
+            {record.team.prototypeLink && (
+              <p className="mt-2 text-sm text-fg-muted">
+                Prototype link: <span className="break-all">{record.team.prototypeLink}</span>
+              </p>
+            )}
+            {record.pitch && (
+              <div className="mt-3 text-sm">
+                <p className="font-medium text-fg">Pitch files (not stored in demo)</p>
+                <ul className="mt-1 list-disc pl-5 text-fg-muted">
+                  <li>
+                    Deck: {record.pitch.deck.name} ({formatBytes(record.pitch.deck.size)})
+                  </li>
+                  {record.pitch.visuals.map((file) => (
+                    <li key={file.name}>
+                      Visual: {file.name} ({formatBytes(file.size)})
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
           </Section>

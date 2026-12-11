@@ -1,26 +1,70 @@
 import { describe, expect, it } from 'vitest';
 import { eventContent } from '@/data/eventContent';
-import { member, participant, team } from '@/tests/registrationFactory';
+import { member, participant, pdf, SYNTHETIC_CNIC, team } from '@/tests/registrationFactory';
 import type { Competition, CompetitionId } from '../types';
+import { formatCnic, maskCnic, normalizeCnic } from './cnic';
 import {
+  validateCnicField,
   validateExtras,
   validateImageFile,
+  validateOptionalLink,
   validateParticipant,
   validatePayment,
+  validatePitchFiles,
   validateTeam,
+  validateUpload,
 } from './validation';
 
 const competition = (id: CompetitionId) =>
   eventContent.competitions.find((c) => c.id === id) as Competition;
 const evidence = eventContent.payment.evidence;
+const uploads = eventContent.registration.uploads;
+const demo = { demo: true };
+const live = { demo: false };
+
+const outsider = (overrides = {}) =>
+  participant({
+    university: 'Demo University',
+    enrollmentNumber: '',
+    cnic: SYNTHETIC_CNIC,
+    ...overrides,
+  });
+
+describe('CNIC format', () => {
+  it('accepts 13 digits or the dashed form and normalizes to digits', () => {
+    expect(normalizeCnic('35202-1234567-1')).toBe('3520212345671');
+    expect(normalizeCnic(' 3520212345671 ')).toBe('3520212345671');
+    expect(normalizeCnic('35202 1234567 1')).toBe('3520212345671');
+  });
+
+  it('rejects wrong lengths, misplaced dashes and letters', () => {
+    for (const bad of ['352021234567', '35202123456712', '3520-21234567-1', '35202-1234567-X']) {
+      expect(normalizeCnic(bad)).toBeNull();
+    }
+  });
+
+  it('formats and masks, showing only the last four digits', () => {
+    expect(formatCnic('3520212345671')).toBe('35202-1234567-1');
+    expect(maskCnic('35202-1234567-1')).toBe('•••••-••••567-1');
+  });
+
+  it('accepts only synthetic CNICs in the demo', () => {
+    expect(validateCnicField('35202-1234567-1', 'CNIC', demo)).toMatch(/synthetic/);
+    expect(validateCnicField(SYNTHETIC_CNIC, 'CNIC', demo)).toBeNull();
+    expect(validateCnicField('35202-1234567-1', 'CNIC', live)).toBeNull();
+    expect(validateCnicField('', 'CNIC', live)).toMatch(/required/);
+    expect(validateCnicField('123', 'CNIC', live)).toMatch(/13 digits/);
+  });
+});
 
 describe('validateParticipant', () => {
   it('accepts complete BULC details', () => {
-    expect(validateParticipant('bulc', participant())).toEqual({});
+    expect(validateParticipant('competition', 'bulc', participant(), demo)).toEqual({});
   });
 
-  it('requires every field and a valid email and phone', () => {
+  it('requires every competition field and a valid email and phone', () => {
     const errors = validateParticipant(
+      'competition',
       'bulc',
       participant({
         fullName: ' ',
@@ -31,6 +75,7 @@ describe('validateParticipant', () => {
         semester: '',
         enrollmentNumber: '',
       }),
+      demo,
     );
     expect(Object.keys(errors).sort()).toEqual([
       'participant.department',
@@ -43,8 +88,27 @@ describe('validateParticipant', () => {
     ]);
   });
 
-  it('asks outsiders for no enrollment number', () => {
-    expect(validateParticipant('outsider', participant({ enrollmentNumber: '' }))).toEqual({});
+  it('asks outsiders for a CNIC instead of an enrollment number', () => {
+    expect(validateParticipant('competition', 'outsider', outsider(), demo)).toEqual({});
+    expect(
+      validateParticipant('competition', 'outsider', outsider({ cnic: '' }), demo),
+    ).toHaveProperty('participant.cnic');
+  });
+
+  it('asks DJ-only buyers for contact details and the tier check only', () => {
+    const bare = { university: '', department: '', semester: '' };
+    expect(validateParticipant('social_only', 'outsider', outsider(bare), demo)).toEqual({});
+    expect(validateParticipant('social_only', 'bulc', participant(bare), demo)).toEqual({});
+    expect(
+      Object.keys(
+        validateParticipant(
+          'social_only',
+          'bulc',
+          participant({ ...bare, enrollmentNumber: '' }),
+          demo,
+        ),
+      ),
+    ).toEqual(['participant.enrollmentNumber']);
   });
 });
 
@@ -56,8 +120,8 @@ describe('validateTeam', () => {
     [0, true],
     [3, true],
     [4, false],
-  ])('Launchpad Live with %i other members (size %#) valid=%s', (others, valid) => {
-    const errors = validateTeam(launchpad, participant(), team(others));
+  ])('Launchpad Live with %i other members valid=%s', (others, valid) => {
+    const errors = validateTeam(launchpad, participant(), team(others), demo);
     expect('team.size' in errors).toBe(!valid);
   });
 
@@ -68,34 +132,92 @@ describe('validateTeam', () => {
   ])(
     'PUBG Mobile with %i other members valid=%s (exactly four including captain)',
     (others, valid) => {
-      const errors = validateTeam(pubg, participant(), team(others));
+      const errors = validateTeam(pubg, participant(), team(others), demo);
       expect('team.size' in errors).toBe(!valid);
     },
   );
 
-  it('requires an in-game ID for PUBG members and the captain, but not member email', () => {
+  it('identifies PUBG squads by captain: no squad name, optional in-game names and emails', () => {
     const errors = validateTeam(
       pubg,
       participant(),
       team(3, {
+        teamName: '',
         captainInGameId: '',
         members: [member(2, { email: '' }), member(3, { inGameId: '' }), member(4)],
       }),
+      demo,
     );
-    expect(errors['team.captainInGameId']).toBeDefined();
-    expect(errors['team.members.1.inGameId']).toBeDefined();
-    expect(errors['team.members.0.email']).toBeUndefined();
+    expect(errors).toEqual({});
   });
 
-  it('requires member email and startup details for Launchpad Live', () => {
+  it('still requires PUBG player names, phones and universities', () => {
+    const errors = validateTeam(
+      pubg,
+      participant(),
+      team(3, {
+        members: [member(2, { name: '', phone: '', university: '' }), member(3), member(4)],
+      }),
+      demo,
+    );
+    expect(Object.keys(errors).sort()).toEqual([
+      'team.members.0.name',
+      'team.members.0.phone',
+      'team.members.0.university',
+    ]);
+  });
+
+  it('requires member email, team name and a description for Launchpad Live; startup name is optional', () => {
     const errors = validateTeam(
       launchpad,
       participant(),
-      team(1, { startupName: '', startupDescription: '', members: [member(2, { email: '' })] }),
+      team(1, {
+        teamName: '',
+        startupName: '',
+        startupDescription: '',
+        members: [member(2, { email: '' })],
+      }),
+      demo,
     );
-    expect(errors['team.startupName']).toBeDefined();
+    expect(errors['team.teamName']).toBeDefined();
+    expect(errors['team.startupName']).toBeUndefined();
     expect(errors['team.startupDescription']).toBeDefined();
     expect(errors['team.members.0.email']).toBeDefined();
+  });
+
+  it('validates the optional prototype link', () => {
+    expect(
+      validateTeam(launchpad, participant(), team(0, { prototypeLink: 'example.com' }), demo),
+    ).toHaveProperty('team.prototypeLink');
+    expect(
+      validateTeam(
+        launchpad,
+        participant(),
+        team(0, { prototypeLink: 'https://example.com/demo' }),
+        demo,
+      ),
+    ).toEqual({});
+    expect(validateOptionalLink('javascript:alert(1)', 'Link')).toMatch(/https:/);
+  });
+
+  it('asks each outsider member for a CNIC and rejects one reused in the team', () => {
+    const errors = validateTeam(
+      launchpad,
+      outsider(),
+      team(2, {
+        members: [
+          member(2, { affiliation: 'outsider', cnic: '' }),
+          member(3, { affiliation: 'outsider', cnic: SYNTHETIC_CNIC }),
+        ],
+      }),
+      demo,
+    );
+    expect(errors['team.members.0.cnic']).toMatch(/required/);
+    expect(errors['team.members.1.cnic']).toBe('This CNIC is already used by you.');
+  });
+
+  it('does not ask BULC members for a CNIC', () => {
+    expect(validateTeam(launchpad, participant(), team(2), demo)).toEqual({});
   });
 
   it('rejects a member who repeats the captain (normalized email or phone)', () => {
@@ -108,6 +230,7 @@ describe('validateTeam', () => {
           member(3, { phone: '+92 300 1111111' }),
         ],
       }),
+      demo,
     );
     expect(errors['team.members.0.email']).toBe('This email is already used by you.');
     expect(errors['team.members.1.phone']).toBe('This number is already used by you.');
@@ -118,8 +241,54 @@ describe('validateTeam', () => {
       pubg,
       participant(),
       team(3, { members: [member(2), member(3, { phone: '0300 2222202' }), member(4)] }),
+      demo,
     );
     expect(errors['team.members.1.phone']).toBe('This number is already used by member 2.');
+  });
+});
+
+describe('Launchpad Live files', () => {
+  it('requires a PDF, PPT or PPTX pitch deck up to 10 MB', () => {
+    expect(validatePitchFiles(null, [], uploads)).toHaveProperty('pitch.deck');
+    expect(validatePitchFiles(pdf(), [], uploads)).toEqual({});
+    expect(
+      validatePitchFiles(
+        pdf({
+          name: 'deck.pptx',
+          type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        }),
+        [],
+        uploads,
+      ),
+    ).toEqual({});
+    // Some systems report no type for presentations; the extension decides.
+    expect(validatePitchFiles(pdf({ name: 'deck.ppt', type: '' }), [], uploads)).toEqual({});
+    expect(validatePitchFiles(pdf({ name: 'deck.docx', type: '' }), [], uploads)).toHaveProperty(
+      'pitch.deck',
+    );
+    expect(
+      validatePitchFiles(pdf({ name: 'deck.pdf', type: 'image/png' }), [], uploads),
+    ).toHaveProperty('pitch.deck');
+    expect(validatePitchFiles(pdf({ size: 10 * 1024 * 1024 + 1 }), [], uploads)).toHaveProperty(
+      'pitch.deck',
+    );
+  });
+
+  it('allows up to three optional image visuals', () => {
+    const image = { name: 'shot.png', size: 1000, type: 'image/png' };
+    expect(validatePitchFiles(pdf(), [image, image, image], uploads)).toEqual({});
+    expect(validatePitchFiles(pdf(), [image, image, image, image], uploads)).toHaveProperty(
+      'pitch.visuals',
+    );
+    expect(
+      validatePitchFiles(pdf(), [{ ...image, name: 'shot.gif', type: 'image/gif' }], uploads),
+    ).toHaveProperty('pitch.visuals');
+  });
+
+  it('reports an empty upload', () => {
+    expect(validateUpload(pdf({ size: 0 }), uploads.pitchDeck, 'Pitch deck', true)).toMatch(
+      /empty/,
+    );
   });
 });
 
@@ -139,18 +308,28 @@ describe('validateExtras', () => {
 
 describe('payment evidence', () => {
   const png = { name: 'proof.png', size: 200_000, type: 'image/png' };
+  const sender = { accountHolder: 'Demo Holder', provider: 'Demo Bank', accountLast4: '1234' };
 
-  it('requires a transaction ID and screenshot', () => {
-    expect(Object.keys(validatePayment('', null, evidence)).sort()).toEqual([
+  it('requires sender account details and a screenshot instead of a transaction ID', () => {
+    expect(
+      Object.keys(
+        validatePayment({ accountHolder: '', provider: '', accountLast4: '' }, null, evidence),
+      ).sort(),
+    ).toEqual([
       'payment.screenshot',
-      'payment.transactionId',
+      'payment.sender.accountHolder',
+      'payment.sender.accountLast4',
+      'payment.sender.provider',
     ]);
-    expect(validatePayment('DEMO-TXN-123456', png, evidence)).toEqual({});
+    expect(validatePayment(sender, png, evidence)).toEqual({});
   });
 
-  it('rejects malformed transaction IDs', () => {
-    expect(validatePayment('12', png, evidence)).toHaveProperty('payment.transactionId');
-    expect(validatePayment('abc def ghi', png, evidence)).toHaveProperty('payment.transactionId');
+  it('accepts exactly four digits of the paying account', () => {
+    for (const bad of ['123', '12345', '12a4', '1234567890123456']) {
+      expect(validatePayment({ ...sender, accountLast4: bad }, png, evidence)).toHaveProperty(
+        'payment.sender.accountLast4',
+      );
+    }
   });
 
   it('rejects disallowed types, oversized and empty files', () => {
@@ -161,6 +340,6 @@ describe('payment evidence', () => {
       validateImageFile({ ...png, size: 5 * 1024 * 1024 + 1 }, evidence, 'Screenshot', true),
     ).toMatch(/5 MB or smaller/);
     expect(validateImageFile({ ...png, size: 0 }, evidence, 'Screenshot', true)).toMatch(/empty/);
-    expect(validateImageFile(null, evidence, 'Student ID', false)).toBeNull();
+    expect(validateImageFile(null, evidence, 'Screenshot', false)).toBeNull();
   });
 });

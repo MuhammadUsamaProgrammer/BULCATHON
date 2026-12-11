@@ -1,6 +1,14 @@
-import type { Affiliation, Competition, PaymentSettings } from '../types';
+import type { Affiliation, Competition, PaymentSettings, UploadRule } from '../types';
+import { isSyntheticCnic, normalizeCnic, SYNTHETIC_CNIC_PREFIX } from './cnic';
 import { normalizeEmail, normalizePhone, type PersonIdentity, toIdentity } from './identity';
-import type { FileMeta, IndividualExtras, ParticipantDetails, TeamInput } from './types';
+import type {
+  FileMeta,
+  IndividualExtras,
+  ParticipantDetails,
+  RegistrationMode,
+  SenderAccountDetails,
+  TeamInput,
+} from './types';
 
 /** Field errors keyed by dotted path, e.g. `team.members.1.phone`. */
 export type FieldErrors = Record<string, string>;
@@ -36,19 +44,76 @@ export function validatePhoneField(value: string, label = 'WhatsApp number'): st
   return normalizePhone(value) ? null : PHONE_MESSAGE;
 }
 
+/** Options shared by identity checks. */
+export interface IdentityOptions {
+  /**
+   * Demo mode accepts only synthetic CNICs (prefix 00000), so a public mock
+   * never takes a real one.
+   */
+  demo: boolean;
+}
+
+/** CNIC: 13 digits, with or without dashes. A format check, not verification. */
+export function validateCnicField(
+  value: string,
+  label: string,
+  { demo }: IdentityOptions,
+): string | null {
+  if (!value.trim()) return `${label} is required for students from other universities.`;
+  const digits = normalizeCnic(value);
+  if (!digits) return `Enter ${label} as 13 digits, e.g. 12345-1234567-1 or 1234512345671.`;
+  if (demo && !isSyntheticCnic(digits)) {
+    return `This demo only accepts synthetic CNICs starting with ${SYNTHETIC_CNIC_PREFIX}. Never enter a real CNIC here — use the sample button.`;
+  }
+  return null;
+}
+
+/**
+ * Which personal fields apply. Competition entries need university details;
+ * a DJ Night ticket only needs contact details plus the fee-tier check (BULC
+ * enrollment number or outsider CNIC), and university is optional for outsiders.
+ */
+export function participantFieldsFor(mode: RegistrationMode, affiliation: Affiliation) {
+  const competition = mode === 'competition';
+  return {
+    university: competition ? 'required' : affiliation === 'outsider' ? 'optional' : 'fixed',
+    studyDetails: competition,
+    enrollmentNumber: affiliation === 'bulc',
+    cnic: affiliation === 'outsider',
+  } as const;
+}
+
 /** Step 2: the registrant's (or captain's) details. */
 export function validateParticipant(
+  mode: RegistrationMode,
   affiliation: Affiliation,
   participant: ParticipantDetails,
+  options: IdentityOptions,
 ): FieldErrors {
   const errors: FieldErrors = {};
+  const fields = participantFieldsFor(mode, affiliation);
   set(errors, 'participant.fullName', required(participant.fullName, 'Full name'));
   set(errors, 'participant.email', validateEmailField(participant.email));
   set(errors, 'participant.phone', validatePhoneField(participant.phone));
-  set(errors, 'participant.university', required(participant.university, 'University'));
-  set(errors, 'participant.department', required(participant.department, 'Department or program'));
-  set(errors, 'participant.semester', required(participant.semester, 'Semester', 20));
-  if (affiliation === 'bulc') {
+  set(
+    errors,
+    'participant.university',
+    fields.university === 'required'
+      ? required(participant.university, 'University')
+      : optional(participant.university, 'University'),
+  );
+  if (fields.studyDetails) {
+    set(
+      errors,
+      'participant.department',
+      required(participant.department, 'Department or program'),
+    );
+    set(errors, 'participant.semester', required(participant.semester, 'Semester', 20));
+  }
+  if (fields.cnic) {
+    set(errors, 'participant.cnic', validateCnicField(participant.cnic, 'CNIC', options));
+  }
+  if (fields.enrollmentNumber) {
     const enrollment = participant.enrollmentNumber.trim();
     if (!enrollment) {
       errors['participant.enrollmentNumber'] = 'Enrollment number is required for BULC students.';
@@ -79,6 +144,68 @@ export function validateImageFile(
   return null;
 }
 
+function extensionOf(name: string): string {
+  const dot = name.lastIndexOf('.');
+  return dot >= 0 ? name.slice(dot).toLowerCase() : '';
+}
+
+/**
+ * Checks a file against an upload rule. The extension must be allowed, and so
+ * must the browser-reported type when one is given (some systems report none
+ * for presentations).
+ */
+export function validateUpload(
+  file: FileMeta | null,
+  rule: UploadRule,
+  label: string,
+  isRequired: boolean,
+): string | null {
+  if (!file) return isRequired ? `${label} is required.` : null;
+  const typeOk = file.type === '' || rule.allowedMimeTypes.includes(file.type);
+  if (!rule.allowedExtensions.includes(extensionOf(file.name)) || !typeOk) {
+    return `${label} must be ${rule.label}.`;
+  }
+  if (file.size === 0) return `${label} appears to be empty.`;
+  if (file.size > rule.maxFileBytes) {
+    const limitMb = Math.round((rule.maxFileBytes / (1024 * 1024)) * 10) / 10;
+    return `${label} must be ${limitMb} MB or smaller.`;
+  }
+  return null;
+}
+
+/** Launchpad Live: a required pitch deck and up to `maxFiles` optional visuals. */
+export function validatePitchFiles(
+  deck: FileMeta | null,
+  visuals: FileMeta[],
+  uploads: { pitchDeck: UploadRule; productVisuals: UploadRule & { maxFiles: number } },
+): FieldErrors {
+  const errors: FieldErrors = {};
+  set(errors, 'pitch.deck', validateUpload(deck, uploads.pitchDeck, 'Pitch deck', true));
+  if (visuals.length > uploads.productVisuals.maxFiles) {
+    errors['pitch.visuals'] = `Add up to ${uploads.productVisuals.maxFiles} product visuals.`;
+  } else {
+    const firstError = visuals
+      .map((file) => validateUpload(file, uploads.productVisuals, `${file.name}`, false))
+      .find(Boolean);
+    if (firstError) errors['pitch.visuals'] = firstError;
+  }
+  return errors;
+}
+
+/** Optional http(s) link. */
+export function validateOptionalLink(value: string, label: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (trimmed.length > 300) return `${label} must be 300 characters or fewer.`;
+  try {
+    const url = new URL(trimmed);
+    if (url.protocol === 'https:' || url.protocol === 'http:') return null;
+  } catch {
+    // Fall through to the message below.
+  }
+  return `${label} must be a full web address starting with https://.`;
+}
+
 /**
  * Team members (excluding the captain) for team competitions: size bounds,
  * required fields per format and duplicate identities within the team,
@@ -88,15 +215,19 @@ export function validateTeam(
   competition: Competition,
   participant: ParticipantDetails,
   team: TeamInput,
+  options: IdentityOptions,
 ): FieldErrors {
   const errors: FieldErrors = {};
   if (competition.entry.kind !== 'team') return errors;
   const { minMembers, maxMembers, unitNoun } = competition.entry;
-  const isPubg = competition.extraFields.some((field) => field.key === 'inGameId');
-  const isPitch = competition.extraFields.some((field) => field.key === 'startupName');
+  const field = (key: string) => competition.extraFields.find((config) => config.key === key);
+  const inGameId = field('inGameId');
+  const isPubg = Boolean(inGameId);
   const unit = unitNoun[0]?.toUpperCase() + unitNoun.slice(1);
 
-  set(errors, 'team.teamName', required(team.teamName, `${unit} name`, 60));
+  if (field('teamName')) {
+    set(errors, 'team.teamName', required(team.teamName, `${unit} name`, 60));
+  }
 
   const size = team.members.length + 1;
   if (size < minMembers || size > maxMembers) {
@@ -106,19 +237,37 @@ export function validateTeam(
         : `A ${unitNoun} must have ${minMembers}–${maxMembers} members, including you.`;
   }
 
-  if (isPubg) {
+  const check = (value: string, label: string, required_: boolean | undefined, max: number) =>
+    required_ ? required(value, label, max) : optional(value, label, max);
+
+  if (inGameId) {
     set(
       errors,
       'team.captainInGameId',
-      required(team.captainInGameId, 'Your in-game name / ID', 40),
+      check(team.captainInGameId, 'Your in-game name / ID', inGameId.required, 40),
     );
   }
-  if (isPitch) {
-    set(errors, 'team.startupName', required(team.startupName, 'Startup or idea name', 80));
+  const startupName = field('startupName');
+  if (startupName) {
+    set(
+      errors,
+      'team.startupName',
+      check(team.startupName, 'Startup or idea name', startupName.required, 80),
+    );
+  }
+  const description = field('startupDescription');
+  if (description) {
     set(
       errors,
       'team.startupDescription',
-      required(team.startupDescription, 'Short description', MAX_LONG_TEXT),
+      check(team.startupDescription, 'Startup description', description.required, MAX_LONG_TEXT),
+    );
+  }
+  if (field('prototypeLink')) {
+    set(
+      errors,
+      'team.prototypeLink',
+      validateOptionalLink(team.prototypeLink, 'Prototype or demo link'),
     );
   }
 
@@ -128,8 +277,17 @@ export function validateTeam(
     set(errors, `${base}.name`, required(member.name, `${label} name`));
     set(errors, `${base}.phone`, validatePhoneField(member.phone, `${label} WhatsApp number`));
     set(errors, `${base}.university`, required(member.university, `${label} university`));
+    if (member.affiliation === 'outsider') {
+      set(errors, `${base}.cnic`, validateCnicField(member.cnic, `${label} CNIC`, options));
+    }
+    if (inGameId) {
+      set(
+        errors,
+        `${base}.inGameId`,
+        check(member.inGameId, `${label} in-game name / ID`, inGameId.required, 40),
+      );
+    }
     if (isPubg) {
-      set(errors, `${base}.inGameId`, required(member.inGameId, `${label} in-game name / ID`, 40));
       if (member.email.trim()) {
         set(errors, `${base}.email`, normalizeEmail(member.email) ? null : EMAIL_MESSAGE);
       }
@@ -156,6 +314,19 @@ export function validateTeam(
     }
     if (phoneTwin && !errors[`${base}.phone`]) {
       errors[`${base}.phone`] = `This number is already used by ${phoneTwin.label}.`;
+    }
+  });
+
+  // The same CNIC cannot belong to two people in one submission.
+  const cnics = [participant.cnic, ...team.members.map((member) => member.cnic)].map(
+    (value) => normalizeCnic(value) ?? '',
+  );
+  cnics.forEach((cnic, index) => {
+    if (index === 0 || !cnic) return;
+    const twin = cnics.slice(0, index).indexOf(cnic);
+    const path = `team.members.${index - 1}.cnic`;
+    if (twin >= 0 && !errors[path]) {
+      errors[path] = `This CNIC is already used by ${twin === 0 ? 'you' : `member ${twin + 1}`}.`;
     }
   });
 
@@ -186,18 +357,24 @@ export function validateExtras(
   return errors;
 }
 
-/** Step 6: manual payment evidence. */
+/** Step 6: who paid (sender account details) and the payment screenshot. */
 export function validatePayment(
-  transactionId: string,
+  sender: SenderAccountDetails,
   screenshot: FileMeta | null,
   settings: PaymentSettings['evidence'],
 ): FieldErrors {
   const errors: FieldErrors = {};
-  const id = transactionId.trim();
-  if (!id) {
-    errors['payment.transactionId'] = 'Transaction ID is required.';
-  } else if (!/^[A-Za-z0-9][A-Za-z0-9-]{5,39}$/.test(id)) {
-    errors['payment.transactionId'] = 'Use 6–40 letters, numbers or hyphens.';
+  set(
+    errors,
+    'payment.sender.accountHolder',
+    required(sender.accountHolder, 'Account holder name', 80),
+  );
+  set(errors, 'payment.sender.provider', required(sender.provider, 'Bank or wallet', 60));
+  const last4 = sender.accountLast4.trim();
+  if (!last4) {
+    errors['payment.sender.accountLast4'] = 'Last 4 digits of the paying account are required.';
+  } else if (!/^\d{4}$/.test(last4)) {
+    errors['payment.sender.accountLast4'] = 'Enter exactly 4 digits.';
   }
   set(
     errors,

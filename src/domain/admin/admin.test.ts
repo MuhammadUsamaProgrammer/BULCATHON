@@ -116,6 +116,7 @@ describe('exports', () => {
         phone: '+92 300 1111111',
         university: 'Uni, Lahore',
         department: 'CS',
+        cnic: '',
         semester: '5',
         enrollmentNumber: '',
       },

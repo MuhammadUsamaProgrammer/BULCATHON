@@ -12,6 +12,13 @@ export const PNG = {
   ),
 };
 
+/** A tiny synthetic PDF used as a pitch deck. */
+export const PDF = {
+  name: 'demo-deck.pdf',
+  mimeType: 'application/pdf',
+  buffer: Buffer.from('%PDF-1.4\n% synthetic demo deck\n%%EOF\n'),
+};
+
 export async function continueStep(page: Page, name = /^Continue/) {
   await page.getByRole('button', { name }).click();
 }
@@ -21,15 +28,12 @@ export async function expectStep(page: Page, title: string) {
 }
 
 /** Step 1 + 2: choose how the person attends and fill synthetic details. */
-export async function startRegistration(
-  page: Page,
-  entry: RegExp,
-  options: { socialAffiliation?: RegExp } = {},
-) {
-  await page.getByRole('radio', { name: entry }).check();
-  if (options.socialAffiliation) {
-    await page.getByRole('radio', { name: options.socialAffiliation }).check();
-  }
+/**
+ * Chooses the fee tier (intent comes from the URL: a competition entry by
+ * default, a DJ Night ticket with `?mode=dj-night`) and fills synthetic details.
+ */
+export async function startRegistration(page: Page, tier: RegExp) {
+  await page.getByRole('radio', { name: tier }).check();
   await continueStep(page);
   await expectStep(page, 'Personal details');
   await page.getByRole('button', { name: 'Fill synthetic sample details' }).click();
@@ -41,7 +45,7 @@ export async function payAndSubmit(page: Page): Promise<string> {
   await expectStep(page, 'Fee summary');
   await continueStep(page, /Continue to payment/);
   await expectStep(page, 'Payment');
-  await page.getByRole('button', { name: 'Use a synthetic ID' }).click();
+  await page.getByRole('button', { name: 'Use synthetic sender details' }).click();
   await page.setInputFiles('input[name="payment.screenshot"]', PNG);
   await page.getByRole('button', { name: 'Submit registration' }).click();
   await expectStep(page, 'You’re registered');

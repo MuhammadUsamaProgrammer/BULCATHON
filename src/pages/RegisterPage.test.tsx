@@ -28,7 +28,7 @@ async function fillPersonal(user: UserEvent) {
 
 async function pay(user: UserEvent) {
   await heading('Payment');
-  await user.click(screen.getByRole('button', { name: 'Use a synthetic ID' }));
+  await user.click(screen.getByRole('button', { name: 'Use synthetic sender details' }));
   await user.upload(screen.getByLabelText('Payment screenshot'), png());
   await user.click(screen.getByRole('button', { name: 'Submit registration' }));
 }
@@ -82,36 +82,60 @@ describe('registration wizard', { timeout: 20_000 }, () => {
     expect(emailEvents).toHaveLength(1);
   });
 
-  it('registers a standalone outsider social ticket and skips the competition step', async () => {
-    const { user, services } = setup('/register?mode=social');
+  it('sells an outsider a DJ Night ticket only, skipping competition and add-on steps', async () => {
+    const { user, services } = setup('/register?mode=dj-night');
     expect(await screen.findByRole('radio', { name: /DJ Night ticket only/ })).toBeChecked();
-    await user.click(screen.getByRole('radio', { name: /No, another university/ }));
+    await user.click(screen.getByRole('radio', { name: /^Student from another university/ }));
+    expect(screen.getByText('Rs 1,000')).toBeInTheDocument();
     await next(user);
     await heading('Personal details');
     expect(screen.queryByLabelText('Enrollment number')).not.toBeInTheDocument();
-    expect(screen.getByLabelText(/Student ID card/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Student ID/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Department or program')).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/University/)).toHaveAccessibleName(/^University\s*\(optional\)$/);
+    expect(screen.getByLabelText('CNIC number')).toBeInTheDocument();
     await fillPersonal(user);
 
-    await heading('DJ Night ticket');
-    expect(screen.getByText('Competition (not needed)')).toBeInTheDocument();
-    expect(screen.getByText(/Rs 1,000 per person/)).toBeInTheDocument();
-    await next(user);
     await heading('Fee summary');
+    expect(screen.getAllByText('Not needed')).toHaveLength(2);
     await next(user, /Continue to payment/);
     await pay(user);
     await heading('You’re registered');
     expect(screen.getByText('DJ Night ticket only')).toBeInTheDocument();
-    expect(services.store.getState().registrations[0]).toMatchObject({
-      mode: 'social_only',
-      competitionId: null,
+    const [ticket] = services.store.getState().registrations;
+    expect(ticket).toMatchObject({ mode: 'social_only', competitionId: null, team: null });
+    expect(ticket?.quote.total).toBe(1000);
+    expect(ticket?.participant).toMatchObject({ department: '', semester: '' });
+    expect(ticket?.participant.cnic).toMatch(/^00000\d{8}$/);
+    expect(ticket?.payment).toMatchObject({
+      sender: { provider: 'Demo Bank' },
+      transactionId: null,
     });
+  });
+
+  it('keeps the old DJ ticket link working', async () => {
+    setup('/register?mode=social');
+    expect(await screen.findByRole('radio', { name: /DJ Night ticket only/ })).toBeChecked();
+  });
+
+  it('asks outsiders for a CNIC and refuses a real-looking one in the demo', async () => {
+    const { user } = setup('/register?competition=ctf');
+    await chooseEntry(user, /^Student from another university/);
+    await user.click(screen.getByRole('button', { name: 'Fill synthetic sample details' }));
+    const cnic = screen.getByLabelText('CNIC number');
+    expect((cnic as HTMLInputElement).value).toMatch(/^00000-/);
+    await user.clear(cnic);
+    await user.type(cnic, '35202-1234567-1');
+    await next(user);
+    await waitFor(() => expect(cnic).toHaveFocus());
+    expect(cnic).toHaveAccessibleDescription(/only accepts synthetic CNICs/);
   });
 
   it('shows field errors and focuses the first invalid field', async () => {
     const { user } = setup('/register');
     await heading('Participant type');
     await next(user);
-    expect(await screen.findByText('Choose how you are attending.')).toBeInTheDocument();
+    expect(await screen.findByText('Choose where you study.')).toBeInTheDocument();
 
     await chooseEntry(user, /^Student from another university/);
     await next(user);
@@ -178,10 +202,14 @@ describe('registration wizard', { timeout: 20_000 }, () => {
     await heading('Payment');
 
     await user.click(screen.getByRole('button', { name: 'Submit registration' }));
-    expect(await screen.findByText('Transaction ID is required.')).toBeInTheDocument();
+    expect(await screen.findByText('Account holder name is required.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Last 4 digits of the paying account are required.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Transaction ID/)).not.toBeInTheDocument();
     expect(screen.getByText('Payment screenshot is required.')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Use a synthetic ID' }));
+    await user.click(screen.getByRole('button', { name: 'Use synthetic sender details' }));
     await user.upload(screen.getByLabelText('Payment screenshot'), png());
     expect(screen.getByText('payment.png')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Submit registration' }));
@@ -201,7 +229,7 @@ describe('registration wizard', { timeout: 20_000 }, () => {
     await next(user);
     await next(user, /Continue to payment/);
     await heading('Payment');
-    await user.click(screen.getByRole('button', { name: 'Use a synthetic ID' }));
+    await user.click(screen.getByRole('button', { name: 'Use synthetic sender details' }));
     const big = new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'big.png', { type: 'image/png' });
     await user.upload(screen.getByLabelText('Payment screenshot'), big);
     await user.click(screen.getByRole('button', { name: 'Submit registration' }));
@@ -221,7 +249,7 @@ describe('registration wizard', { timeout: 20_000 }, () => {
     await next(user);
     await next(user, /Continue to payment/);
     await heading('Payment');
-    await user.click(screen.getByRole('button', { name: 'Use a synthetic ID' }));
+    await user.click(screen.getByRole('button', { name: 'Use synthetic sender details' }));
     await user.upload(screen.getByLabelText('Payment screenshot'), png());
     const submit = screen.getByRole('button', { name: 'Submit registration' });
     await user.click(submit);
@@ -243,7 +271,7 @@ describe('registration wizard', { timeout: 20_000 }, () => {
     await heading('Payment');
 
     services.demo?.applyScenario('fee-change');
-    await user.click(screen.getByRole('button', { name: 'Use a synthetic ID' }));
+    await user.click(screen.getByRole('button', { name: 'Use synthetic sender details' }));
     await user.upload(screen.getByLabelText('Payment screenshot'), png());
     await user.click(screen.getByRole('button', { name: 'Submit registration' }));
 
@@ -268,12 +296,16 @@ describe('registration wizard', { timeout: 20_000 }, () => {
     await heading('Competition');
     expect(screen.getByText(/Exactly 4 members including you/)).toBeInTheDocument();
 
-    await user.type(screen.getByLabelText('Squad name'), 'Demo Squad');
-    await user.type(screen.getByLabelText('Your in-game name / ID'), 'Cap1');
+    expect(screen.queryByLabelText(/Squad name/)).not.toBeInTheDocument();
+    expect(screen.getByText(/identified by your name as captain/)).toBeInTheDocument();
+    expect(screen.queryByText(/seats left/i)).not.toBeInTheDocument();
+    // In-game names are optional: the captain and member 4 leave them blank.
     for (const n of [2, 3, 4]) {
       await user.type(screen.getByLabelText(`Member ${n} name`), `Player ${n}`);
       await user.type(screen.getByLabelText(`Member ${n} WhatsApp number`), `0300 99999${n}${n}`);
-      await user.type(screen.getByLabelText(`Member ${n} in-game name / ID`), `P${n}`);
+      if (n < 4) {
+        await user.type(screen.getByLabelText(new RegExp(`^Member ${n} in-game name`)), `P${n}`);
+      }
     }
     await next(user);
     await heading('DJ Night ticket');
@@ -288,7 +320,41 @@ describe('registration wizard', { timeout: 20_000 }, () => {
     await heading('You’re registered');
     const [entry] = services.store.getState().registrations;
     expect(entry?.team?.members).toHaveLength(3);
+    expect(entry?.team?.teamName).toBe('');
     expect(entry?.quote.total).toBe(1000);
+  });
+
+  it('requires a Launchpad Live pitch deck and records file metadata only', async () => {
+    const { user, services } = setup('/register?competition=launchpad-live');
+    await chooseEntry(user, /^BULC student/);
+    await fillPersonal(user);
+    await heading('Competition');
+    await user.type(screen.getByLabelText('Team name'), 'Demo Founders');
+    await user.type(
+      screen.getByLabelText('Short startup description'),
+      'Problem, solution, beneficiaries and impact.',
+    );
+    await next(user);
+    expect(await screen.findByText('Pitch deck is required.')).toBeInTheDocument();
+
+    await user.upload(
+      screen.getByLabelText('Pitch deck'),
+      new File([new Uint8Array(4096)], 'deck.pdf', { type: 'application/pdf' }),
+    );
+    await user.type(screen.getByLabelText(/Prototype or demo link/), 'https://example.com/demo');
+    await next(user);
+    await heading('DJ Night ticket');
+    await next(user);
+    await heading('Fee summary');
+    await next(user, /Continue to payment/);
+    await pay(user);
+    await heading('You’re registered');
+    const [entry] = services.store.getState().registrations;
+    expect(entry?.pitch).toEqual({
+      deck: { name: 'deck.pdf', size: 4096, type: 'application/pdf' },
+      visuals: [],
+    });
+    expect(entry?.team?.prototypeLink).toBe('https://example.com/demo');
   });
 
   it('replaces the wizard with a closed notice when registration is closed', async () => {

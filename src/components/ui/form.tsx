@@ -1,4 +1,4 @@
-import { ImagePlus, RefreshCw, Trash2 } from 'lucide-react';
+import { FilePlus2, FileText, ImagePlus, RefreshCw, Trash2 } from 'lucide-react';
 import {
   useEffect,
   useRef,
@@ -419,6 +419,131 @@ export function ImageFileField({
               className={cn('w-full border-dashed bg-surface', error && 'border-danger')}
             >
               Choose image
+            </Button>
+          )}
+        </div>
+      )}
+    </FieldShell>
+  );
+}
+
+function FileRow({
+  file,
+  label,
+  onReplace,
+  onRemove,
+}: {
+  file: File;
+  label: string;
+  onReplace?: () => void;
+  onRemove: () => void;
+}) {
+  return (
+    <div className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-control-border/60 bg-surface p-4 sm:flex-row sm:items-center">
+      <FileText aria-hidden className="size-6 shrink-0 text-primary" />
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-medium text-fg">{file.name}</p>
+        <p className="text-sm text-fg-subtle">
+          {formatBytes(file.size)} · {file.type || 'unknown type'}
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {onReplace && (
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={onReplace}
+            aria-label={`Replace ${label}`}
+            leadingIcon={<RefreshCw aria-hidden className="size-4" />}
+          >
+            Replace
+          </Button>
+        )}
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onRemove}
+          aria-label={`Remove ${label}`}
+          leadingIcon={<Trash2 aria-hidden className="size-4" />}
+        >
+          Remove
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Picker for one or more documents or images, listed by name and size. With
+ * `maxFiles` above 1 each pick adds a file until the limit. Files never leave
+ * the browser in Phase 1.
+ */
+export function FileField({
+  path,
+  label,
+  hint,
+  error,
+  optional,
+  files,
+  accept,
+  maxFiles = 1,
+  onChange,
+}: {
+  path: string;
+  label: string;
+  hint?: ReactNode;
+  error?: string;
+  optional?: boolean;
+  files: File[];
+  accept: string;
+  maxFiles?: number;
+  onChange: (files: File[]) => void;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const single = maxFiles === 1;
+  const lower = label.toLowerCase();
+  const canAdd = files.length < maxFiles;
+
+  return (
+    <FieldShell path={path} label={label} hint={hint} error={error} optional={optional}>
+      {(aria) => (
+        <div className="space-y-3">
+          <input
+            {...aria}
+            ref={inputRef}
+            type="file"
+            tabIndex={-1}
+            name={path}
+            accept={accept}
+            multiple={!single}
+            className="sr-only"
+            onChange={(event) => {
+              const picked = Array.from(event.target.files ?? []);
+              if (picked.length) {
+                onChange(single ? picked.slice(0, 1) : [...files, ...picked].slice(0, maxFiles));
+              }
+              event.target.value = '';
+            }}
+          />
+          {files.map((file, index) => (
+            <FileRow
+              key={`${file.name}-${index}`}
+              file={file}
+              label={single ? lower : `${file.name}`}
+              onReplace={single ? () => inputRef.current?.click() : undefined}
+              onRemove={() => onChange(files.filter((_, i) => i !== index))}
+            />
+          ))}
+          {canAdd && (
+            <Button
+              variant="secondary"
+              onClick={() => inputRef.current?.click()}
+              aria-describedby={aria['aria-describedby']}
+              data-file-trigger
+              leadingIcon={<FilePlus2 aria-hidden className="size-5" />}
+              className={cn('w-full border-dashed bg-surface', error && 'border-danger')}
+            >
+              {files.length ? `Add another ${lower.replace(/s$/, '')}` : `Choose ${lower}`}
             </Button>
           )}
         </div>

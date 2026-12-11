@@ -1,5 +1,6 @@
 import { AFFILIATION_LABELS } from '../feeDisplay';
 import type { RegistrationRecord, SocialEntitlement } from '../registration/types';
+import { paymentReference } from '../registration/sender';
 import { REGISTRATION_STATUS_LABELS } from '../registration/types';
 import type { Competition } from '../types';
 import { type CsvColumn, toCsv } from './csv';
@@ -32,8 +33,9 @@ const has = (competition: Competition | null, key: string) =>
 
 /**
  * Columns for an export. Each competition list includes only the fields that
- * competition collects. Payment screenshots and student ID images are never
- * exported; only the transaction ID needed for reconciliation is included.
+ * competition collects. Payment screenshots, pitch files and CNICs are never
+ * exported; payments are identified by sender details with the account masked
+ * (or the transaction ID on legacy records).
  */
 export function exportColumns(competition: Competition | null): CsvColumn<RegistrationRecord>[] {
   const columns: CsvColumn<RegistrationRecord>[] = [
@@ -62,12 +64,14 @@ export function exportColumns(competition: Competition | null): CsvColumn<Regist
 
   if (competition?.entry.kind === 'team') {
     const pubg = has(competition, 'inGameId');
-    const pitch = has(competition, 'startupName');
-    columns.push(
-      {
+    const pitch = has(competition, 'startupDescription');
+    if (has(competition, 'teamName')) {
+      columns.push({
         header: `${competition.entry.unitNoun === 'squad' ? 'Squad' : 'Team'} name`,
         value: (r) => r.team?.teamName,
-      },
+      });
+    }
+    columns.push(
       { header: 'Team size', value: (r) => (r.team ? r.team.members.length + 1 : 1) },
       {
         header: 'Other members (name | WhatsApp | university)',
@@ -80,7 +84,7 @@ export function exportColumns(competition: Competition | null): CsvColumn<Regist
         { header: 'Captain in-game ID', value: (r) => r.team?.captainInGameId },
         {
           header: 'Member in-game IDs',
-          value: (r) => r.team?.members.map((m) => m.inGameId).join('; '),
+          value: (r) => r.team?.members.map((m) => m.inGameId || '(none)').join('; '),
         },
       );
     } else {
@@ -93,6 +97,12 @@ export function exportColumns(competition: Competition | null): CsvColumn<Regist
       columns.push(
         { header: 'Startup / idea', value: (r) => r.team?.startupName },
         { header: 'Description', value: (r) => r.team?.startupDescription },
+        { header: 'Prototype link', value: (r) => r.team?.prototypeLink },
+        { header: 'Pitch deck file', value: (r) => r.pitch?.deck.name },
+        {
+          header: 'Product visuals',
+          value: (r) => r.pitch?.visuals.map((file) => file.name).join('; '),
+        },
       );
     }
   }
@@ -110,7 +120,8 @@ export function exportColumns(competition: Competition | null): CsvColumn<Regist
   columns.push(
     { header: 'DJ Night ticket', value: (r) => SOCIAL_LABELS[r.socialEntitlement] },
     { header: 'Amount (PKR)', value: (r) => r.quote.total },
-    { header: 'Transaction ID', value: (r) => r.payment.transactionId },
+    // Sender details only, with the account masked; CNICs are never exported.
+    { header: 'Paid from', value: (r) => paymentReference(r.payment) },
   );
   return columns;
 }

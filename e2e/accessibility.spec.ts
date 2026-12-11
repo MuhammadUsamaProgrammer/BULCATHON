@@ -43,6 +43,10 @@ test.describe('automated accessibility (axe, WCAG 2.1 A/AA)', () => {
     await continueStep(page);
     await expectStep(page, 'Competition');
     await page.getByRole('button', { name: 'Add a team member' }).click();
+    await page.getByRole('radio', { name: 'Another university' }).check();
+    await expect(page.getByLabel('Member 2 CNIC number')).toBeVisible();
+    await continueStep(page);
+    await expect(page.getByText('Pitch deck is required.')).toBeVisible();
     expect(await axeViolations(page)).toEqual([]);
   });
 
@@ -106,8 +110,8 @@ test.describe('keyboard and focus', () => {
   });
 
   test('the first wizard steps can be completed with the keyboard alone', async ({ page }) => {
-    await page.goto('/register?mode=social');
-    const bulc = page.getByRole('radio', { name: /Yes, BULC student/ });
+    await page.goto('/register?mode=dj-night');
+    const bulc = page.getByRole('radio', { name: /^BULC student/ });
     await bulc.focus();
     await page.keyboard.press('Space');
     await expect(bulc).toBeChecked();

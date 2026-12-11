@@ -164,14 +164,17 @@ Values that a spreadsheet could treat as a formula (starting with `=`, `+`, `-`,
 | Registration ID, Status, Submitted (PKT), Affiliation                                                              | All                                           |
 | Full name (Captain name for teams), Email, WhatsApp, University, Department / program, Semester, Enrollment number | All                                           |
 | Competition                                                                                                        | "All registrations" and social-ticket exports |
-| Team / Squad name, Team size, Other members (name, WhatsApp, university)                                           | Launchpad Live, PUBG Mobile                   |
+| Team name                                                                                                          | Launchpad Live                                |
+| Team size, Other members (name, WhatsApp, university)                                                              | Launchpad Live, PUBG Mobile                   |
 | Captain in-game ID, Member in-game IDs                                                                             | PUBG Mobile                                   |
-| Member emails, Startup / idea, Description                                                                         | Launchpad Live                                |
+| Member emails, Startup / idea, Description, Prototype link, Pitch deck file, Product visuals (file names only)     | Launchpad Live                                |
 | In-game handle                                                                                                     | Chess, Tekken, FIFA                           |
 | Prior MUN experience, Portfolio preference                                                                         | MUN                                           |
-| Social ticket, Amount (PKR), Transaction ID                                                                        | All                                           |
+| DJ Night ticket, Amount (PKR), Paid from (bank or wallet, last 4 digits masked, account holder)                    | All                                           |
 
-Payment screenshots and student ID images are never exported.
+Payment screenshots, pitch files and CNIC numbers are never exported. Legacy
+records made before the sender-details change show their transaction ID in
+"Paid from".
 
 ## Demo data and privacy
 

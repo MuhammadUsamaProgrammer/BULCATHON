@@ -3,14 +3,8 @@ import { Button } from '@/components/ui/Button';
 import { ImageFileField, TextField } from '@/components/ui/form';
 import { Notice } from '@/components/ui/Notice';
 import { formatPKR } from '@/domain/money';
+import type { SenderAccountDetails } from '@/domain/registration/types';
 import type { StepProps } from './types';
-
-function demoTransactionId(): string {
-  const digits = Array.from(crypto.getRandomValues(new Uint8Array(6)), (byte) => byte % 10).join(
-    '',
-  );
-  return `DEMO-TXN-${digits}`;
-}
 
 /**
  * Phase 1 mock payment screen. Real account details are rendered only when
@@ -32,6 +26,8 @@ export function PaymentStep({
 }) {
   const { methods, evidence, refundPolicy } = content.payment;
   const maxMb = Math.round((evidence.maxFileBytes / (1024 * 1024)) * 10) / 10;
+  const setSender = (field: keyof SenderAccountDetails) => (value: string) =>
+    dispatch({ type: 'setSender', field, value });
 
   return (
     <div className="space-y-6">
@@ -77,28 +73,60 @@ export function PaymentStep({
         </p>
       </section>
 
-      <div className="space-y-5">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:gap-3">
-          <TextField
-            path="payment.transactionId"
-            label="Transaction ID"
-            value={draft.transactionId}
-            onValueChange={(value) => dispatch({ type: 'setTransactionId', value })}
-            error={errors['payment.transactionId']}
-            hint="6–40 letters, numbers or hyphens."
-            autoComplete="off"
-            className="min-w-0 flex-1"
-          />
+      <section aria-labelledby="sender-heading" className="space-y-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3 id="sender-heading" className="font-semibold text-fg">
+              Sender account details
+            </h3>
+            <p className="mt-1 text-sm text-fg-muted">
+              The account <strong className="text-fg">you paid from</strong>, so organizers can
+              match your payment. Never share passwords, PINs, OTPs or card numbers.
+            </p>
+          </div>
           <Button
             variant="ghost"
             size="sm"
-            className="self-start sm:mb-6 sm:self-auto"
-            onClick={() => dispatch({ type: 'setTransactionId', value: demoTransactionId() })}
+            onClick={() => dispatch({ type: 'fillSampleSender' })}
             leadingIcon={<Wand2 aria-hidden className="size-4" />}
           >
-            Use a synthetic ID
+            Use synthetic sender details
           </Button>
         </div>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <TextField
+            path="payment.sender.accountHolder"
+            label="Account holder name"
+            autoComplete="off"
+            value={draft.sender.accountHolder}
+            onValueChange={setSender('accountHolder')}
+            error={errors['payment.sender.accountHolder']}
+            hint="As shown on the paying account."
+          />
+          <TextField
+            path="payment.sender.provider"
+            label="Bank or wallet"
+            autoComplete="off"
+            value={draft.sender.provider}
+            onValueChange={setSender('provider')}
+            error={errors['payment.sender.provider']}
+            hint="e.g. your bank's name, JazzCash or Easypaisa."
+          />
+          <TextField
+            path="payment.sender.accountLast4"
+            label="Last 4 digits of the paying account"
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={4}
+            value={draft.sender.accountLast4}
+            onValueChange={setSender('accountLast4')}
+            error={errors['payment.sender.accountLast4']}
+            hint="Of the account or wallet number you paid from. Only these 4 digits are needed."
+          />
+        </div>
+      </section>
+
+      <div className="space-y-5">
         <ImageFileField
           path="payment.screenshot"
           label="Payment screenshot"

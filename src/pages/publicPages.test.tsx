@@ -131,7 +131,7 @@ describe('Home page', () => {
     expect(within(dj).getAllByText('Included')).toHaveLength(2);
     expect(within(dj).getByRole('link', { name: /Buy DJ Night Ticket/ })).toHaveAttribute(
       'href',
-      '/register?mode=social',
+      '/register?mode=dj-night',
     );
     expect(within(dj).getByRole('link', { name: /Explore DJ Night/ })).toHaveAttribute(
       'href',
@@ -220,7 +220,7 @@ describe('DJ Night page', () => {
     ]);
     expect(
       within(tickets).getByRole('link', { name: 'Buy DJ Night ticket, Outsiders, Rs 1,000' }),
-    ).toHaveAttribute('href', '/register?mode=social');
+    ).toHaveAttribute('href', '/register?mode=dj-night');
     const included = within(tickets)
       .getByRole('heading', { name: /Already included/ })
       .closest('section') as HTMLElement;

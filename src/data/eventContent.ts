@@ -555,7 +555,7 @@ const competitions: Competition[] = [
       {
         key: 'startupName',
         label: 'Startup or idea name',
-        required: true,
+        required: false,
         pendingConfirmation: false,
       },
       {
@@ -564,6 +564,19 @@ const competitions: Competition[] = [
         required: true,
         pendingConfirmation: false,
         helpText: 'Cover the problem, your solution, the beneficiaries and the expected impact.',
+      },
+      { key: 'pitchDeck', label: 'Pitch deck', required: true, pendingConfirmation: false },
+      {
+        key: 'prototypeLink',
+        label: 'Prototype or demo link',
+        required: false,
+        pendingConfirmation: false,
+      },
+      {
+        key: 'productVisuals',
+        label: 'Product visuals',
+        required: false,
+        pendingConfirmation: false,
       },
     ],
     registrationOpen: true,
@@ -869,16 +882,16 @@ const competitions: Competition[] = [
         },
       ],
     },
-    // Squad name and in-game IDs are revised in U4 (squads are identified by the
-    // captain's name in the 10 Dec brief).
+    // Squads are identified by the captain's name (10 Dec brief), so there is no
+    // squad name. In-game names are kept as an optional convenience.
     featured: null,
     extraFields: [
-      { key: 'teamName', label: 'Squad name', required: true, pendingConfirmation: false },
       {
         key: 'inGameId',
         label: 'In-game name / ID',
-        required: true,
+        required: false,
         pendingConfirmation: false,
+        helpText: 'Optional. Helps organizers set up matches.',
       },
     ],
     registrationOpen: true,
@@ -1110,6 +1123,26 @@ export const eventContent: EventContent = {
     liveRegistrationEnabled: false,
     // Fees are unchanged by the 10 Dec brief, so existing quotes stay valid.
     configVersion: 1,
+    // Proposed limits (open question V8). Production validates again on the server.
+    uploads: {
+      pitchDeck: {
+        allowedExtensions: ['.pdf', '.ppt', '.pptx'],
+        allowedMimeTypes: [
+          'application/pdf',
+          'application/vnd.ms-powerpoint',
+          'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        ],
+        maxFileBytes: 10 * 1024 * 1024,
+        label: 'PDF, PPT or PPTX',
+      },
+      productVisuals: {
+        allowedExtensions: ['.jpg', '.jpeg', '.png', '.webp'],
+        allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
+        maxFileBytes: 5 * 1024 * 1024,
+        maxFiles: 3,
+        label: 'JPEG, PNG or WebP',
+      },
+    },
   },
   payment: {
     methods: [],

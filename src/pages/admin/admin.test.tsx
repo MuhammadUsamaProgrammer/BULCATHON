@@ -38,9 +38,13 @@ async function submitCtf(services: MockServices) {
         email: 'gate.tester@example.com',
         phone: '0345 6781234',
       }),
-      transactionId: 'DEMO-TXN-424242',
+      sender: { accountHolder: 'Demo Holder', provider: 'Demo Bank', accountLast4: '4242' },
     },
-    { studentId: null, screenshot: { name: 'proof.png', size: 1000, type: 'image/png' } },
+    {
+      screenshot: { name: 'proof.png', size: 1000, type: 'image/png' },
+      pitchDeck: null,
+      productVisuals: [],
+    },
     { total: quote.quote.total, configVersion: quote.quote.configVersion },
   );
   const result = await services.registration.submitRegistration(request, 'gate-key');
@@ -80,7 +84,8 @@ describe('admin demo', () => {
 
     await user.click(within(row).getByRole('link', { name: id }));
     expect(await screen.findByRole('heading', { level: 1, name: id })).toBeInTheDocument();
-    expect(screen.getByText('DEMO-TXN-424242')).toBeInTheDocument();
+    expect(screen.getByText('•••• 4242')).toBeInTheDocument();
+    expect(screen.queryByText(/Transaction ID/)).not.toBeInTheDocument();
     expect(
       screen.getByText(/screenshots never leave the registrant’s browser/),
     ).toBeInTheDocument();

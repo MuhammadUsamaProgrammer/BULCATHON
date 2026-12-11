@@ -412,6 +412,28 @@ export function validateEventContent(content: EventContent): ContentIssue[] {
       message: 'Live registration cannot be enabled without approved payment methods.',
     });
   }
+  const { pitchDeck, productVisuals } = registration.uploads;
+  for (const [key, rule] of [
+    ['pitchDeck', pitchDeck],
+    ['productVisuals', productVisuals],
+  ] as const) {
+    const path = `registration.uploads.${key}`;
+    if (!isPositiveInteger(rule.maxFileBytes)) {
+      issues.push({ path, message: 'Maximum file size must be positive.' });
+    }
+    if (rule.allowedExtensions.length === 0 || rule.allowedMimeTypes.length === 0) {
+      issues.push({ path, message: 'At least one file type must be allowed.' });
+    }
+    if (rule.allowedExtensions.some((ext) => !/^\.[a-z0-9]+$/.test(ext))) {
+      issues.push({ path, message: 'Extensions must be lower case and start with a dot.' });
+    }
+  }
+  if (!isPositiveInteger(productVisuals.maxFiles)) {
+    issues.push({
+      path: 'registration.uploads.productVisuals.maxFiles',
+      message: 'Maximum number of visuals must be positive.',
+    });
+  }
   if (!isPositiveInteger(payment.evidence.maxFileBytes)) {
     issues.push({
       path: 'payment.evidence.maxFileBytes',

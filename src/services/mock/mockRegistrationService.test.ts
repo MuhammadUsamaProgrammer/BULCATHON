@@ -20,7 +20,7 @@ function draft(overrides: Partial<RegistrationDraft> = {}): RegistrationDraft {
     affiliation: 'bulc',
     competitionId: 'ctf',
     participant: participant(),
-    transactionId: 'DEMO-TXN-123456',
+    sender: { accountHolder: 'Demo Holder', provider: 'Demo Bank', accountLast4: '4242' },
     ...overrides,
   };
 }
@@ -38,7 +38,7 @@ function request(services: MockServices, d: RegistrationDraft): RegistrationRequ
   return buildRegistrationRequest(
     content,
     d,
-    { studentId: null, screenshot },
+    { screenshot, pitchDeck: null, productVisuals: [] },
     { total: quote.quote.total, configVersion: quote.quote.configVersion },
   );
 }
@@ -99,7 +99,10 @@ describe('mock registration service', () => {
     );
     expect(services.store.getState().registrations).toHaveLength(1);
 
-    const changed = { ...req, payment: { ...req.payment, transactionId: 'DEMO-TXN-999999' } };
+    const changed = {
+      ...req,
+      payment: { ...req.payment, sender: { ...req.payment.sender, accountLast4: '9999' } },
+    };
     expect(await services.registration.submitRegistration(changed, 'key-1')).toMatchObject({
       ok: false,
       error: { code: 'conflict' },
@@ -206,17 +209,20 @@ describe('mock registration service', () => {
     expect(services.store.getState().registrations).toHaveLength(1);
   });
 
-  it('blocks paid submissions missing a transaction ID or screenshot', async () => {
+  it('blocks paid submissions missing sender details or a screenshot', async () => {
     const services = createMockServices();
-    const req = request(services, draft({ transactionId: '' }));
+    const req = request(
+      services,
+      draft({ sender: { accountHolder: 'Demo Holder', provider: 'Demo Bank', accountLast4: '' } }),
+    );
     const noScreenshot = {
       ...req,
-      payment: { transactionId: 'DEMO-TXN-123456', screenshot: null },
+      payment: { sender: req.payment.sender, screenshot: null },
     } as unknown as RegistrationRequest;
     const missingId = await services.registration.submitRegistration(req, 'a');
     expect(missingId).toMatchObject({ ok: false, error: { code: 'validation' } });
     expect(missingId.ok ? {} : missingId.error.fieldErrors).toHaveProperty([
-      'payment.transactionId',
+      'payment.sender.accountLast4',
     ]);
     const missingShot = await services.registration.submitRegistration(noScreenshot, 'b');
     expect(missingShot.ok ? {} : missingShot.error.fieldErrors).toHaveProperty([
@@ -227,12 +233,15 @@ describe('mock registration service', () => {
   it('rejects hidden incompatible fields', async () => {
     const services = createMockServices();
     const req = request(services, draft());
-    const tampered: RegistrationRequest = { ...req, studentIdFile: screenshot };
+    const tampered: RegistrationRequest = {
+      ...req,
+      participant: { ...req.participant, cnic: '0000012345671' },
+    };
     expect(await services.registration.submitRegistration(tampered, 'k')).toMatchObject({
       ok: false,
       error: {
         code: 'validation',
-        details: ['Student ID uploads apply only to students from other universities.'],
+        details: ['A CNIC is asked only from students of other universities.'],
       },
     });
   });
@@ -265,13 +274,23 @@ describe('mock registration service', () => {
     const d = draft({
       competitionId: 'launchpad-live',
       team: team(1, {
-        members: [member(2, { affiliation: 'outsider', university: 'Other University' })],
+        members: [
+          member(2, {
+            affiliation: 'outsider',
+            university: 'Other University',
+            cnic: '00000-1234567-2',
+          }),
+        ],
       }),
     });
     const req = buildRegistrationRequest(
       content,
       d,
-      { studentId: null, screenshot },
+      {
+        screenshot,
+        pitchDeck: { name: 'deck.pdf', size: 1000, type: 'application/pdf' },
+        productVisuals: [],
+      },
       { total: 1000, configVersion: 1 },
     );
     expect(await services.registration.submitRegistration(req, 'k')).toMatchObject({

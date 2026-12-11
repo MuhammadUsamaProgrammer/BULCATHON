@@ -20,7 +20,7 @@ async function submitCtf(
     affiliation: 'bulc' as const,
     competitionId: 'ctf' as const,
     participant: participant({ email, phone }),
-    transactionId: 'DEMO-TXN-777777',
+    sender: { accountHolder: 'Demo Holder', provider: 'Demo Bank', accountLast4: '7777' },
   };
   const quote = quoteRegistration(content, {
     mode: 'competition',
@@ -32,7 +32,7 @@ async function submitCtf(
   const request = buildRegistrationRequest(
     content,
     draft,
-    { studentId: null, screenshot },
+    { screenshot, pitchDeck: null, productVisuals: [] },
     {
       total: quote.quote.total,
       configVersion: quote.quote.configVersion,
@@ -150,7 +150,7 @@ describe('mock admin service', () => {
     expect(ctf.data.csv).not.toMatch(/demo-payment\.png|screenshot/i);
 
     const pubg = await services.admin.exportRegistrations('pubg-mobile');
-    expect(pubg.ok && pubg.data.csv).toContain('DemoPlayer5; DemoPlayer6; DemoPlayer7');
+    expect(pubg.ok && pubg.data.csv).toContain('DemoPlayer5; DemoPlayer6; (none)');
     const social = await services.admin.exportRegistrations('social');
     expect(social.ok && social.data.rowCount).toBe(1);
   });

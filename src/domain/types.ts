@@ -210,6 +210,9 @@ export type ExtraFieldKey =
   | 'teamName'
   | 'startupName'
   | 'startupDescription'
+  | 'pitchDeck'
+  | 'productVisuals'
+  | 'prototypeLink'
   | 'inGameId';
 
 export interface ExtraFieldConfig {
@@ -421,6 +424,20 @@ export interface RegistrationSettings {
   liveRegistrationEnabled: boolean;
   /** Bumped whenever fees or registration rules change. */
   configVersion: number;
+  /** Launchpad Live upload limits (proposed; organizers to confirm, open question V8). */
+  uploads: {
+    pitchDeck: UploadRule;
+    productVisuals: UploadRule & { maxFiles: number };
+  };
+}
+
+export interface UploadRule {
+  /** Lower-case extensions including the dot, e.g. `.pdf`. */
+  allowedExtensions: string[];
+  allowedMimeTypes: string[];
+  maxFileBytes: number;
+  /** Human-readable list for hints, e.g. "PDF, PPT or PPTX". */
+  label: string;
 }
 
 export type PaymentMethodKind = 'bank' | 'jazzcash' | 'easypaisa';

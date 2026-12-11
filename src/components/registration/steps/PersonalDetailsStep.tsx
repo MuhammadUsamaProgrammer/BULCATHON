@@ -1,20 +1,16 @@
 import { Wand2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { ImageFileField, TextField } from '@/components/ui/form';
+import { TextField } from '@/components/ui/form';
+import { SYNTHETIC_CNIC_PREFIX } from '@/domain/registration/cnic';
+import { isDemoRegistration } from '@/domain/registration/request';
 import type { ParticipantDetails } from '@/domain/registration/types';
+import { participantFieldsFor } from '@/domain/registration/validation';
 import type { StepProps } from './types';
 
-export function PersonalDetailsStep({
-  content,
-  draft,
-  errors,
-  dispatch,
-  studentIdFile,
-  onStudentIdFileChange,
-}: StepProps & {
-  studentIdFile: File | null;
-  onStudentIdFileChange: (file: File | null) => void;
-}) {
+export function PersonalDetailsStep({ content, draft, errors, dispatch }: StepProps) {
+  if (!draft.mode || !draft.affiliation) return null;
+  const fields = participantFieldsFor(draft.mode, draft.affiliation);
+  const demo = isDemoRegistration(content);
   const isTeam =
     draft.mode === 'competition' &&
     content.competitions.find((c) => c.id === draft.competitionId)?.entry.kind === 'team';
@@ -28,7 +24,9 @@ export function PersonalDetailsStep({
         <p className="text-fg-muted">
           {isTeam
             ? 'As team captain, enter your own details. You count as one team member.'
-            : 'Tell us about yourself.'}
+            : draft.mode === 'social_only'
+              ? 'A DJ Night ticket only needs your contact details and an ID check.'
+              : 'Tell us about yourself.'}
         </p>
         <Button
           size="sm"
@@ -72,52 +70,63 @@ export function PersonalDetailsStep({
           error={errors['participant.phone']}
           hint="e.g. 0300 1234567 or +92 300 1234567"
         />
-        <TextField
-          path="participant.university"
-          label="University"
-          autoComplete="organization"
-          value={p.university}
-          onValueChange={set('university')}
-          error={errors['participant.university']}
-          className="sm:col-span-2"
-        />
-        <TextField
-          path="participant.department"
-          label="Department or program"
-          value={p.department}
-          onValueChange={set('department')}
-          error={errors['participant.department']}
-        />
-        <TextField
-          path="participant.semester"
-          label="Semester"
-          value={p.semester}
-          onValueChange={set('semester')}
-          error={errors['participant.semester']}
-        />
-        {draft.affiliation === 'bulc' && (
+        {fields.university !== 'fixed' && (
+          <TextField
+            path="participant.university"
+            label="University"
+            autoComplete="organization"
+            optional={fields.university === 'optional'}
+            value={p.university}
+            onValueChange={set('university')}
+            error={errors['participant.university']}
+            className="sm:col-span-2"
+          />
+        )}
+        {fields.studyDetails && (
+          <>
+            <TextField
+              path="participant.department"
+              label="Department or program"
+              value={p.department}
+              onValueChange={set('department')}
+              error={errors['participant.department']}
+            />
+            <TextField
+              path="participant.semester"
+              label="Semester"
+              value={p.semester}
+              onValueChange={set('semester')}
+              error={errors['participant.semester']}
+            />
+          </>
+        )}
+        {fields.enrollmentNumber && (
           <TextField
             path="participant.enrollmentNumber"
             label="Enrollment number"
             value={p.enrollmentNumber}
             onValueChange={set('enrollmentNumber')}
             error={errors['participant.enrollmentNumber']}
+            hint="Confirms the BULC student fee."
+          />
+        )}
+        {fields.cnic && (
+          <TextField
+            path="participant.cnic"
+            label="CNIC number"
+            inputMode="numeric"
+            autoComplete="off"
+            value={p.cnic}
+            onValueChange={set('cnic')}
+            error={errors['participant.cnic']}
+            hint={
+              demo
+                ? `13 digits, with or without dashes. This demo only accepts synthetic numbers starting with ${SYNTHETIC_CNIC_PREFIX}; never enter a real CNIC. Use the sample button.`
+                : '13 digits, with or without dashes, e.g. 12345-1234567-1. Only the number is needed, never a photo of the card.'
+            }
           />
         )}
       </div>
-
-      {draft.affiliation === 'outsider' && (
-        <ImageFileField
-          path="participant.studentIdFile"
-          label="Student ID card"
-          optional
-          accept={content.payment.evidence.allowedMimeTypes.join(',')}
-          file={studentIdFile}
-          onChange={onStudentIdFileChange}
-          error={errors['participant.studentIdFile']}
-          hint="Optional until organizers confirm whether it is needed. JPEG, PNG or WebP. In this demo the image stays on your device."
-        />
-      )}
     </div>
   );
 }

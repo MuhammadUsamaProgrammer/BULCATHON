@@ -15,7 +15,9 @@ export function RegisterPage() {
   const [searchParams] = useSearchParams();
   // Query values are validated; unknown values fall back to no preselection.
   const preselected = findCompetitionBySlug(content, searchParams.get('competition'));
-  const preselectSocial = searchParams.get('mode') === 'social';
+  // `mode=dj-night` opens a DJ Night ticket; `mode=social` is kept as an alias for old links.
+  const mode = searchParams.get('mode');
+  const preselectSocial = mode === 'dj-night' || mode === 'social';
   const wizardKey = `${preselected?.id ?? ''}|${preselectSocial}`;
 
   return (
