@@ -204,15 +204,20 @@ decisions, **not** a formal university or legal approval, so both documents are
 | D15 | DJ Night pricing unchanged; verified registrations only; passes non-transferable; timings announced later; no duplicate entitlements.                                                                                               | L15 (part)     |
 | D16 | Photography with advance notice and opt-out; participants keep their IP; submissions used for evaluation only; disqualification for misconduct; liability limited only as the law allows.                                           | L16            |
 
-**Conflict flagged:** D10 brings back the transaction ID that reviewer item F12
-(and V32) removed. D10 is the later, explicit decision, so the form now asks for
-the transaction ID again and F12/V32 are superseded. D14 supersedes V38: a
-code that would make a paid registration free is refused instead of blocking
-checkout.
+**D10 supersedes F12 (owner confirmed, 12 Dec 2026):** the transaction ID is
+required again; F12 and V32 are superseded. D14 supersedes V38: a code that
+would make a paid registration free is refused instead of blocking checkout.
+
+**Launch decisions (owner, 12 Dec 2026):** discount codes stay disabled for now;
+Launchpad Live stays closed until pitch deck uploads work; free sessions stay
+unavailable until official session details are provided; live registration
+refuses every option affected by unresolved mixed-team pricing or DJ Night
+coverage (V5), on the server and in the form; refunds for competitions the
+organizers cancel are handled manually by the organizing committee (resolves
+L17, no timeline stated).
 
 Still open on the legal pages: **V5** (mixed-team fees and whether a team's
-included DJ Night ticket covers every member) and **L17** (how and when refunds
-are paid when the organizers cancel a competition).
+included DJ Night ticket covers every member).
 
 The payment account (V2) was confirmed by the owner on 12 Dec 2026: bank
 transfer to Allied Bank (ABL), account title MUHAMMAD SHAH ZAMAN, PKR. It is

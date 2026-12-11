@@ -1717,6 +1717,8 @@ const fail = (code, message) => ({
 	code,
 	message
 });
+/** Shown when live registration refuses an option whose DJ Night coverage is unresolved (V5). */
+const COVERAGE_BLOCKED_MESSAGE = "Registration for this option is not open yet: the organizers have not confirmed whether the included DJ Night ticket covers every team member.";
 const COVERAGE_NOTICE = "Whether the included DJ Night ticket covers every team member has not been confirmed by the organizers yet.";
 /**
 * Calculates the amount due for one registration from canonical config.
@@ -1953,6 +1955,16 @@ function evaluateSubmission(request, state) {
 	const competitionName = (id) => content.competitions.find((c) => c.id === id)?.name ?? "a competition";
 	if (!content.registration.liveRegistrationEnabled) throw httpError("closed", "Registration has not opened yet.");
 	if (request.competitionId && LIVE_UNSUPPORTED_COMPETITIONS.includes(request.competitionId)) throw httpError("closed", LIVE_UNSUPPORTED_MESSAGE);
+	const quoted = quoteRegistration(content, {
+		mode: request.mode,
+		affiliation: request.affiliation,
+		competitionId: request.competitionId,
+		socialAddOn: request.socialAddOn,
+		memberAffiliations: request.team?.members.map((member) => member.affiliation)
+	});
+	if (!quoted.ok) throw httpError("policy_unresolved", quoted.message);
+	const quote = quoted.quote;
+	if (quote.requiresPolicyApproval) throw httpError("policy_unresolved", COVERAGE_BLOCKED_MESSAGE);
 	const validation = validateRegistrationRequest(content, request);
 	if (validation.problems.length || Object.keys(validation.fieldErrors).length) throw httpError("validation", "Some details need attention before you can submit.", {
 		details: validation.problems,
@@ -1968,15 +1980,6 @@ function evaluateSubmission(request, state) {
 		if (!status.open) throw httpError("closed", status.message);
 	}
 	if (request.couponCode) throw httpError("coupon_invalid", "Discount codes are not available yet. The code has been removed from your total.");
-	const quoted = quoteRegistration(content, {
-		mode: request.mode,
-		affiliation: request.affiliation,
-		competitionId: request.competitionId,
-		socialAddOn: request.socialAddOn,
-		memberAffiliations: request.team?.members.map((member) => member.affiliation)
-	});
-	if (!quoted.ok) throw httpError("policy_unresolved", quoted.message);
-	const quote = quoted.quote;
 	if (quote.total === 0 && !content.registration.allowZeroPayable) throw httpError("policy_unresolved", ZERO_PAYABLE_MESSAGE);
 	if (quote.total !== request.acknowledgedQuote.total || quote.configVersion !== request.acknowledgedQuote.configVersion) throw httpError("quote_changed", "The fee changed while you were registering. Please review the updated amount.");
 	if (state.transactionUsed) throw httpError("duplicate", "This transaction ID has already been used for another registration. Each payment can be used for one registration only.", { fieldErrors: { "payment.sender.transactionId": "This transaction ID has already been used." } });
@@ -2574,6 +2577,16 @@ async function checkConflicts(request, ctx) {
 	});
 	return okResponse([...new Set(conflicts.map((c) => describeConflict(c, name)))]);
 }
+const SYSTEM_CHECK_PNG = new Uint8Array([
+	137,
+	80,
+	78,
+	71,
+	13,
+	10,
+	26,
+	10
+]);
 async function health(ctx) {
 	const checks = {};
 	try {
@@ -2583,9 +2596,10 @@ async function health(ctx) {
 		checks.firestore = `failed: ${error.message.slice(0, 120)}`;
 	}
 	try {
-		await driveFolderId(ctx.config, ctx.db, "screenshots");
+		const folder = await driveFolderId(ctx.config, ctx.db, "screenshots");
 		await driveFolderId(ctx.config, ctx.db, "submissions");
-		checks.drive = "ok";
+		const fileId = await uploadDriveFile(ctx.config, folder, "system-check-delete-me.png", "image/png", SYSTEM_CHECK_PNG);
+		checks.drive = await deleteDriveFile(ctx.config, fileId) ? "ok (test upload and delete)" : "upload ok, but the test file could not be deleted";
 	} catch (error) {
 		checks.drive = `failed: ${error.message.slice(0, 120)}`;
 	}

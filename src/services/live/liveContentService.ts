@@ -48,7 +48,11 @@ export function createLiveContentService(): LiveContentService {
           ...merged,
           registration: {
             ...merged.registration,
-            liveRegistrationEnabled: result.data.liveEnabled,
+            // The live site never runs the demo form: until the organizers
+            // switch submissions on, registration simply shows as closed, so
+            // nobody sees the payment account or pays before it opens.
+            liveRegistrationEnabled: true,
+            globalOpen: merged.registration.globalOpen && result.data.liveEnabled === true,
           },
         },
         soldOut: new Set(result.data.soldOut),

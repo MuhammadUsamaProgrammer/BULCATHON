@@ -75,6 +75,51 @@ describe('live submission checks', () => {
     expect(errorOf(() => evaluateSubmission(request, base))?.code).toBe('closed');
   });
 
+  it('refuses options whose DJ Night coverage is unresolved (V5)', async () => {
+    const { quoteRegistration } = await import('@/domain/registration/fees');
+    const { member, participant } = await import('@/tests/registrationFactory');
+    const quoted = quoteRegistration(content, {
+      mode: 'competition',
+      affiliation: 'outsider',
+      competitionId: 'pubg-mobile',
+      socialAddOn: false,
+      memberAffiliations: ['outsider', 'outsider', 'outsider'],
+    });
+    if (!quoted.ok) throw new Error(quoted.message);
+    expect(quoted.quote.requiresPolicyApproval).toBe(true);
+    const request = {
+      ...ctfRequest(content),
+      affiliation: 'outsider' as const,
+      competitionId: 'pubg-mobile' as const,
+      participant: participant({
+        university: 'Another University',
+        department: '',
+        semester: '',
+        enrollmentNumber: '',
+        cnic: '3520212345671',
+      }),
+      team: {
+        teamName: '',
+        captainInGameId: '',
+        startupName: '',
+        startupDescription: '',
+        prototypeLink: '',
+        members: [2, 3, 4].map((n) =>
+          member(n, {
+            affiliation: 'outsider',
+            university: 'Another University',
+            cnic: `352021234567${n}`,
+          }),
+        ),
+      },
+      acknowledgedQuote: { total: quoted.quote.total, configVersion: quoted.quote.configVersion },
+    };
+    expect(errorOf(() => evaluateSubmission(request, base))).toMatchObject({
+      code: 'policy_unresolved',
+      message: expect.stringMatching(/DJ Night ticket covers every team member/) as string,
+    });
+  });
+
   it('refuses discount codes until they are server-validated', () => {
     const request = { ...ctfRequest(content), couponCode: 'ANY' };
     expect(errorOf(() => evaluateSubmission(request, base))?.code).toBe('coupon_invalid');

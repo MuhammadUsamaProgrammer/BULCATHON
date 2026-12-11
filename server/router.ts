@@ -263,6 +263,8 @@ async function checkConflicts(request: Request, ctx: Context): Promise<Response>
   return okResponse([...new Set(conflicts.map((c) => describeConflict(c, name)))]);
 }
 
+const SYSTEM_CHECK_PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
 async function health(ctx: Context): Promise<Response> {
   const checks: Record<string, string> = {};
   try {
@@ -272,9 +274,20 @@ async function health(ctx: Context): Promise<Response> {
     checks.firestore = `failed: ${(error as Error).message.slice(0, 120)}`;
   }
   try {
-    await driveFolderId(ctx.config, ctx.db, 'screenshots');
+    const folder = await driveFolderId(ctx.config, ctx.db, 'screenshots');
     await driveFolderId(ctx.config, ctx.db, 'submissions');
-    checks.drive = 'ok';
+    // A real upload and delete with a tiny synthetic image proves the token,
+    // the drive.file scope and the folder, without any participant data.
+    const fileId = await uploadDriveFile(
+      ctx.config,
+      folder,
+      'system-check-delete-me.png',
+      'image/png',
+      SYSTEM_CHECK_PNG,
+    );
+    checks.drive = (await deleteDriveFile(ctx.config, fileId))
+      ? 'ok (test upload and delete)'
+      : 'upload ok, but the test file could not be deleted';
   } catch (error) {
     checks.drive = `failed: ${(error as Error).message.slice(0, 120)}`;
   }

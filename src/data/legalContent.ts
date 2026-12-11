@@ -35,7 +35,6 @@ export const CONFIRMED_POLICY_DECISIONS = {
 /** Points still open on the legal pages. */
 export const LEGAL_OPEN_ITEMS: Record<LegalOpenItemId, string> = {
   V5: 'Fees for teams mixing BULC and other students, and whether a team’s included DJ Night ticket covers every member.',
-  L17: 'How and when refunds are paid when the organizers cancel a competition.',
 };
 
 const refundTerms =
@@ -553,9 +552,8 @@ export const TERMS_AND_CONDITIONS: LegalDocument = {
       blocks: [
         { kind: 'paragraph', text: refundTerms },
         {
-          kind: 'pending',
-          item: 'L17',
-          text: 'How and when refunds are paid when the organizers cancel a competition.',
+          kind: 'paragraph',
+          text: 'Refunds for competitions cancelled by the organizers are handled manually by the organizing committee.',
         },
       ],
     },

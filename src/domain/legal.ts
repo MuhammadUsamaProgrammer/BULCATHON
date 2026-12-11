@@ -8,7 +8,7 @@
  */
 
 /** Open items still shown on the legal pages (mirrored in DECISIONS.md). */
-export type LegalOpenItemId = 'V5' | 'L17';
+export type LegalOpenItemId = 'V5';
 
 export interface LegalListItem {
   /** Optional short label shown above the item's text. */

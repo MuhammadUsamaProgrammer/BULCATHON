@@ -16,6 +16,10 @@ export type QuoteResult =
 
 const fail = (code: QuoteErrorCode, message: string): QuoteResult => ({ ok: false, code, message });
 
+/** Shown when live registration refuses an option whose DJ Night coverage is unresolved (V5). */
+export const COVERAGE_BLOCKED_MESSAGE =
+  'Registration for this option is not open yet: the organizers have not confirmed whether the included DJ Night ticket covers every team member.';
+
 const COVERAGE_NOTICE =
   'Whether the included DJ Night ticket covers every team member has not been confirmed by the organizers yet.';
 

@@ -28,7 +28,7 @@ function doc(overrides: Partial<LegalDocument> = {}): LegalDocument {
         id: 'refunds',
         title: 'Refunds',
         scope: 'live',
-        blocks: [{ kind: 'pending', item: 'L17', text: 'Refund procedure.' }],
+        blocks: [{ kind: 'pending', item: 'V5', text: 'Refund procedure.' }],
       },
     ],
     ...overrides,
@@ -38,7 +38,7 @@ function doc(overrides: Partial<LegalDocument> = {}): LegalDocument {
 describe('legal documents', () => {
   it('lists pending blocks with their open item', () => {
     expect(listPendingItems(doc())).toEqual([
-      { sectionId: 'refunds', item: 'L17', text: 'Refund procedure.' },
+      { sectionId: 'refunds', item: 'V5', text: 'Refund procedure.' },
     ]);
   });
 
@@ -54,7 +54,7 @@ describe('legal documents', () => {
   it('refuses to approve a document with open items or no effective date', () => {
     const problems = legalDocumentProblems(doc({ status: 'approved' }));
     expect(problems).toContain('An approved document needs an effective date.');
-    expect(problems).toContain('An approved document cannot contain open items (L17).');
+    expect(problems).toContain('An approved document cannot contain open items (V5).');
   });
 
   it('approves a complete document', () => {

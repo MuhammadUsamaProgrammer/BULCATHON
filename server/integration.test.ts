@@ -161,6 +161,28 @@ describe.skipIf(!EMULATOR || !AUTH_EMULATOR)('live API (emulators)', () => {
     expect((await db.collection('registrations').get()).size).toBe(0);
   });
 
+  it('treats a missing or invalid liveEnabled as closed', async () => {
+    for (const config of [{}, { liveEnabled: 'true' }, { liveEnabled: 1 }, { liveEnabled: null }]) {
+      await db.doc('config/registration').set(config);
+      expect((await submit(ctfRequest(content))).status).toBe(409);
+    }
+    await db.doc('config/registration').delete();
+    expect((await submit(ctfRequest(content))).status).toBe(409);
+    expect(drive.uploads).toBe(0);
+    expect((await db.collection('registrations').get()).size).toBe(0);
+  });
+
+  it('runs the admin system check without touching registrations', async () => {
+    const response = await adminGet('/api/admin/health');
+    expect(response.status).toBe(200);
+    const { data } = (await response.json()) as {
+      data: { checks: Record<string, string>; liveEnabled: boolean };
+    };
+    expect(data.checks).toEqual({ firestore: 'ok', drive: 'ok (test upload and delete)' });
+    expect(drive.files.size).toBe(0);
+    expect((await adminGet('/api/admin/health', otherToken)).status).toBe(401);
+  });
+
   it('saves a valid registration as pending with its screenshot in Drive', async () => {
     const response = await submit(ctfRequest(content));
     expect(response.status).toBe(201);

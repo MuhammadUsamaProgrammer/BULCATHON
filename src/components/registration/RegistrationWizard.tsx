@@ -6,8 +6,13 @@ import { Card } from '@/components/ui/Card';
 import { Notice } from '@/components/ui/Notice';
 import { findCompetitionBySlug } from '@/domain/content';
 import { ZERO_PAYABLE_MESSAGE } from '@/domain/registration/coupons';
+import { COVERAGE_BLOCKED_MESSAGE } from '@/domain/registration/fees';
 import { quoteRegistration } from '@/domain/registration/fees';
-import { buildRegistrationRequest, type RegistrationDraft } from '@/domain/registration/request';
+import {
+  buildRegistrationRequest,
+  isDemoRegistration,
+  type RegistrationDraft,
+} from '@/domain/registration/request';
 import type { FileMeta, Quote, QuoteInput } from '@/domain/registration/types';
 import { type FieldErrors, validatePayment } from '@/domain/registration/validation';
 import {
@@ -139,6 +144,9 @@ export function RegistrationWizard({
   const quote = couponCurrent ? couponQuote.quote : baseQuote;
   const zeroPayableBlocked =
     quote !== null && quote.total === 0 && !content.registration.allowZeroPayable;
+  // Live registration refuses options whose DJ Night coverage is unresolved (V5).
+  const policyBlocked =
+    quote !== null && quote.requiresPolicyApproval && !isDemoRegistration(content);
   const changedSince =
     acknowledged &&
     quote &&
@@ -269,6 +277,9 @@ export function RegistrationWizard({
       stepErrors.couponCode = 'Please wait while your discount code is checked.';
     } else if (step === 'summary' && zeroPayableBlocked) {
       stepErrors.couponCode = ZERO_PAYABLE_MESSAGE;
+    }
+    if (step === 'summary' && policyBlocked) {
+      stepErrors.quote = COVERAGE_BLOCKED_MESSAGE;
     }
     if (Object.keys(stepErrors).length > 0) {
       // Step errors render inline next to their fields.
@@ -584,7 +595,7 @@ export function RegistrationWizard({
                   disabled={
                     busy !== 'idle' ||
                     (step === 'summary' &&
-                      (!quote || couponBusy || couponStale || zeroPayableBlocked))
+                      (!quote || couponBusy || couponStale || zeroPayableBlocked || policyBlocked))
                   }
                   trailingIcon={
                     busy === 'checking' ? (
