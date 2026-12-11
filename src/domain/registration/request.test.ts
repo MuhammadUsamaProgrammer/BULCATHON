@@ -168,7 +168,7 @@ describe('validateRegistrationRequest', () => {
     const request = build({
       affiliation: 'outsider',
       competitionId: 'ctf',
-      participant: participant({ enrollmentNumber: '', cnic: '35202-1234567-1' }),
+      participant: participant({ enrollmentNumber: '', cnic: '90000-1234567-1' }),
     });
     expect(validateRegistrationRequest(eventContent, request).fieldErrors).toHaveProperty(
       'participant.cnic',

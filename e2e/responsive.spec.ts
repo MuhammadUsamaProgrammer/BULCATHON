@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { expectNoHorizontalOverflow } from './helpers';
 
-const WIDTHS = [320, 375, 768, 1024, 1440];
+const WIDTHS = [320, 375, 390, 768, 1024, 1440];
 const SLUGS = [
   'cloud-quest',
   'data-hackathon',

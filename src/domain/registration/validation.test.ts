@@ -32,26 +32,26 @@ const outsider = (overrides = {}) =>
 
 describe('CNIC format', () => {
   it('accepts 13 digits or the dashed form and normalizes to digits', () => {
-    expect(normalizeCnic('35202-1234567-1')).toBe('3520212345671');
-    expect(normalizeCnic(' 3520212345671 ')).toBe('3520212345671');
-    expect(normalizeCnic('35202 1234567 1')).toBe('3520212345671');
+    expect(normalizeCnic('90000-1234567-1')).toBe('9000012345671');
+    expect(normalizeCnic(' 9000012345671 ')).toBe('9000012345671');
+    expect(normalizeCnic('90000 1234567 1')).toBe('9000012345671');
   });
 
   it('rejects wrong lengths, misplaced dashes and letters', () => {
-    for (const bad of ['352021234567', '35202123456712', '3520-21234567-1', '35202-1234567-X']) {
+    for (const bad of ['900001234567', '90000123456712', '9000-01234567-1', '90000-1234567-X']) {
       expect(normalizeCnic(bad)).toBeNull();
     }
   });
 
   it('formats and masks, showing only the last four digits', () => {
-    expect(formatCnic('3520212345671')).toBe('35202-1234567-1');
-    expect(maskCnic('35202-1234567-1')).toBe('•••••-••••567-1');
+    expect(formatCnic('9000012345671')).toBe('90000-1234567-1');
+    expect(maskCnic('90000-1234567-1')).toBe('•••••-••••567-1');
   });
 
   it('accepts only synthetic CNICs in the demo', () => {
-    expect(validateCnicField('35202-1234567-1', 'CNIC', demo)).toMatch(/synthetic/);
+    expect(validateCnicField('90000-1234567-1', 'CNIC', demo)).toMatch(/synthetic/);
     expect(validateCnicField(SYNTHETIC_CNIC, 'CNIC', demo)).toBeNull();
-    expect(validateCnicField('35202-1234567-1', 'CNIC', live)).toBeNull();
+    expect(validateCnicField('90000-1234567-1', 'CNIC', live)).toBeNull();
     expect(validateCnicField('', 'CNIC', live)).toMatch(/required/);
     expect(validateCnicField('123', 'CNIC', live)).toMatch(/13 digits/);
   });

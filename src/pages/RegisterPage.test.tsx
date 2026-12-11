@@ -125,7 +125,7 @@ describe('registration wizard', { timeout: 20_000 }, () => {
     const cnic = screen.getByLabelText('CNIC number');
     expect((cnic as HTMLInputElement).value).toMatch(/^00000-/);
     await user.clear(cnic);
-    await user.type(cnic, '35202-1234567-1');
+    await user.type(cnic, '90000-1234567-1');
     await next(user);
     await waitFor(() => expect(cnic).toHaveFocus());
     expect(cnic).toHaveAccessibleDescription(/only accepts synthetic CNICs/);
