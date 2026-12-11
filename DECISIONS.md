@@ -157,6 +157,9 @@ student ID upload). Q11 and Q12 continue as V5.
 | V47 | Each legal section is labelled "Applies now" (the preview: nothing stored, synthetic CNICs only, no Firebase or Drive) or "When registration opens" (the planned Firestore, Firebase Authentication, Google Drive and Vercel functions setup), so current and planned behaviour are never mixed. | 2026-12-12 | Confirmed (engineering) |
 | V48 | The footer's bottom bar links to both legal pages on every public page, which also gives the home page the privacy policy link Google OAuth branding asks for. The pages are public, code-split and keep the preview banner. | 2026-12-12 | Confirmed (engineering) |
 | V49 | Until Phase 2 is approved, browser code reads no environment variable except the build mode, no Firebase or Google API client is installed and there are no serverless functions, so the backend variables already set on Vercel cannot reach the bundle or switch anything on. A test enforces this; a build with fake values for typical variable names leaked none of them. | 2026-12-12 | Confirmed (engineering) |
+| V50 | U10: the browser reads `VITE_DATA_MODE` (`demo` by default) only in `src/app/dataMode.ts`. Live mode shows the payment account and hides the preview-only legal sections; demo mode never shows the real account. A test allows no other environment variable. | 2026-12-12 | Confirmed (engineering) |
+| V51 | U10 (D10): transaction IDs are 4–40 letters, digits, spaces, hyphens or slashes; they are compared after removing spaces, hyphens and slashes and upper-casing, so one transaction cannot be reused across registrations. The amount paid is whole PKR; a mismatch with the total is shown to the administrator for manual review, never auto-resolved. | 2026-12-12 | Confirmed (engineering) |
+| V52 | U10: the payment screenshot limit is 4 MB (was 5 MB) so a live submission fits Vercel's 4.5 MB request limit. | 2026-12-12 | Confirmed (engineering) |
 
 ### Open questions from the revision (do not invent answers)
 
@@ -174,36 +177,46 @@ student ID upload). Q11 and Q12 continue as V5.
 | V10 | May non-student outsiders buy DJ-only tickets, and do they need university and semester?                                                                                                     | Proposed: DJ-only outsiders give name, email, phone and CNIC; university optional.                   |
 | V11 | Higher-resolution Bahria University mark and an official transparent OWASP BULC file.                                                                                                        | University mark shown small; OWASP cropped cleanly from the supplied file.                           |
 
-### Open legal decisions (U9 — needed before the policy is approved)
+### Confirmed policy decisions (U10 — 12 Dec 2026)
 
-The drafts on `/privacy` and `/terms` show each of these as "To be confirmed by
-the organizers". The list is kept in `src/data/legalContent.ts` (`LEGAL_DECISIONS`).
+The project representative confirmed D01–D16 on 12 Dec 2026. They resolve the
+open legal decisions L1–L16 from U9 and are summarized in
+`src/data/legalContent.ts` (`CONFIRMED_POLICY_DECISIONS`). They are organizer
+decisions, **not** a formal university or legal approval, so both documents are
+`confirmed` with no effective date.
 
-| #   | Decision needed                                                                                                    | Page           |
-| --- | ------------------------------------------------------------------------------------------------------------------ | -------------- |
-| L1  | Organization formally responsible for registration data, and who maintains the policy                              | Privacy        |
-| L2  | Contact email for privacy questions and data requests                                                              | Privacy, Terms |
-| L3  | Retention periods for registration records, CNIC numbers, sender details, payment screenshots and pitch files      | Privacy        |
-| L4  | Organizer roles allowed to see CNIC numbers and payment screenshots; whether societies see only their competitions | Privacy        |
-| L5  | Whether judges or co-organizer societies receive participant details, and which                                    | Privacy        |
-| L6  | How access, correction and deletion requests are verified and answered, and what must be kept                      | Privacy        |
-| L7  | Where pitch decks and product visuals are stored in production                                                     | Privacy        |
-| L8  | How participants are told about status changes, and which email service (if any) sends them                        | Privacy, Terms |
-| L9  | Confirm one organizer-controlled Google account is used for Drive and `drive.file` is the only scope               | Privacy        |
-| L10 | Whether the last four digits of the sender account are enough to verify a payment (V3)                             | Privacy        |
-| L11 | Cancellation and refund policy, including changes to or cancellation of the event                                  | Terms          |
-| L12 | Payment account, payment deadline, late or mismatched payments, rejection and resubmission (V2, Q16)               | Terms          |
-| L13 | Registration deadline (V9)                                                                                         | Terms          |
-| L14 | Final discount code rules: 100% codes, DJ Night add-ons, code use after rejection (V4)                             | Terms          |
-| L15 | DJ Night start time, entry checks, ticket transfers and team coverage (V5, V9)                                     | Terms          |
-| L16 | Any further clauses: photography, ownership of competition work, liability                                         | Terms          |
+| #   | Decision                                                                                                                                                                                                                            | Resolves       |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| D01 | Data controller: BULCATHON 2026 Organizing Committee.                                                                                                                                                                               | L1             |
+| D02 | Privacy contact: the project's privacy email, used on both pages.                                                                                                                                                                   | L2             |
+| D03 | Sensitive data (Firestore records and Drive files) deleted within 30 days after the event (by 15 Jan 2027); legal and payment-dispute exceptions; anonymized statistics may be kept. Deletion is a manual procedure, not automated. | L3             |
+| D04 | Only authorized administrators see CNICs, screenshots and payment details, enforced on the server.                                                                                                                                  | L4             |
+| D05 | Judges and societies get names, team names, universities and competition details only; submissions go to assigned judges for evaluation.                                                                                            | L5             |
+| D06 | Access, correction and deletion requests by email, after identity verification.                                                                                                                                                     | L6             |
+| D07 | Separate private Drive folders for payment screenshots and for pitch decks/submissions; no public links.                                                                                                                            | L7             |
+| D08 | Participant communications are manual (email or WhatsApp); no Resend, Brevo, SMTP or WhatsApp API.                                                                                                                                  | L8             |
+| D09 | One existing organizer Google account, `drive.file` only, no participant Google sign-in, tokens server-side, Limited Use.                                                                                                           | L9             |
+| D10 | Payment details: sender name, transaction ID, amount paid and screenshot; no bank account number field.                                                                                                                             | L10, V3        |
+| D11 | Participant cancellations non-refundable; full refund if the organizers cancel the competition; subject to law. How and when refunds are paid stays open (L17).                                                                     | L11            |
+| D12 | Manual review of incorrect, incomplete, duplicate or late payments; a screenshot never confirms automatically.                                                                                                                      | L12            |
+| D13 | Per-competition deadlines in PKT, managed in the admin without a redeploy, enforced on the server.                                                                                                                                  | L13, V9 (part) |
+| D14 | Percentage and fixed coupons; no 100% codes; a code never reduces a paid registration to zero; limits enforced under concurrency.                                                                                                   | L14, V4        |
+| D15 | DJ Night pricing unchanged; verified registrations only; passes non-transferable; timings announced later; no duplicate entitlements.                                                                                               | L15 (part)     |
+| D16 | Photography with advance notice and opt-out; participants keep their IP; submissions used for evaluation only; disqualification for misconduct; liability limited only as the law allows.                                           | L16            |
 
-The drafts also contain commitments the organizers must be willing to make and
-Phase 2 must honour: information is not sold or used for advertising; it is
-not shared with anyone else for their own purposes; Google API data follows the
-Google API Services User Data Policy including Limited Use, and is not used to
-train AI models; payment screenshots stay private with no sharing links;
-exports exclude CNICs and screenshots; changes are posted with a new date.
+**Conflict flagged:** D10 brings back the transaction ID that reviewer item F12
+(and V32) removed. D10 is the later, explicit decision, so the form now asks for
+the transaction ID again and F12/V32 are superseded. D14 supersedes V38: a
+code that would make a paid registration free is refused instead of blocking
+checkout.
+
+Still open on the legal pages: **V5** (mixed-team fees and whether a team's
+included DJ Night ticket covers every member) and **L17** (how and when refunds
+are paid when the organizers cancel a competition).
+
+The payment account (V2) was confirmed by the owner on 12 Dec 2026: bank
+transfer to Allied Bank (ABL), account title MUHAMMAD SHAH ZAMAN, PKR. It is
+shown only in live mode; the demo never displays it.
 
 ## Phase 2 — production backend (proposed 12 Dec 2026, awaiting approval)
 

@@ -1,3 +1,4 @@
+import { addDays, formatLegalDate } from './legal';
 import { formatPKR } from './money';
 import type {
   AmountPKR,
@@ -139,6 +140,10 @@ export function resolveContentTokens(text: string, content: EventContent): strin
       'The refund policy is being finalized and will be published here.',
     'event.venue': content.event.venue.name,
     'event.organizer': getOrganizer(content)?.name ?? 'the organizing societies',
+    // D03: sensitive participant data is deleted within 30 days after the event.
+    'retention.deleteBy': content.event.date.proposedDate
+      ? formatLegalDate(addDays(content.event.date.proposedDate, 30))
+      : '30 days after the event',
   };
   return text.replace(/\{\{\s*([\w.]+)\s*\}\}/g, (match, key: string) => tokens[key] ?? match);
 }

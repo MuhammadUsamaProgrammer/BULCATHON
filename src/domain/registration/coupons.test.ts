@@ -145,8 +145,8 @@ describe('discountAmount', () => {
   it('never exceeds the eligible amount, so totals cannot go negative', () => {
     expect(discountAmount('fixed', 5000, 800)).toBe(800);
     expect(discountAmount('percentage', 100, 800)).toBe(800);
-    const quote = discounted(bulcWithAddOn(), coupon({ value: 5000 }));
-    expect(quote.total).toBe(0);
+    // A code that would cover everything is rejected instead (D14).
+    expect(evaluateCoupon(coupon({ value: 5000 }), bulcWithAddOn(), context()).ok).toBe(false);
   });
 
   it('is zero when nothing is eligible', () => {
@@ -282,10 +282,10 @@ describe('validateCoupon (admin form)', () => {
     );
   });
 
-  it('rejects duplicate codes, percentages above 100 and unknown formats', () => {
+  it('rejects duplicate codes, percentages of 100 or more and unknown formats (D14)', () => {
     expect(validateCoupon(coupon(), [coupon()], known).code).toMatch(/already uses/);
-    expect(validateCoupon(coupon({ type: 'percentage', value: 101 }), [], known).value).toMatch(
-      /at most 100/,
+    expect(validateCoupon(coupon({ type: 'percentage', value: 100 }), [], known).value).toMatch(
+      /at most 99/,
     );
     expect(validateCoupon(coupon({ value: 12.5 }), [], known).value).toMatch(/whole number/);
     expect(validateCoupon(coupon({ formats: ['mun'] }), [], known).formats).toMatch(

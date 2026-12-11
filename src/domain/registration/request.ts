@@ -50,7 +50,7 @@ export function emptyParticipant(): ParticipantDetails {
 }
 
 export function emptySender(): SenderAccountDetails {
-  return { accountHolder: '', provider: '', accountLast4: '' };
+  return { senderName: '', transactionId: '', paidAmount: '' };
 }
 
 export function emptyMember(affiliation: Affiliation = 'bulc'): TeamMemberInput {
@@ -185,9 +185,9 @@ export function buildRegistrationRequest(
     socialAddOn: !isSocial && draft.socialAddOn,
     payment: {
       sender: {
-        accountHolder: trim(draft.sender.accountHolder),
-        provider: trim(draft.sender.provider),
-        accountLast4: trim(draft.sender.accountLast4),
+        senderName: trim(draft.sender.senderName),
+        transactionId: trim(draft.sender.transactionId),
+        paidAmount: trim(draft.sender.paidAmount).replace(/,/g, ''),
       },
       screenshot: files.screenshot,
     },

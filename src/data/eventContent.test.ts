@@ -347,10 +347,19 @@ describe('canonical event content', () => {
     expect(getCountdownTarget(date, before)?.toISOString()).toBe('2026-12-15T19:00:00.000Z');
   });
 
-  it('contains no invented contact details, payment accounts or refund policy', () => {
+  it('contains no invented contact details, and only the confirmed payment account and refund policy', () => {
     expect(eventContent.event.contact).toEqual({ email: null, whatsapp: null, instagram: null });
-    expect(eventContent.payment.methods).toEqual([]);
-    expect(eventContent.payment.refundPolicy).toBeNull();
+    expect(eventContent.payment.methods).toEqual([
+      expect.objectContaining({
+        kind: 'bank',
+        bankName: 'Allied Bank (ABL)',
+        accountTitle: 'MUHAMMAD SHAH ZAMAN',
+        accountNumber: '02200010137592730015',
+      }),
+    ]);
+    expect(eventContent.payment.refundPolicy).toMatch(
+      /^Registrations cancelled by participants are non-refundable\./,
+    );
     expect(eventContent.registration.liveRegistrationEnabled).toBe(false);
     for (const society of eventContent.societies) {
       expect(society.links).toEqual([]);

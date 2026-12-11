@@ -74,15 +74,15 @@ export interface PitchFiles {
 }
 
 /**
- * Who paid, replacing the transaction ID (reviewer F12). Only the last four
- * digits of the paying account or wallet are collected by default; never
- * passwords, PINs, OTPs, card numbers or balances.
+ * Payment details (decision D10, 12 Dec 2026, replacing the F12 sender
+ * account fields): sender name, transaction ID and amount paid. No bank
+ * account number, passwords, PINs, OTPs or card numbers are collected.
  */
 export interface SenderAccountDetails {
-  accountHolder: string;
-  /** Bank or wallet, e.g. "Meezan Bank" or "JazzCash". */
-  provider: string;
-  accountLast4: string;
+  senderName: string;
+  transactionId: string;
+  /** Whole PKR as typed; compared with the payable total during review. */
+  paidAmount: string;
 }
 
 export interface IndividualExtras {

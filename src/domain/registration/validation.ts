@@ -357,24 +357,37 @@ export function validateExtras(
   return errors;
 }
 
-/** Step 6: who paid (sender account details) and the payment screenshot. */
+/** Bank transaction IDs: letters, digits, hyphens and slashes. */
+const TRANSACTION_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9\-/ ]{2,38}[A-Za-z0-9]$/;
+
+/** Normalized transaction ID used to stop one payment being reused (D12). */
+export function normalizeTransactionId(raw: string): string {
+  return raw
+    .trim()
+    .replace(/[\s\-/]/g, '')
+    .toUpperCase();
+}
+
+/** Step 6: payment details (D10) and the payment screenshot. */
 export function validatePayment(
   sender: SenderAccountDetails,
   screenshot: FileMeta | null,
   settings: PaymentSettings['evidence'],
 ): FieldErrors {
   const errors: FieldErrors = {};
-  set(
-    errors,
-    'payment.sender.accountHolder',
-    required(sender.accountHolder, 'Account holder name', 80),
-  );
-  set(errors, 'payment.sender.provider', required(sender.provider, 'Bank or wallet', 60));
-  const last4 = sender.accountLast4.trim();
-  if (!last4) {
-    errors['payment.sender.accountLast4'] = 'Last 4 digits of the paying account are required.';
-  } else if (!/^\d{4}$/.test(last4)) {
-    errors['payment.sender.accountLast4'] = 'Enter exactly 4 digits.';
+  set(errors, 'payment.sender.senderName', required(sender.senderName, 'Sender name', 80));
+  const transactionId = sender.transactionId.trim();
+  if (!transactionId) {
+    errors['payment.sender.transactionId'] = 'Transaction ID is required.';
+  } else if (!TRANSACTION_ID_PATTERN.test(transactionId)) {
+    errors['payment.sender.transactionId'] =
+      'Enter the transaction ID as shown on your receipt (4–40 letters, numbers, hyphens or slashes).';
+  }
+  const paid = sender.paidAmount.trim().replace(/,/g, '');
+  if (!paid) {
+    errors['payment.sender.paidAmount'] = 'Amount paid is required.';
+  } else if (!/^\d{1,7}$/.test(paid) || Number(paid) < 1) {
+    errors['payment.sender.paidAmount'] = 'Enter the amount paid in whole rupees.';
   }
   set(
     errors,

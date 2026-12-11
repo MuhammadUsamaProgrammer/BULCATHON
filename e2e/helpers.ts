@@ -45,7 +45,7 @@ export async function payAndSubmit(page: Page): Promise<string> {
   await expectStep(page, 'Fee summary');
   await continueStep(page, /Continue to payment/);
   await expectStep(page, 'Payment');
-  await page.getByRole('button', { name: 'Use synthetic sender details' }).click();
+  await page.getByRole('button', { name: 'Use synthetic payment details' }).click();
   await page.setInputFiles('input[name="payment.screenshot"]', PNG);
   await page.getByRole('button', { name: 'Submit registration' }).click();
   await expectStep(page, 'You’re registered');

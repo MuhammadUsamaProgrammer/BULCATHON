@@ -21,7 +21,7 @@ function draft(overrides: Partial<RegistrationDraft> = {}): RegistrationDraft {
     affiliation: 'bulc',
     competitionId: 'ctf',
     participant: participant(),
-    sender: { accountHolder: 'Demo Holder', provider: 'Demo Bank', accountLast4: '4242' },
+    sender: { senderName: 'Demo Holder', transactionId: 'DEMO-TXN-4242', paidAmount: '1000' },
     ...overrides,
   };
 }
@@ -102,7 +102,10 @@ describe('mock registration service', () => {
 
     const changed = {
       ...req,
-      payment: { ...req.payment, sender: { ...req.payment.sender, accountLast4: '9999' } },
+      payment: {
+        ...req.payment,
+        sender: { ...req.payment.sender, transactionId: 'DEMO-TXN-9999' },
+      },
     };
     expect(await services.registration.submitRegistration(changed, 'key-1')).toMatchObject({
       ok: false,
@@ -214,7 +217,7 @@ describe('mock registration service', () => {
     const services = createMockServices();
     const req = request(
       services,
-      draft({ sender: { accountHolder: 'Demo Holder', provider: 'Demo Bank', accountLast4: '' } }),
+      draft({ sender: { senderName: 'Demo Holder', transactionId: '', paidAmount: '1000' } }),
     );
     const noScreenshot = {
       ...req,
@@ -223,7 +226,7 @@ describe('mock registration service', () => {
     const missingId = await services.registration.submitRegistration(req, 'a');
     expect(missingId).toMatchObject({ ok: false, error: { code: 'validation' } });
     expect(missingId.ok ? {} : missingId.error.fieldErrors).toHaveProperty([
-      'payment.sender.accountLast4',
+      'payment.sender.transactionId',
     ]);
     const missingShot = await services.registration.submitRegistration(noScreenshot, 'b');
     expect(missingShot.ok ? {} : missingShot.error.fieldErrors).toHaveProperty([
@@ -440,11 +443,14 @@ describe('discount coupons', () => {
     ).toMatchObject({ ok: false, error: { code: 'quote_changed' } });
   });
 
-  it('blocks zero-payable registrations until the policy is approved', async () => {
+  it('refuses a code that would make a paid registration free (D14)', async () => {
     const services = createMockServices({ coupons });
-    expect(
-      await services.registration.submitRegistration(couponRequest(services, 'DEMO-FULL', 0), 'k'),
-    ).toMatchObject({ ok: false, error: { code: 'policy_unresolved', message: /nothing to pay/ } });
+    const result = await services.registration.submitRegistration(
+      couponRequest(services, 'DEMO-FULL', 0),
+      'k',
+    );
+    expect(result.ok).toBe(false);
+    expect(JSON.stringify(result)).toMatch(/reduce your total to zero/);
     expect(services.store.getState().registrations).toHaveLength(0);
   });
 

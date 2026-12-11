@@ -21,7 +21,7 @@ async function submitCtf(
     affiliation: 'bulc' as const,
     competitionId: 'ctf' as const,
     participant: participant({ email, phone }),
-    sender: { accountHolder: 'Demo Holder', provider: 'Demo Bank', accountLast4: '7777' },
+    sender: { senderName: 'Demo Holder', transactionId: 'DEMO-TXN-7777', paidAmount: '1000' },
   };
   const quote = quoteRegistration(content, {
     mode: 'competition',
@@ -347,7 +347,7 @@ async function submitCtfWithCode(services: MockServices, code: string, total: nu
       competitionId: 'ctf',
       couponCode: code,
       participant: participant({ email: 'coupon.user@example.com', phone: '0333 1112223' }),
-      sender: { accountHolder: 'Demo Holder', provider: 'Demo Bank', accountLast4: '7777' },
+      sender: { senderName: 'Demo Holder', transactionId: 'DEMO-TXN-7777', paidAmount: '1000' },
     },
     { screenshot, pitchDeck: null, productVisuals: [] },
     { total, configVersion: content.registration.configVersion },

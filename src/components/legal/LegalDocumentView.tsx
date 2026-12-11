@@ -1,4 +1,4 @@
-import { ArrowRight, Mail } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -6,10 +6,13 @@ import { PageMeta } from '@/components/layout/PageMeta';
 import { Badge } from '@/components/ui/Badge';
 import { Container } from '@/components/ui/Container';
 import { Notice } from '@/components/ui/Notice';
+import { cn } from '@/lib/cn';
+import { IS_LIVE_MODE } from '@/app/dataMode';
 import { resolveContentTokens } from '@/domain/content';
 import {
   formatLegalDate,
   LEGAL_SCOPE_LABELS,
+  visibleSections,
   type LegalBlock,
   type LegalDocument,
 } from '@/domain/legal';
@@ -41,7 +44,7 @@ function renderInline(text: string): ReactNode[] {
       );
     } else {
       nodes.push(
-        <a key={key} href={href} className={linkClass}>
+        <a key={key} href={href} className={cn(linkClass, 'wrap-anywhere')}>
           {label}
         </a>,
       );
@@ -88,18 +91,6 @@ function Block({ block, content }: { block: LegalBlock; content: EventContent })
       );
     case 'pending':
       return <Pending>{inline(block.text)}</Pending>;
-    case 'contact': {
-      const email = content.event.contact.email;
-      if (!email) return <Pending>{block.pendingText}</Pending>;
-      return (
-        <p className="flex max-w-[44rem] items-center gap-2 text-[1.0625rem] text-ink-secondary">
-          <Mail aria-hidden className="size-5 shrink-0 text-accent-mark" />
-          <a href={`mailto:${email}`} className={linkClass}>
-            {email}
-          </a>
-        </p>
-      );
-    }
   }
 }
 
@@ -107,6 +98,8 @@ export interface LegalDocumentViewProps {
   document: LegalDocument;
   /** The companion legal page, linked at the end. */
   related: { label: string; to: string };
+  /** Live sites hide preview-only sections and scope labels. */
+  live?: boolean;
 }
 
 /**
@@ -114,25 +107,25 @@ export interface LegalDocumentViewProps {
  * sections, a contents list that sticks beside the text on wide screens, and
  * a measure of about 70 characters. Drafts say so before the first section.
  */
-export function LegalDocumentView({ document, related }: LegalDocumentViewProps) {
+export function LegalDocumentView({
+  document,
+  related,
+  live = IS_LIVE_MODE,
+}: LegalDocumentViewProps) {
   const { content } = useEventContent();
   const draft = document.status === 'draft';
   const contentsId = `${document.id}-contents`;
+  const sections = visibleSections(document, live);
 
   return (
     <>
       <PageMeta title={document.title} description={document.summary} />
       <PageHeader eyebrow="Legal" title={document.title} description={document.summary}>
         <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-ink-secondary">
-          {draft ? (
-            <>
-              <Badge tone="warning">Draft for organizer approval</Badge>
-              <span>Prepared {formatLegalDate(document.preparedOn)}</span>
-            </>
-          ) : (
-            document.effectiveDate && (
-              <span>Effective {formatLegalDate(document.effectiveDate)}</span>
-            )
+          {draft && <Badge tone="warning">Draft for organizer approval</Badge>}
+          <span>Last updated {formatLegalDate(document.lastUpdated)}</span>
+          {document.status === 'approved' && document.effectiveDate && (
+            <span>Effective {formatLegalDate(document.effectiveDate)}</span>
           )}
         </p>
       </PageHeader>
@@ -146,7 +139,7 @@ export function LegalDocumentView({ document, related }: LegalDocumentViewProps)
             On this page
           </p>
           <ol className="mt-3 grid grid-cols-2 gap-x-4 sm:grid-cols-3 lg:grid-cols-1">
-            {document.sections.map((section, index) => (
+            {sections.map((section, index) => (
               <li key={section.id}>
                 <a
                   href={`#${section.id}`}
@@ -172,7 +165,7 @@ export function LegalDocumentView({ document, related }: LegalDocumentViewProps)
             </Notice>
           )}
           <ol className="divide-y divide-border border-y border-border">
-            {document.sections.map((section, index) => (
+            {sections.map((section, index) => (
               <li
                 key={section.id}
                 className="grid gap-2 py-8 sm:grid-cols-[4rem_minmax(0,1fr)] sm:gap-6"
@@ -191,8 +184,8 @@ export function LegalDocumentView({ document, related }: LegalDocumentViewProps)
                     >
                       {section.title}
                     </h2>
-                    {section.scope && (
-                      <Badge tone={section.scope === 'now' ? 'success' : 'neutral'}>
+                    {section.scope && !live && (
+                      <Badge tone={section.scope === 'preview' ? 'success' : 'neutral'}>
                         {LEGAL_SCOPE_LABELS[section.scope]}
                       </Badge>
                     )}

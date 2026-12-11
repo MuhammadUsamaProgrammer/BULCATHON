@@ -36,7 +36,7 @@ test.describe('legal pages', () => {
       await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
       await expect(page).toHaveTitle(`${title} · BULCATHON 2026`);
       await expect(page.getByRole('note', { name: 'Preview build' })).toBeVisible();
-      await expect(page.getByText('Draft for organizer approval')).toBeVisible();
+      await expect(page.getByText('Last updated 12 December 2026')).toBeVisible();
     });
   }
 

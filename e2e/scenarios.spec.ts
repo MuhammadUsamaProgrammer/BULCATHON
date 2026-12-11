@@ -132,10 +132,10 @@ test.describe('registration scenarios', () => {
 
     await code.fill('DEMO-FULL');
     await page.getByRole('button', { name: 'Apply', exact: true }).click();
-    await expect(page.getByText('Nothing to pay', { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: /Continue to payment/ })).toBeDisabled();
+    // D14: a code can never make a paid registration free.
+    await expect(page.getByText(/can’t reduce your total to zero/)).toBeVisible();
+    expect(await totalDue(page)).toBe('Rs 300');
     expect(await axeViolations(page)).toEqual([]);
-    await page.getByRole('button', { name: 'Remove code' }).click();
 
     await page.getByRole('textbox', { name: /Discount code/ }).fill('demo-fixed100');
     await page.getByRole('button', { name: 'Apply', exact: true }).click();

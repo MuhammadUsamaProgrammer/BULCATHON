@@ -85,7 +85,7 @@ export type DraftAction =
   | { type: 'setSocialAddOn'; value: boolean }
   | { type: 'setSender'; field: keyof SenderAccountDetails; value: string }
   | { type: 'fillSample' }
-  | { type: 'fillSampleSender' };
+  | { type: 'fillSampleSender'; amount: number };
 
 export interface DraftUpdate {
   draft: RegistrationDraft;
@@ -334,14 +334,14 @@ export function updateDraft(
       };
 
     case 'fillSampleSender': {
-      const digits = Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => b % 10).join('');
+      const digits = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b % 10).join('');
       return {
         draft: {
           ...draft,
           sender: {
-            accountHolder: draft.participant.fullName.trim() || 'Demo Account Holder',
-            provider: 'Demo Bank',
-            accountLast4: digits,
+            senderName: draft.participant.fullName.trim() || 'Demo Sender',
+            transactionId: `DEMO-${digits}`,
+            paidAmount: String(action.amount),
           },
         },
         notice: null,

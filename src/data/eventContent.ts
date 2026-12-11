@@ -1,3 +1,4 @@
+import { REFUND_POLICY_TEXT } from './legalContent';
 import type {
   AffiliationFee,
   LogoAsset,
@@ -1147,12 +1148,24 @@ export const eventContent: EventContent = {
     },
   },
   payment: {
-    methods: [],
+    // Official receiving account, confirmed by the owner on 12 Dec 2026.
+    // Shown on the payment step only in live mode, so nobody pays into a demo.
+    methods: [
+      {
+        kind: 'bank',
+        label: 'Bank transfer',
+        accountTitle: 'MUHAMMAD SHAH ZAMAN',
+        accountNumber: '02200010137592730015',
+        bankName: 'Allied Bank (ABL)',
+        instructions: 'Transfer the exact amount payable in PKR.',
+      },
+    ],
     evidence: {
       allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
-      maxFileBytes: 5 * 1024 * 1024,
+      // 4 MB keeps the whole submission under Vercel's 4.5 MB request limit.
+      maxFileBytes: 4 * 1024 * 1024,
     },
-    refundPolicy: null,
+    refundPolicy: REFUND_POLICY_TEXT,
   },
   faqs: [
     {

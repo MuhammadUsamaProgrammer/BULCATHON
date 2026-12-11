@@ -38,7 +38,7 @@ async function submitCtf(services: MockServices) {
         email: 'gate.tester@example.com',
         phone: '0345 6781234',
       }),
-      sender: { accountHolder: 'Demo Holder', provider: 'Demo Bank', accountLast4: '4242' },
+      sender: { senderName: 'Demo Holder', transactionId: 'DEMO-TXN-4242', paidAmount: '1000' },
     },
     {
       screenshot: { name: 'proof.png', size: 1000, type: 'image/png' },
@@ -84,8 +84,8 @@ describe('admin demo', () => {
 
     await user.click(within(row).getByRole('link', { name: id }));
     expect(await screen.findByRole('heading', { level: 1, name: id })).toBeInTheDocument();
-    expect(screen.getByText('•••• 4242')).toBeInTheDocument();
-    expect(screen.queryByText(/Transaction ID/)).not.toBeInTheDocument();
+    expect(screen.getByText('DEMO-TXN-4242')).toBeInTheDocument();
+    expect(screen.getByText('Transaction ID')).toBeInTheDocument();
     expect(
       screen.getByText(/screenshots never leave the registrant’s browser/),
     ).toBeInTheDocument();
