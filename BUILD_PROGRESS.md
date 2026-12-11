@@ -36,17 +36,17 @@ Phase 2 begins only after explicit owner approval of Phase 1.
 
 ### Official revision (organizer review of 10 Dec 2026)
 
-| Checkpoint | Title                                                        | Status      |
-| ---------- | ------------------------------------------------------------ | ----------- |
-| U0         | Audit, scope, conflicts and missing organizer inputs         | COMPLETE    |
-| U1         | Dec 10 content catalog, organizers, date, fees, rules        | COMPLETE    |
-| U2         | Logos, home hero/stats, Startup + MUN features, DJ banner    | APPROVED    |
-| U3         | DJ Night, organizers, fees, rules, sessions, FAQ; navigation | COMPLETE    |
-| U4         | Registration intent/tier, DJ-only, CNIC, deck, sender info   | COMPLETE    |
-| U5         | Coupon domain, fee summary apply/remove, service adapters    | COMPLETE    |
-| U6         | Admin coupons, revised registration review, DJ filter/export | COMPLETE    |
-| U7         | Integration, regression, accessibility, privacy review       | COMPLETE    |
-| U8         | Preview, changelog, organizer checklist (STOP for approval)  | NOT STARTED |
+| Checkpoint | Title                                                        | Status                       |
+| ---------- | ------------------------------------------------------------ | ---------------------------- |
+| U0         | Audit, scope, conflicts and missing organizer inputs         | COMPLETE                     |
+| U1         | Dec 10 content catalog, organizers, date, fees, rules        | COMPLETE                     |
+| U2         | Logos, home hero/stats, Startup + MUN features, DJ banner    | APPROVED                     |
+| U3         | DJ Night, organizers, fees, rules, sessions, FAQ; navigation | COMPLETE                     |
+| U4         | Registration intent/tier, DJ-only, CNIC, deck, sender info   | COMPLETE                     |
+| U5         | Coupon domain, fee summary apply/remove, service adapters    | COMPLETE                     |
+| U6         | Admin coupons, revised registration review, DJ filter/export | COMPLETE                     |
+| U7         | Integration, regression, accessibility, privacy review       | COMPLETE                     |
+| U8         | Preview, changelog, organizer checklist (STOP for approval)  | COMPLETE — awaiting approval |
 
 #### Reviewer instruction tracker (F01–F13)
 
@@ -1091,7 +1091,8 @@ review.
 
 ### U7 — Integration, regression, accessibility and privacy review
 
-- **Status:** COMPLETE — commit `4c1f7b5`
+- **Status:** COMPLETE — commit `4c1f7b5`, docs `fa19f87`; pushed; CI run
+  48847834829 green on both jobs
 - **Date:** 2026-12-11
 
 #### Checked against the acceptance checklist (specification section 8)
@@ -1140,3 +1141,19 @@ input are listed in U8.
 
 **Next checkpoint:** U8 — preview, changelog and organizer decision checklist
 (stop for approval).
+
+### U8 — Preview, changelog and organizer checklist
+
+- **Status:** COMPLETE — awaiting owner approval. Not merged into `main`; not
+  deployed to production.
+- **Date:** 2026-12-11
+- **Handoff:** [docs/OFFICIAL_REVISION_HANDOFF.md](docs/OFFICIAL_REVISION_HANDOFF.md)
+  — F01–F13 status, other brief changes, changed routes and files, final
+  test results, open organizer decisions (V1–V11) and the gates before real
+  registrations.
+- **Preview:** Vercel reports a successful branch build for `fa19f87` at
+  `bulcathon-git-feat-official-review-dec10-usama-e397.vercel.app`, which is
+  behind Vercel login and was not opened here. All checks ran on a local
+  production build.
+- **Stop:** the revision waits for the owner's review of the preview and
+  approval before any merge into `main`.

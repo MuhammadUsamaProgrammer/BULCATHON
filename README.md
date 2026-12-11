@@ -16,6 +16,9 @@ administration.
 - **Phase 1 (complete, merged into `main`):** complete frontend with mock data
   and demo workflows. No backend, database, payment or email integration.
   See the [Phase 1 QA report](docs/PHASE1_QA_REPORT.md).
+- **Official revision (awaiting approval, branch `feat/official-review-dec10`):**
+  the organizers' 10 December review and updated brief. See the
+  [handoff](docs/OFFICIAL_REVISION_HANDOFF.md).
 - **Phase 2 (not started):** Firebase backend integration, once the owner
   authorizes it.
 
