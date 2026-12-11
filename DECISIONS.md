@@ -142,6 +142,11 @@ student ID upload). Q11 and Q12 continue as V5.
 | V32 | Proposed (V3): sender details are account holder, bank or wallet, and the last 4 digits only. Records from before the change keep their transaction ID as legacy data. | 2026-12-11 | Proposed default |
 | V33 | Proposed (V8): pitch deck PDF/PPT/PPTX up to 10 MB (required); up to 3 product visuals JPEG/PNG/WebP up to 5 MB each and an http(s) prototype link (optional). Startup name became optional; the description is required. | 2026-12-11 | Proposed default |
 | V34 | PUBG squads are identified by the captain (no squad name); in-game names are optional. | 2026-12-11 | Confirmed (10 Dec brief) |
+| V35 | Proposed (V4): one coupon per registration, no stacking. Types are a fixed amount in whole PKR or a whole percentage; percentages round once, half up, to whole rupees; a discount never exceeds the part it applies to. | 2026-12-11 | Proposed default |
+| V36 | Proposed (V4): a coupon is scoped by format (competitions or DJ-only tickets), tier and fee part (competition, DJ Night ticket or both). DJ tickets included in a fee are worth Rs 0 and cannot be discounted. | 2026-12-11 | Proposed default |
+| V37 | Proposed (V4): usage is derived from registrations — pending and confirmed hold a use, rejected releases it — so counts cannot drift. Applying a code only previews it; the service validates it again at submission and the fee snapshot keeps the discount terms. | 2026-12-11 | Proposed default |
+| V38 | Proposed (V4): a registration with nothing to pay cannot be submitted (`allowZeroPayable: false`) until the organizers decide how it is reviewed. | 2026-12-11 | Proposed default |
+| V39 | No coupon is active by default. Synthetic `DEMO-` codes exist only after the demo control adds them; real codes need organizer approval and are created in the admin (U6). | 2026-12-11 | Confirmed (no invented codes) |
 
 ### Open questions from the revision (do not invent answers)
 

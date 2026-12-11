@@ -43,7 +43,7 @@ Phase 2 begins only after explicit owner approval of Phase 1.
 | U2         | Logos, home hero/stats, Startup + MUN features, DJ banner    | APPROVED    |
 | U3         | DJ Night, organizers, fees, rules, sessions, FAQ; navigation | COMPLETE    |
 | U4         | Registration intent/tier, DJ-only, CNIC, deck, sender info   | COMPLETE    |
-| U5         | Coupon domain, fee summary apply/remove, service adapters    | NOT STARTED |
+| U5         | Coupon domain, fee summary apply/remove, service adapters    | COMPLETE    |
 | U6         | Admin coupons, revised registration review, DJ filter/export | NOT STARTED |
 | U7         | Integration, regression, accessibility, privacy review       | NOT STARTED |
 | U8         | Preview, changelog, organizer checklist (STOP for approval)  | NOT STARTED |
@@ -62,7 +62,7 @@ Phase 2 begins only after explicit owner approval of Phase 1.
 | F08 | Bigger MUN card                                  | U2, U3     | DONE        |
 | F09 | Social links for all societies                   | U1, U3     | DONE ¹      |
 | F10 | Separate social page (DJ Night)                  | U3         | DONE        |
-| F11 | Discount coupon in registration and admin        | U5, U6     | NOT STARTED |
+| F11 | Discount coupon in registration and admin        | U5, U6     | IN PROGRESS |
 | F12 | Sender account details instead of transaction ID | U4, U6     | IN PROGRESS |
 | F13 | Outsiders give CNIC, not student ID              | U4, U6     | IN PROGRESS |
 
@@ -70,7 +70,8 @@ Phase 2 begins only after explicit owner approval of Phase 1.
 links themselves are still to be supplied (open question V1) and show "Social
 links coming soon" until then. F06 finishes in U6 (admin dashboard seats);
 F12 and F13 are complete in the wizard and review screen, with admin filters
-and exports finished in U6.
+and exports finished in U6. F11 works in registration (U5); coupon
+management for organizers follows in U6.
 
 ## Step log
 
@@ -974,3 +975,61 @@ on a later step (now limited to the visible form).
 
 **Next checkpoint:** U5 — discount coupon domain, fee summary apply/remove,
 service adapters.
+
+### U5 — Discount coupons in registration
+
+- **Status:** COMPLETE — feature commit `f23d2bb`
+- **Date:** 2026-12-11
+
+#### Implemented
+
+- **Coupon model (F11):** a code (3–24 letters, digits or hyphens, case
+  insensitive), a fixed amount in whole PKR or a whole percentage (1–100),
+  eligible formats (all, chosen competitions, or DJ-only tickets), eligible
+  tiers, which part of the fee it discounts (competition, DJ Night ticket or
+  both), optional start and end times, an optional usage limit, enabled and
+  archived flags and an internal note (`src/domain/registration/coupons.ts`).
+- **Pricing:** the discount is computed once from the base quote, rounded
+  half up to whole rupees, never more than the eligible part, so a total can
+  never go negative. It appears as its own line ("Discount code X (10%)",
+  shown as −Rs 30) under a "Subtotal before discount" row. Included DJ tickets
+  are worth Rs 0 and cannot be discounted.
+- **Fee summary:** an optional "Discount code" field with Apply (Enter also
+  applies) and Remove; errors appear under the field. One code per
+  registration.
+- **No stale quotes:** a code is tied to the exact selection it was priced
+  for. If the competition, tier, add-on, team or fee configuration changes,
+  the summary re-checks it before showing a total (Continue waits); a code
+  that no longer applies is removed with a message saying why.
+- **Server re-validation:** the mock service prices the code again at
+  submission. If it stopped applying, nothing is saved and the wizard returns
+  to the summary with the code removed. The acknowledged total must match the
+  discounted quote. The record stores the full fee snapshot, discount terms
+  included, which later coupon edits do not change.
+- **Usage:** counted from registrations: pending and confirmed hold a use, a
+  rejected registration releases it.
+- **Zero payable:** a code that leaves nothing to pay is blocked with an
+  explanation (`registration.allowZeroPayable` is `false` until the organizers
+  decide, open question V4).
+- **No invented codes:** the store starts with no coupons. Six synthetic
+  `DEMO-` codes (fixed, percentage, competition-only, 100 %, expired,
+  disabled) are added only by the "Add synthetic test coupons" demo control.
+
+#### Verification (2026-12-11)
+
+| Check                                               | Result                                                                       |
+| --------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `npm run check` (format, lint, types, tests, build) | Pass — 27 files, 399 tests (362 → 399)                                       |
+| `npx playwright test`                               | Pass — 37 tests, incl. a coupon scenario with axe on error, applied and Rs 0 |
+| Local fee summary screenshots, 1280 / 390 / 320     | No overflow; amounts no longer wrap ("Rs / 800"); code chip keeps its hyphen |
+
+Spec examples covered by tests: Rs 100 fixed on Rs 800 → Rs 700; 10 % on
+Rs 1,000 → Rs 900; 10 % on the competition part of Rs 300 + Rs 500 → Rs 770;
+an invalid code leaves the total unchanged.
+
+Fixed during review: amounts in the fee table wrapped on narrow screens, the
+applied-code message split into columns at 320 px, and the Apply button sat
+2 px below the field.
+
+**Next checkpoint:** U6 — admin coupon management, revised registration
+review, DJ Night filter and exports.
