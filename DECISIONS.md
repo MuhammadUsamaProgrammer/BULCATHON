@@ -135,6 +135,13 @@ student ID upload). Q11 and Q12 continue as V5.
 | V25 | A route can ask for a flush footer through its route `handle` (`footerFlush`); the dark DJ Night page uses it so there is no light gap above the footer. | 2026-12-11 | Confirmed (engineering) |
 | V26 | DJ Night ticket rules (included for outsiders and MUN delegates; DJ-only Rs 500 BULC / Rs 1,000 outsiders; BULC add-on Rs 500) are derived from the fee configuration in one helper (`getDjTicketRules`) shared by the home banner and the DJ Night page. | 2026-12-11 | Confirmed (engineering, F04) |
 | V27 | Session speakers and contact channels are omitted or shown as "Coming soon" until confirmed; no "speakers to be announced" placeholder is presented as content. | 2026-12-11 | Confirmed |
+| V28 | Registration intent and fee tier are asked as two questions; stored values stay `competition` / `social_only` and `bulc` / `outsider` so existing records remain valid. A competition entry is the default intent. | 2026-12-11 | Confirmed (engineering, F04) |
+| V29 | Proposed (V10): a DJ-only ticket asks name, email, WhatsApp and the tier check (BULC enrollment number or outsider CNIC); university is optional for outsiders; no department or semester. | 2026-12-11 | Proposed default |
+| V30 | Proposed (V7): every outsider in a submission, including teammates, gives a CNIC; BULC members do not. A CNIC cannot repeat within a team. Format check only. | 2026-12-11 | Proposed default |
+| V31 | The public demo accepts only synthetic CNICs starting with 00000, so a real number is never taken by the mock. Live mode removes this rule. | 2026-12-11 | Confirmed (privacy) |
+| V32 | Proposed (V3): sender details are account holder, bank or wallet, and the last 4 digits only. Records from before the change keep their transaction ID as legacy data. | 2026-12-11 | Proposed default |
+| V33 | Proposed (V8): pitch deck PDF/PPT/PPTX up to 10 MB (required); up to 3 product visuals JPEG/PNG/WebP up to 5 MB each and an http(s) prototype link (optional). Startup name became optional; the description is required. | 2026-12-11 | Proposed default |
+| V34 | PUBG squads are identified by the captain (no squad name); in-game names are optional. | 2026-12-11 | Confirmed (10 Dec brief) |
 
 ### Open questions from the revision (do not invent answers)
 

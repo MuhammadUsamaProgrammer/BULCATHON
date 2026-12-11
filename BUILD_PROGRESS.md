@@ -42,7 +42,7 @@ Phase 2 begins only after explicit owner approval of Phase 1.
 | U1         | Dec 10 content catalog, organizers, date, fees, rules        | COMPLETE    |
 | U2         | Logos, home hero/stats, Startup + MUN features, DJ banner    | APPROVED    |
 | U3         | DJ Night, organizers, fees, rules, sessions, FAQ; navigation | COMPLETE    |
-| U4         | Registration intent/tier, DJ-only, CNIC, deck, sender info   | NOT STARTED |
+| U4         | Registration intent/tier, DJ-only, CNIC, deck, sender info   | COMPLETE    |
 | U5         | Coupon domain, fee summary apply/remove, service adapters    | NOT STARTED |
 | U6         | Admin coupons, revised registration review, DJ filter/export | NOT STARTED |
 | U7         | Integration, regression, accessibility, privacy review       | NOT STARTED |
@@ -55,7 +55,7 @@ Phase 2 begins only after explicit owner approval of Phase 1.
 | F01 | Society logos                                    | U1, U2, U3 | DONE        |
 | F02 | Date 16 December                                 | U1, U2     | DONE        |
 | F03 | Remove "Who: Students from all universities"     | U2         | DONE        |
-| F04 | Highlight DJ Night; separate DJ ticket purchase  | U2, U3, U4 | IN PROGRESS |
+| F04 | Highlight DJ Night; separate DJ ticket purchase  | U2, U3, U4 | DONE        |
 | F05 | Cards show Rs 8,000 prize pool                   | U1, U2, U3 | DONE        |
 | F06 | Remove public seat counts                        | U2, U3, U4 | IN PROGRESS |
 | F07 | Bigger Startup card with benefits                | U2, U3     | DONE        |
@@ -63,13 +63,14 @@ Phase 2 begins only after explicit owner approval of Phase 1.
 | F09 | Social links for all societies                   | U1, U3     | DONE ¹      |
 | F10 | Separate social page (DJ Night)                  | U3         | DONE        |
 | F11 | Discount coupon in registration and admin        | U5, U6     | NOT STARTED |
-| F12 | Sender account details instead of transaction ID | U4, U6     | NOT STARTED |
-| F13 | Outsiders give CNIC, not student ID              | U4, U6     | NOT STARTED |
+| F12 | Sender account details instead of transaction ID | U4, U6     | IN PROGRESS |
+| F13 | Outsiders give CNIC, not student ID              | U4, U6     | IN PROGRESS |
 
 ¹ Every society has a social-links slot on the Organizers and FAQ pages; the
 links themselves are still to be supplied (open question V1) and show "Social
-links coming soon" until then. F04 and F06 finish in U4 (DJ-only registration,
-wizard seats) and U6 (admin seats).
+links coming soon" until then. F06 finishes in U6 (admin dashboard seats);
+F12 and F13 are complete in the wizard and review screen, with admin filters
+and exports finished in U6.
 
 ## Step log
 
@@ -912,3 +913,64 @@ and awards; competitions grouped by division.
 
 **Next checkpoint:** U4 — registration intent and tier, DJ-only flow, CNIC for
 outsiders, pitch deck and visuals, sender account details.
+
+### U4 — Registration intent and tier, DJ-only, CNIC, pitch deck, sender details
+
+- **Status:** COMPLETE — feature commit `f7b9ceb`
+- **Date:** 2026-12-11
+
+#### Implemented
+
+- **Intent and tier (F04):** the first step asks two separate questions, "What
+  are you registering for?" (a competition, or a DJ Night ticket only) and
+  "Where do you study?" (BULC or another university). Stored values are
+  unchanged (`competition` / `social_only`, `bulc` / `outsider`), so saved
+  records stay valid. A competition entry is the default; a competition chosen
+  on its page is preselected. `/register?mode=dj-night` opens a DJ Night
+  ticket (the DJ Night page links there); `?mode=social` still works.
+- **DJ Night only:** skips the competition and add-on steps (shown as "Not
+  needed"); asks name, email, WhatsApp and the tier check only — the BULC
+  enrollment number, or an outsider's CNIC with university optional. No
+  department, semester or competition fields are asked or submitted.
+- **CNIC (F13):** outsiders, and outsider teammates, give a CNIC number instead
+  of a student ID upload. 13 digits or `12345-1234567-1` are accepted (spaces
+  and paste allowed), stored as digits and shown masked (`•••••-••••567-1`) in
+  review. It is a format check, not identity verification; no card image is
+  requested. The same CNIC cannot appear twice in one team. In the demo only
+  synthetic CNICs starting with `00000` are accepted (no real CNIC starts with
+  0), the sample button fills one, and the field says never to enter a real
+  number.
+- **Launchpad Live:** team name, 1–4 members, required startup description
+  (problem, solution, beneficiaries, impact), required pitch deck (PDF, PPT or
+  PPTX, up to 10 MB, checked by extension and type), optional prototype link
+  (http/https) and up to three optional product visuals (JPEG, PNG, WebP, 5 MB
+  each). Startup name is now optional. Limits live in
+  `registration.uploads` and are validated with the content. The demo keeps
+  file names, sizes and types only.
+- **PUBG Mobile:** squads are identified by the captain's name, so the squad
+  name is gone; in-game names are optional; four players with names, phones
+  and universities are still required.
+- **Sender account details (F12):** the transaction ID is replaced by the
+  paying account's holder name, bank or wallet, and last four digits only, with
+  a reminder never to share passwords, PINs, OTPs or card numbers. Records
+  made before the change keep their transaction ID and show it as legacy.
+- **Seats (F06):** the wizard no longer shows seats left; a closed competition
+  shows a neutral "Registration closed" badge and cannot be chosen.
+- **Admin review and export:** CNICs and paying accounts are masked; the
+  export never includes CNICs, screenshots or files and shows "Paid from"
+  (bank or wallet, masked digits, holder). README export table updated.
+
+#### Verification (2026-12-11)
+
+| Check                                               | Result                                                                      |
+| --------------------------------------------------- | --------------------------------------------------------------------------- |
+| `npm run check` (format, lint, types, tests, build) | Pass — 26 files, 362 tests (339 → 362)                                      |
+| `npx playwright test`                               | Pass — 36 tests, incl. axe on wizard error states with CNIC and pitch       |
+| Local wizard screenshots, 1280 / 390                | No overflow; focused invalid field stays below the sticky header (measured) |
+
+Fixed during review: file buttons whose visible text did not match their
+accessible name (axe), and the sample button silently filling teammate rows
+on a later step (now limited to the visible form).
+
+**Next checkpoint:** U5 — discount coupon domain, fee summary apply/remove,
+service adapters.
