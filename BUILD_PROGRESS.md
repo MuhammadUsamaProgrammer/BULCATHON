@@ -34,6 +34,38 @@ Phase 2 begins only after explicit owner approval of Phase 1.
 | R5         | Admin and operational states                  | NOT STARTED                    |
 | R6         | Final polish, regression and handover         | NOT STARTED                    |
 
+### Official revision (organizer review of 10 Dec 2026)
+
+| Checkpoint | Title                                                        | Status      |
+| ---------- | ------------------------------------------------------------ | ----------- |
+| U0         | Audit, scope, conflicts and missing organizer inputs         | COMPLETE    |
+| U1         | Dec 10 content catalog, organizers, date, fees, rules        | NOT STARTED |
+| U2         | Logos, home hero/stats, Startup + MUN features, DJ banner    | NOT STARTED |
+| U3         | DJ Night, organizers, fees, rules, sessions, FAQ; navigation | NOT STARTED |
+| U4         | Registration intent/tier, DJ-only, CNIC, deck, sender info   | NOT STARTED |
+| U5         | Coupon domain, fee summary apply/remove, service adapters    | NOT STARTED |
+| U6         | Admin coupons, revised registration review, DJ filter/export | NOT STARTED |
+| U7         | Integration, regression, accessibility, privacy review       | NOT STARTED |
+| U8         | Preview, changelog, organizer checklist (STOP for approval)  | NOT STARTED |
+
+#### Reviewer instruction tracker (F01–F13)
+
+| ID  | Request                                          | Checkpoint | Status      |
+| --- | ------------------------------------------------ | ---------- | ----------- |
+| F01 | Society logos                                    | U1, U2, U3 | NOT STARTED |
+| F02 | Date 16 December                                 | U1, U2     | NOT STARTED |
+| F03 | Remove "Who: Students from all universities"     | U2         | NOT STARTED |
+| F04 | Highlight DJ Night; separate DJ ticket purchase  | U2, U3, U4 | NOT STARTED |
+| F05 | Cards show Rs 8,000 prize pool                   | U1, U2, U3 | NOT STARTED |
+| F06 | Remove public seat counts                        | U2, U3, U4 | NOT STARTED |
+| F07 | Bigger Startup card with benefits                | U2, U3     | NOT STARTED |
+| F08 | Bigger MUN card                                  | U2, U3     | NOT STARTED |
+| F09 | Social links for all societies                   | U1, U3     | NOT STARTED |
+| F10 | Separate social page (DJ Night)                  | U3         | NOT STARTED |
+| F11 | Discount coupon in registration and admin        | U5, U6     | NOT STARTED |
+| F12 | Sender account details instead of transaction ID | U4, U6     | NOT STARTED |
+| F13 | Outsiders give CNIC, not student ID              | U4, U6     | NOT STARTED |
+
 ## Step log
 
 ### Step 1.1 — Repository setup and architecture
@@ -539,3 +571,109 @@ blobs it previously checked were removed; the assertion is unchanged.
   competition artwork and session features. Societies, social and community
   sections and the other pages use the new tokens and are fully legible; their
   dedicated redesign follows in R2–R5.
+
+## Official revision log (organizer review of 10 Dec 2026)
+
+The organizers reviewed the live site and sent 13 explicit changes (F01–F13)
+together with an updated event brief dated 10 Dec 2026. The brief replaces the
+30 Nov content, rules, fees and organizer assignments; the 13 instructions win
+wherever they conflict with it. Earlier specifications still govern
+architecture, quality, Git workflow and the Phase 1 / Phase 2 boundary.
+
+### U0 — Audit, scope and baseline
+
+- **Status:** COMPLETE
+- **Date:** 2026-12-11
+- **Branch:** `feat/official-review-dec10`, created from `design/ui-refresh` at
+  `65679a0`, which is identical to `main` and to the live Vercel build. `main`
+  stays untouched until the owner approves a release.
+- **Remote / identity:** `origin` = `github.com/MuhammadUsamaProgrammer/BULCATHON`;
+  the owner's existing Git identity (DECISIONS R2).
+- **Phase:** Phase 1 complete; Phase 2 (Firebase) **not authorized**. The whole
+  revision is therefore built on typed mock services with synthetic data only.
+  No Firebase SDK, configuration, secrets or cloud resources are added.
+- **CI:** `push` triggers now include `feat/**` so every revision checkpoint is
+  verified on GitHub (format, lint, types, tests, build, then end-to-end).
+
+#### Baseline (before any revision change)
+
+| Check                                                 | Result                                                                                                                                |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run check` (format, lint, types, tests, build)   | Pass — 25 files, 301 tests; existing 500 kB chunk advisory only                                                                       |
+| `npx playwright test` (journeys, scenarios, axe A/AA) | Pass — 33 tests                                                                                                                       |
+| CI on `65679a0`                                       | Pass (run 46816905164)                                                                                                                |
+| Live site                                             | `https://bulcathon.vercel.app` returns 200, serves `65679a0`                                                                          |
+| Before screenshots                                    | Home, competitions, Launchpad detail, societies, sessions, FAQ and register at 1440 and 390 px; no horizontal overflow (kept locally) |
+
+Local environment issues found and fixed (not project defects): the new private
+revision specification failed `format:check` until it was added to the local
+`.git/info/exclude` with the raw logo sources; a stale Vite preview lock from
+2 Dec (its PID now reused by a Windows service) blocked Playwright's web server
+and was removed from `node_modules/.vite/lock`.
+
+#### Current architecture (reused, not replaced)
+
+React 19, TypeScript 6 strict, Vite 8, React Router 8, Tailwind 4, Lucide,
+Vitest + Testing Library, Playwright + axe. Canonical content lives in
+`src/data/eventContent.ts` (typed by `src/domain/types.ts`, validated by
+`validateEventContent`). Pure domain rules in `src/domain` (fees, validation,
+conflicts, request builder, admin queries, CSV). UI depends on service contracts
+in `src/services/contracts`, with in-memory mocks over a shared demo store.
+
+Routes today: `/`, `/competitions`, `/competitions/:slug`, `/sessions`,
+`/societies`, `/register` (`?competition=<slug>`, `?mode=social`), `/faq`,
+`/admin/login`, `/admin`, `/admin/registrations/:id`, `/admin/settings`, 404.
+There is no standalone social page; the social ticket link is
+`/register?mode=social`.
+
+#### Conflicts between the current build and the revision
+
+| Area              | Current build                                                                                                                                                                                                              | Required                                                                                                                    | Where                                                                         |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Date              | `2026-12-17` proposed, unconfirmed; "Date to be announced"; countdown hidden (D8)                                                                                                                                          | 16 Dec 2026 confirmed; date-only display; countdown to event day (00:00 PKT), never negative                                | `eventContent.ts`, `eventDate.ts`, Hero, Footer, tests                        |
+| Societies         | 5; TEDTalk credited to GDGoC; names "Debates Society BULC", "Canva Student Chapter BULC"; role "collaborator"; neutral monograms                                                                                           | 6 with TEDx Bahria University (runs TEDTalk); official names; "co-organizer"; supplied logos; university mark separate      | `eventContent.ts`, `SocietyCard`, `SocietyLogo`, Footer, Home                 |
+| Divisions         | Category "Business"                                                                                                                                                                                                        | "Startup" (legacy id handled explicitly)                                                                                    | types, categories, filters, art                                               |
+| Hero / stats      | "Who: Students from all universities"; "Open to all universities" stat; no divisions stat                                                                                                                                  | 11 competitions · 5 divisions · Rs 88,000 · 6 societies; no "Who" block                                                     | `Hero.tsx`, `StatsStrip.tsx`                                                  |
+| Cards             | Winner Rs 5,000                                                                                                                                                                                                            | "Rs 8,000 Prize Pool"; split on details                                                                                     | `CompetitionCard`                                                             |
+| Seats             | Public seat meter ("23 of 25 seats left"), CTF "Limited to 25 seats" rule, seat-aware wizard choices, sold-out labels                                                                                                      | No public counts or scarcity; neutral "Registration closed"; caps kept internally                                           | `SeatIndicator`, `CompetitionCard`, detail page, `CompetitionStep`, CTF rules |
+| Social            | "The BULCATHON Social", social ticket, `social_only` mode                                                                                                                                                                  | DJ Night, dedicated `/dj-night`, DJ-only intent; legacy alias kept                                                          | `SocialTicketHighlight`, wizard, fees, admin, FAQ                             |
+| Featured formats  | 11 identical cards                                                                                                                                                                                                         | Larger Launchpad Live and MUN features; substantial DJ Night feature                                                        | Home, listing                                                                 |
+| Rules             | Cloud Quest PDF workflow, lab list and round timings; Vibe "2–3 hours"; Launchpad 5+3 min pitch and old criteria; MUN "Full day"; Data Hackathon and Graphic Design "coming soon"; games one-liners; no general rules page | Full Dec 10 rules for all 11; old unconfirmed timings removed; `/rules` linked from every detail                            | `eventContent.ts` sections                                                    |
+| Event format copy | "parallel within a window of up to 5 hours; MUN all day"                                                                                                                                                                   | Not in the Dec 10 brief — removed                                                                                           | `event.format`, FAQ                                                           |
+| RIZQ Little Stars | Hidden community block and code paths                                                                                                                                                                                      | Removed from public lineup; no registration                                                                                 | `community`, `CommunityProgramCard`, Home, Societies, Sessions                |
+| Speakers          | "Speakers to be announced"                                                                                                                                                                                                 | Speaker cards hidden until added                                                                                            | `SessionCard`, `SessionFeature`, Sessions                                     |
+| Payment           | Required transaction ID                                                                                                                                                                                                    | Sender account details (name, provider, last 4 by default); screenshot kept                                                 | types, validation, `PaymentStep`, admin, export, fixtures                     |
+| Outsider identity | Optional student ID upload                                                                                                                                                                                                 | CNIC number (13 digits / `12345-1234567-1`), masked; no upload                                                              | types, validation, `PersonalDetailsStep`, admin, export                       |
+| Launchpad         | Team name, startup name, short description                                                                                                                                                                                 | Plus required pitch deck and optional prototype link / visuals; description covers problem, solution, beneficiaries, impact | `CompetitionStep`, types, validation                                          |
+| PUBG              | Required squad name and in-game IDs                                                                                                                                                                                        | Squad identified by captain's name; 4 players' names, phones, universities; in-game IDs optional                            | `eventContent.ts`, `CompetitionStep`                                          |
+| Coupons           | None                                                                                                                                                                                                                       | Scoped fixed/percentage codes, apply/remove, admin management, redemption snapshots                                         | new domain, wizard, admin                                                     |
+| Pages             | No DJ Night, fees, rules pages; organizers at `/societies`                                                                                                                                                                 | `/dj-night`, `/organizers` (with `/societies` alias), `/fees-prizes`, `/rules`                                              | routes, navigation                                                            |
+| Copy              | "register your seat" in the brief's invitation                                                                                                                                                                             | "register" (F06)                                                                                                            | Home                                                                          |
+| Asset caching     | `vercel.json` gives every non-`brand/` file under `/assets/` a one-year immutable cache                                                                                                                                    | Unhashed society logos must not be cached immutably                                                                         | `vercel.json` (handled in U2)                                                 |
+
+#### Logo assets
+
+All seven supplied files were opened and match the mapping in the revision
+document. Notes for U2: TEDx (1254²) and GDGoC (1254²) are white lettering on
+black and need dark tiles; Canva (784²) is a circular gradient mark; Debating
+Society (712×710) is a navy mark on an off-white circle; RIZQ (1000²) is on
+white; the OWASP file (688×1532) has a **baked-in checkerboard** and must be
+cropped to a clean circular asset (source kept untouched); the Bahria
+University mark is only 200×200 and is used small. No image library is
+installed; processing will use the project's existing Playwright/Chrome canvas,
+with no new dependency.
+
+#### Organizer inputs still required (not invented)
+
+Official social URLs for all six societies · payment receiving accounts ·
+sender account identifier scope · coupon policy, zero-payable and redemption
+rules · mixed BULC/outsider team fees and per-member DJ entitlement · schedule
+and clash groups, and whether the CTF cap of 25 still applies · event start and
+DJ Night time, speakers, contact details, refund and deadline policy · CNIC
+per-member scope, privacy notice and retention · pitch deck limits and visual
+formats · whether non-student outsiders may buy DJ-only tickets · higher-
+resolution university and clean OWASP artwork. Each is tracked as an open
+question in `DECISIONS.md` (V-series).
+
+**Next checkpoint:** U1 — Dec 10 content catalog, organizers, date, fees and
+rules.
