@@ -1,4 +1,5 @@
 import { eventContent as canonicalContent } from '@/data/eventContent';
+import type { Coupon } from '@/domain/registration/coupons';
 import type { EmailEvent, RegistrationRecord } from '@/domain/registration/types';
 import type { CompetitionId, EventContent } from '@/domain/types';
 
@@ -19,6 +20,8 @@ export interface DemoState {
   /** Synthetic aggregate holds that have no backing record (scenario presets). */
   syntheticHolds: Partial<Record<CompetitionId, MockHoldCounts>>;
   registrations: RegistrationRecord[];
+  /** Discount coupons; none by default (no invented promotions). */
+  coupons: Coupon[];
   emailEvents: EmailEvent[];
   /** Number of upcoming submissions that fail with a simulated network error. */
   failNextSubmissions: number;
@@ -31,6 +34,7 @@ export interface DemoStoreOptions {
   content?: EventContent;
   holds?: Partial<Record<CompetitionId, MockHoldCounts>>;
   registrations?: RegistrationRecord[];
+  coupons?: Coupon[];
   /** Clock used for deadlines and timestamps. */
   now?: () => Date;
 }
@@ -53,6 +57,7 @@ export function createDemoStore(options: DemoStoreOptions = {}): DemoStore {
     content: structuredClone(options.content ?? canonicalContent),
     syntheticHolds: structuredClone(options.holds ?? {}),
     registrations: structuredClone(options.registrations ?? []),
+    coupons: structuredClone(options.coupons ?? []),
     emailEvents: [],
     failNextSubmissions: 0,
     submissions: {},

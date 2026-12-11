@@ -8,9 +8,12 @@ describe('application routes', () => {
   it.each([
     ['/', /BULCATHON\s*2026/],
     ['/competitions', /^Competitions$/],
-    ['/competitions/ctf', /^Capture the Flag \(CTF\)$/],
+    ['/competitions/ctf', /^Capture the Flag$/],
     ['/sessions', /^Sessions$/],
-    ['/societies', /^Societies$/],
+    ['/organizers', /^Organizers$/],
+    ['/dj-night', /^DJ Night$/],
+    ['/fees-prizes', /^Fees & Prizes$/],
+    ['/rules', /^Rules$/],
     ['/register', /^Register$/],
     ['/faq', /^FAQ & Contact$/],
   ])('renders %s with a single page heading inside the public shell', async (path, heading) => {
@@ -48,10 +51,11 @@ describe('application routes', () => {
     ).not.toHaveLength(0);
   });
 
-  it('shows "Date to be announced" while the event date is unconfirmed', async () => {
+  it('shows the confirmed event date, 16 December 2026', async () => {
     renderApp('/');
     await screen.findByRole('heading', { level: 1 });
-    expect(screen.getAllByText('Date to be announced').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Wednesday, 16 December 2026').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Date to be announced')).not.toBeInTheDocument();
   });
 
   it('derives home stats from content', async () => {
@@ -59,7 +63,7 @@ describe('application routes', () => {
     const stats = await screen.findByRole('region', { name: 'Event highlights' });
     expect(within(stats).getByText('Rs 88,000')).toBeInTheDocument();
     expect(within(stats).getByText('11')).toBeInTheDocument();
-    expect(within(stats).getByText('5')).toBeInTheDocument();
+    expect(within(stats).getByText('6')).toBeInTheDocument();
   });
 
   it('preselects a valid competition from the query string and ignores invalid ones', async () => {

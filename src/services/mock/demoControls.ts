@@ -1,3 +1,4 @@
+import { DEMO_COUPONS } from '@/data/demoCoupons';
 import { DEMO_CLASH_IDENTITY } from '@/data/demoFixtures';
 import type { RegistrationRecord } from '@/domain/registration/types';
 import type { DemoControls, DemoScenario, DemoScenarioId } from '../contracts/demo';
@@ -23,7 +24,7 @@ export const DEMO_SCENARIOS: DemoScenario[] = [
   {
     id: 'competition-closed',
     title: 'Chess registration closed',
-    description: 'Turns off registration for Gaming Arena: Chess only.',
+    description: 'Turns off registration for Chess only.',
   },
   {
     id: 'registration-closed',
@@ -45,6 +46,12 @@ export const DEMO_SCENARIOS: DemoScenario[] = [
     title: 'Organizer changes a fee',
     description:
       'Raises the BULC social add-on by Rs 100 and bumps the config version, so an open wizard must re-confirm the amount.',
+  },
+  {
+    id: 'demo-coupons',
+    title: 'Add synthetic test coupons',
+    description:
+      'Adds DEMO-FIXED100 (Rs 100 off), DEMO-10OFF (10%), DEMO-COMP10 (10% of the competition fee), DEMO-FULL (100%, blocked), DEMO-EXPIRED and DEMO-OFF. Not real promotions.',
   },
 ];
 
@@ -77,9 +84,11 @@ function clashRecord(at: string): RegistrationRecord {
       department: 'Computer Science',
       semester: '3',
       enrollmentNumber: '03-DEMO-099',
+      cnic: '',
     },
     studentIdFile: null,
     team: null,
+    pitch: null,
     extras: {},
     socialEntitlement: 'none',
     quote: {
@@ -93,7 +102,12 @@ function clashRecord(at: string): RegistrationRecord {
       requiresPolicyApproval: false,
     },
     payment: {
-      transactionId: 'DEMO-TXN-CLASH1',
+      sender: {
+        senderName: 'Demo Clash Participant',
+        transactionId: 'DEMO-TXN-0099',
+        paidAmount: '1000',
+      },
+      transactionId: null,
       screenshot: { name: 'demo-payment.png', size: 120_000, type: 'image/png' },
     },
     status: 'pending_verification',
@@ -149,14 +163,24 @@ export function createDemoControls(store: DemoStore): DemoControls {
         }
         case 'submission-failure':
           return { ...state, failNextSubmissions: state.failNextSubmissions + 1 };
+        case 'demo-coupons': {
+          const existing = new Set(state.coupons.map((coupon) => coupon.code));
+          return {
+            ...state,
+            coupons: [
+              ...state.coupons,
+              ...DEMO_COUPONS.filter((coupon) => !existing.has(coupon.code)),
+            ],
+          };
+        }
         case 'fee-change':
           return {
             ...state,
             content: {
               ...state.content,
-              socialTicket: {
-                ...state.content.socialTicket,
-                bulcAddOn: state.content.socialTicket.bulcAddOn + 100,
+              djNight: {
+                ...state.content.djNight,
+                bulcAddOn: state.content.djNight.bulcAddOn + 100,
               },
               registration: {
                 ...state.content.registration,

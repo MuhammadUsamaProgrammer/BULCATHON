@@ -89,6 +89,10 @@
 
   --animate-rise: rise 420ms var(--ease-out-quart) both;
   --animate-settle: settle 450ms var(--ease-out-quart) both;
+  /* DJ Night equalizer; ends at full height, so reduced motion shows still bars. */
+  --animate-eq: eq 1.5s ease-in-out infinite;
+  /* DJ Night spotlights; start and end at the same angle. */
+  --animate-sweep: sweep 9s ease-in-out infinite;
 
   @keyframes rise {
     from {
@@ -98,6 +102,26 @@
     to {
       opacity: 1;
       transform: none;
+    }
+  }
+
+  @keyframes eq {
+    0%,
+    100% {
+      transform: scaleY(1);
+    }
+    50% {
+      transform: scaleY(0.4);
+    }
+  }
+
+  @keyframes sweep {
+    0%,
+    100% {
+      transform: rotate(-7deg);
+    }
+    50% {
+      transform: rotate(7deg);
     }
   }
 

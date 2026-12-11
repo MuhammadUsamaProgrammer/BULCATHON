@@ -95,7 +95,7 @@ export function findRegistrationConflicts(
         continue;
       }
 
-      // Social ticket overlaps concern the registrant who holds the ticket.
+      // DJ Night ticket overlaps concern the registrant who holds the ticket.
       if (person !== candidate.people[0]) continue;
       const holdsTicket =
         record.socialEntitlement === 'standalone' ||
@@ -133,8 +133,8 @@ export function describeConflict(
     case 'clash':
       return `${who} already registered for ${competitionName(conflict.existingCompetitionId)}, which runs at the same time.`;
     case 'duplicate_social_ticket':
-      return `A social ticket has already been registered with ${via}.`;
+      return `A DJ Night ticket has already been registered with ${via}.`;
     case 'social_already_held':
-      return `A social ticket is already part of an existing registration with ${via}, so it isn’t needed again.`;
+      return `A DJ Night ticket is already part of an existing registration with ${via}, so it isn’t needed again.`;
   }
 }

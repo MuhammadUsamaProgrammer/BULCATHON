@@ -9,13 +9,14 @@ import { Card } from '@/components/ui/Card';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/feedback';
 import { Notice } from '@/components/ui/Notice';
 import {
-  type CompetitionFilter,
   DEFAULT_QUERY,
+  type CompetitionFilter,
+  type DjTicketFilter,
   type RegistrationQuery,
   type RegistrationSort,
   type StatusFilter,
 } from '@/domain/admin/registrations';
-import { formatPktTimestamp } from '@/domain/admin/export';
+import { DJ_TICKET_LABELS, type ExportScope, formatPktTimestamp } from '@/domain/admin/export';
 import { AFFILIATION_LABELS } from '@/domain/feeDisplay';
 import { formatPKR } from '@/domain/money';
 import { REGISTRATION_STATUS_LABELS } from '@/domain/registration/types';
@@ -51,7 +52,7 @@ function SummaryCards() {
     { label: REGISTRATION_STATUS_LABELS.rejected, value: data.counts.rejected },
   ];
 
-  const exportScope = async (scope: CompetitionFilter, label: string) => {
+  const exportScope = async (scope: ExportScope, label: string) => {
     const result = await admin.exportRegistrations(scope);
     if (!result.ok) {
       setMessage(result.error.message);
@@ -79,7 +80,13 @@ function SummaryCards() {
 
       <div className="grid gap-4 lg:grid-cols-[1fr_2fr]">
         <Card className="space-y-4 self-start p-5">
-          <h3 className="font-semibold text-fg">Seat-limited competitions</h3>
+          <div>
+            <h3 className="font-semibold text-fg">Seat-limited competitions</h3>
+            <p className="mt-1 text-xs text-fg-subtle">
+              Organizers only. The public site shows no seat numbers, only “Registration closed”
+              when a competition is full or closed.
+            </p>
+          </div>
           {data.capped.map((availability) => (
             <div key={availability.competitionId} className="space-y-1">
               <p className="text-sm text-fg-muted">
@@ -98,14 +105,24 @@ function SummaryCards() {
         <Card className="overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-3 p-5">
             <h3 className="font-semibold text-fg">By competition</h3>
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => void exportScope('all', 'total')}
-              leadingIcon={<Download aria-hidden className="size-4" />}
-            >
-              Export all (CSV)
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => void exportScope('dj-night', 'DJ Night ticket holder')}
+                leadingIcon={<Download aria-hidden className="size-4" />}
+              >
+                DJ Night guest list (CSV)
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => void exportScope('all', 'total')}
+                leadingIcon={<Download aria-hidden className="size-4" />}
+              >
+                Export all (CSV)
+              </Button>
+            </div>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[36rem] text-sm">
@@ -175,23 +192,29 @@ function RegistrationList() {
   const { admin } = useServices();
   const { content } = useEventContent();
   const [query, setQuery] = useState<RegistrationQuery>(DEFAULT_QUERY);
-  const ids = { search: useId(), competition: useId(), status: useId(), sort: useId() };
+  const ids = {
+    search: useId(),
+    competition: useId(),
+    status: useId(),
+    dj: useId(),
+    sort: useId(),
+  };
   const load = useCallback(() => admin.listRegistrations(query), [admin, query]);
   const page = useAdminQuery(load);
   const update = (patch: Partial<RegistrationQuery>) =>
     setQuery((current) => ({ ...current, page: 1, ...patch }));
   const nameFor = (id: string | null) =>
-    id ? (content.competitions.find((c) => c.id === id)?.shortName ?? id) : 'Social ticket only';
+    id ? (content.competitions.find((c) => c.id === id)?.shortName ?? id) : 'DJ Night ticket only';
 
   return (
     <section aria-labelledby="registrations-heading" className="space-y-5">
       <h2 id="registrations-heading" className="text-2xl font-bold text-fg">
         Registrations
       </h2>
-      <div className="grid gap-3 md:grid-cols-[2fr_1.2fr_1fr_1fr]">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1.2fr_1fr_1fr_1fr]">
         <div className="relative">
           <label htmlFor={ids.search} className="mb-1 block text-xs text-fg-subtle">
-            Search ID, name, email or phone
+            Search ID, name, email, phone or code
           </label>
           <Search
             aria-hidden
@@ -221,7 +244,7 @@ function RegistrationList() {
                 {competition.shortName}
               </option>
             ))}
-            <option value="social">Social ticket only</option>
+            <option value="social">DJ Night ticket only</option>
           </select>
         </div>
         <div>
@@ -240,6 +263,21 @@ function RegistrationList() {
                 {label}
               </option>
             ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor={ids.dj} className="mb-1 block text-xs text-fg-subtle">
+            DJ Night ticket
+          </label>
+          <select
+            id={ids.dj}
+            value={query.djTicket}
+            onChange={(event) => update({ djTicket: event.target.value as DjTicketFilter })}
+            className={selectClass}
+          >
+            <option value="all">All</option>
+            <option value="with">Has a ticket</option>
+            <option value="without">No ticket</option>
           </select>
         </div>
         <div>
@@ -276,7 +314,7 @@ function RegistrationList() {
             />
           ) : (
             <Card className="overflow-x-auto">
-              <table className="w-full min-w-[48rem] text-sm">
+              <table className="w-full min-w-[54rem] text-sm">
                 <caption className="sr-only">
                   Registrations, page {page.data.page} of {page.data.pageCount}
                 </caption>
@@ -293,6 +331,9 @@ function RegistrationList() {
                     </th>
                     <th scope="col" className="px-3 py-2.5 font-medium">
                       Entry
+                    </th>
+                    <th scope="col" className="px-3 py-2.5 font-medium">
+                      DJ Night
                     </th>
                     <th scope="col" className="px-3 py-2.5 text-right font-medium">
                       Fee
@@ -323,8 +364,17 @@ function RegistrationList() {
                           {AFFILIATION_LABELS[record.affiliation]}
                         </span>
                       </td>
+                      <td className="px-3 py-3 text-fg-muted">
+                        {DJ_TICKET_LABELS[record.socialEntitlement]}
+                      </td>
                       <td className="px-3 py-3 text-right text-fg tabular-nums">
                         {formatPKR(record.quote.total)}
+                        {record.quote.discount && (
+                          <span className="block font-mono text-xs whitespace-nowrap text-fg-subtle">
+                            {record.quote.discount.code} −
+                            {formatPKR(record.quote.discount.discount)}
+                          </span>
+                        )}
                       </td>
                       <td className="px-4 py-3">
                         <StatusBadge status={record.status} />
@@ -366,16 +416,64 @@ function RegistrationList() {
   );
 }
 
+/** Live mode: checks the production connections without exposing any credential. */
+function ConnectionCheck() {
+  const { admin } = useServices();
+  const [report, setReport] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const check = admin.checkHealth?.bind(admin);
+  if (!check) return null;
+  return (
+    <Card className="space-y-3 p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-semibold text-fg">System check</h2>
+        <Button
+          variant="secondary"
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            void check().then((result) => {
+              setBusy(false);
+              setReport(
+                result.ok
+                  ? [
+                      ...Object.entries(result.data.checks).map(
+                        ([name, value]) => `${name}: ${value}`,
+                      ),
+                      `production deployment: ${result.data.production ? 'yes' : 'no'}`,
+                      `accepting registrations: ${result.data.liveEnabled ? 'yes' : 'no'}`,
+                    ].join('\n')
+                  : result.error.message,
+              );
+            });
+          }}
+        >
+          {busy ? 'Checking…' : 'Check connections'}
+        </Button>
+      </div>
+      <div role="status" aria-live="polite">
+        {report && <pre className="text-sm whitespace-pre-wrap text-fg-muted">{report}</pre>}
+      </div>
+    </Card>
+  );
+}
+
 export function AdminDashboardPage() {
+  const { admin } = useServices();
+  const live = Boolean(admin.checkHealth);
   return (
     <div className="space-y-10">
       <PageMeta title="Admin dashboard" />
       <div className="space-y-3">
         <h1 className="text-3xl font-bold">Dashboard</h1>
-        <Notice tone="demo" title="Demo data only">
-          Synthetic registrations plus any you submit in this tab. Nothing is stored on a server,
-          and a page reload restores the demo data.
-        </Notice>
+        {live ? (
+          <ConnectionCheck />
+        ) : (
+          <Notice tone="demo" title="Demo data only">
+            Synthetic registrations plus any you submit in this tab. Nothing is stored on a server,
+            and a page reload restores the demo data.
+          </Notice>
+        )}
       </div>
       <SummaryCards />
       <RegistrationList />

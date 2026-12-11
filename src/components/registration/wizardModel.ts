@@ -1,23 +1,27 @@
+import { syntheticCnic } from '@/domain/registration/cnic';
 import { quoteRegistration, socialAddOnOffer } from '@/domain/registration/fees';
 import {
   BULC_UNIVERSITY_NAME,
   emptyDraft,
   emptyMember,
   emptyTeam,
+  isDemoRegistration,
   type RegistrationDraft,
 } from '@/domain/registration/request';
 import type {
   FileMeta,
   IndividualExtras,
   ParticipantDetails,
+  RegistrationMode,
+  SenderAccountDetails,
   TeamInput,
   TeamMemberInput,
 } from '@/domain/registration/types';
 import {
   type FieldErrors,
   validateExtras,
-  validateImageFile,
   validateParticipant,
+  validatePitchFiles,
   validateTeam,
 } from '@/domain/registration/validation';
 import {
@@ -33,15 +37,15 @@ export const STEPS: { id: StepId; title: string }[] = [
   { id: 'type', title: 'Participant type' },
   { id: 'personal', title: 'Personal details' },
   { id: 'competition', title: 'Competition' },
-  { id: 'social', title: 'Social ticket' },
+  { id: 'social', title: 'DJ Night ticket' },
   { id: 'summary', title: 'Fee summary' },
   { id: 'payment', title: 'Payment' },
   { id: 'confirmation', title: 'Confirmation' },
 ];
 
-/** Social-only registrations skip the competition step. */
+/** A DJ Night ticket on its own skips the competition and add-on steps. */
 export function isStepSkipped(step: StepId, draft: RegistrationDraft): boolean {
-  return step === 'competition' && draft.mode === 'social_only';
+  return (step === 'competition' || step === 'social') && draft.mode === 'social_only';
 }
 
 export function nextStep(step: StepId, draft: RegistrationDraft): StepId {
@@ -58,22 +62,15 @@ export function previousStep(step: StepId, draft: RegistrationDraft): StepId {
   return previous?.id ?? step;
 }
 
-export type EntryChoice = 'bulc' | 'outsider' | 'social';
-
-export function entryChoiceOf(draft: RegistrationDraft): EntryChoice | null {
-  if (draft.mode === 'social_only') return 'social';
-  if (draft.mode === 'competition') return draft.affiliation;
-  return null;
-}
-
 export type DraftAction =
-  | { type: 'setEntry'; entry: EntryChoice; preselectedCompetitionId: CompetitionId | null }
-  | { type: 'setSocialAffiliation'; affiliation: Affiliation }
+  | { type: 'setIntent'; intent: RegistrationMode; preselectedCompetitionId: CompetitionId | null }
+  | { type: 'setAffiliation'; affiliation: Affiliation }
   | { type: 'setParticipant'; field: keyof ParticipantDetails; value: string }
   | { type: 'setCompetition'; competition: Competition }
   | {
       type: 'setTeamField';
-      field: 'teamName' | 'captainInGameId' | 'startupName' | 'startupDescription';
+      field:
+        'teamName' | 'captainInGameId' | 'startupName' | 'startupDescription' | 'prototypeLink';
       value: string;
     }
   | { type: 'setTeamSize'; size: number }
@@ -86,8 +83,9 @@ export type DraftAction =
   | { type: 'setMemberAffiliation'; index: number; affiliation: Affiliation }
   | { type: 'setExtra'; key: keyof IndividualExtras; value: string }
   | { type: 'setSocialAddOn'; value: boolean }
-  | { type: 'setTransactionId'; value: string }
-  | { type: 'fillSample' };
+  | { type: 'setSender'; field: keyof SenderAccountDetails; value: string }
+  | { type: 'fillSample' }
+  | { type: 'fillSampleSender'; amount: number };
 
 export interface DraftUpdate {
   draft: RegistrationDraft;
@@ -100,6 +98,7 @@ function hasTeamData(team: TeamInput): boolean {
     team.teamName ||
     team.startupName ||
     team.startupDescription ||
+    team.prototypeLink ||
     team.captainInGameId ||
     team.members.some((member) => member.name || member.email || member.phone),
   );
@@ -128,11 +127,33 @@ function withAffiliation(draft: RegistrationDraft, affiliation: Affiliation): Dr
         ...participant,
         university,
         enrollmentNumber: affiliation === 'bulc' ? participant.enrollmentNumber : '',
+        cnic: affiliation === 'outsider' ? participant.cnic : '',
       },
     },
     notice: changed
-      ? 'Your fee, social ticket and ID fields were updated for your new selection.'
+      ? 'Your fee, DJ Night ticket and ID fields were updated for your new selection.'
       : null,
+  };
+}
+
+/**
+ * The wizard's starting draft. Intent defaults to a competition entry unless
+ * the visitor came for a DJ Night ticket; a competition chosen on its page is
+ * preselected.
+ */
+export function initialDraftFor(
+  content: EventContent,
+  options: { preselectedCompetitionId: CompetitionId | null; preselectDjNight: boolean },
+): RegistrationDraft {
+  if (options.preselectDjNight) return { ...emptyDraft(), mode: 'social_only' };
+  const competition = content.competitions.find(
+    (candidate) => candidate.id === options.preselectedCompetitionId,
+  );
+  return {
+    ...emptyDraft(),
+    mode: 'competition',
+    competitionId: competition?.id ?? null,
+    team: competition ? initialTeamFor(competition, null) : emptyTeam(),
   };
 }
 
@@ -158,8 +179,9 @@ export function updateDraft(
   action: DraftAction,
 ): DraftUpdate {
   switch (action.type) {
-    case 'setEntry': {
-      if (action.entry === 'social') {
+    case 'setIntent': {
+      if (draft.mode === action.intent) return { draft, notice: null };
+      if (action.intent === 'social_only') {
         const hadCompetitionData =
           draft.competitionId !== null || hasTeamData(draft.team) || hasExtras(draft.extras);
         return {
@@ -173,27 +195,36 @@ export function updateDraft(
           },
           notice:
             hadCompetitionData && draft.mode === 'competition'
-              ? 'Competition details were cleared because a social-only ticket does not include a competition.'
+              ? 'Competition details were cleared because a DJ Night ticket on its own does not include a competition.'
               : null,
         };
       }
-      const base: RegistrationDraft = {
-        ...draft,
-        mode: 'competition',
-        competitionId: draft.competitionId ?? action.preselectedCompetitionId,
+      const competition = content.competitions.find(
+        (candidate) => candidate.id === action.preselectedCompetitionId,
+      );
+      return {
+        draft: {
+          ...draft,
+          mode: 'competition',
+          competitionId: competition?.id ?? null,
+          team: competition ? initialTeamFor(competition, draft.affiliation) : emptyTeam(),
+        },
+        notice: null,
       };
-      const update = withAffiliation(base, action.entry);
-      if (!draft.competitionId && update.draft.competitionId) {
-        const competition = content.competitions.find((c) => c.id === update.draft.competitionId);
-        if (competition) {
-          update.draft = { ...update.draft, team: initialTeamFor(competition, action.entry) };
-        }
+    }
+
+    case 'setAffiliation': {
+      const update = withAffiliation(draft, action.affiliation);
+      const competition = content.competitions.find((c) => c.id === draft.competitionId);
+      // Untouched teammate rows follow the captain's tier by default.
+      if (competition && !hasTeamData(draft.team)) {
+        update.draft = {
+          ...update.draft,
+          team: initialTeamFor(competition, action.affiliation),
+        };
       }
       return update;
     }
-
-    case 'setSocialAffiliation':
-      return withAffiliation(draft, action.affiliation);
 
     case 'setParticipant':
       return {
@@ -275,7 +306,12 @@ export function updateDraft(
                   : member.university === BULC_UNIVERSITY_NAME
                     ? ''
                     : member.university;
-              return { ...member, affiliation: action.affiliation, university };
+              return {
+                ...member,
+                affiliation: action.affiliation,
+                university,
+                cnic: action.affiliation === 'outsider' ? member.cnic : '',
+              };
             }),
           },
         },
@@ -291,8 +327,26 @@ export function updateDraft(
     case 'setSocialAddOn':
       return { draft: { ...draft, socialAddOn: action.value }, notice: null };
 
-    case 'setTransactionId':
-      return { draft: { ...draft, transactionId: action.value }, notice: null };
+    case 'setSender':
+      return {
+        draft: { ...draft, sender: { ...draft.sender, [action.field]: action.value } },
+        notice: null,
+      };
+
+    case 'fillSampleSender': {
+      const digits = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b % 10).join('');
+      return {
+        draft: {
+          ...draft,
+          sender: {
+            senderName: draft.participant.fullName.trim() || 'Demo Sender',
+            transactionId: `DEMO-${digits}`,
+            paidAmount: String(action.amount),
+          },
+        },
+        notice: null,
+      };
+    }
 
     case 'fillSample': {
       const suffix = String(Math.floor(Math.random() * 900) + 100);
@@ -308,6 +362,7 @@ export function updateDraft(
             department: 'Computer Science',
             semester: '5',
             enrollmentNumber: outsider ? '' : `03-DEMO-${suffix}`,
+            cnic: outsider ? syntheticCnic() : '',
           },
         },
         notice: null,
@@ -319,7 +374,7 @@ export function updateDraft(
 export interface StepContext {
   content: EventContent;
   draft: RegistrationDraft;
-  studentIdFile: FileMeta | null;
+  pitchFiles: { deck: FileMeta | null; visuals: FileMeta[] };
   remainingSeats: (id: CompetitionId) => number | null | undefined;
   now?: Date;
 }
@@ -330,25 +385,19 @@ export function validateStep(step: StepId, context: StepContext): FieldErrors {
   switch (step) {
     case 'type': {
       const errors: FieldErrors = {};
-      if (!draft.mode) errors.entry = 'Choose how you are attending.';
-      else if (!draft.affiliation) errors.affiliation = 'Choose whether you are a BULC student.';
+      if (!draft.mode) errors.intent = 'Choose what you are registering for.';
+      if (!draft.affiliation) errors.affiliation = 'Choose where you study.';
       const global = getGlobalRegistrationStatus(content, context.now);
-      if (!global.open) errors.entry = global.message;
+      if (!global.open) errors.intent = global.message;
       return errors;
     }
     case 'personal': {
-      if (!draft.affiliation) return { entry: 'Choose how you are attending first.' };
-      const errors = validateParticipant(draft.affiliation, draft.participant);
-      if (draft.affiliation === 'outsider') {
-        const fileError = validateImageFile(
-          context.studentIdFile,
-          content.payment.evidence,
-          'Student ID card',
-          false,
-        );
-        if (fileError) errors['participant.studentIdFile'] = fileError;
+      if (!draft.mode || !draft.affiliation) {
+        return { intent: 'Choose what you are registering for first.' };
       }
-      return errors;
+      return validateParticipant(draft.mode, draft.affiliation, draft.participant, {
+        demo: isDemoRegistration(content),
+      });
     }
     case 'competition': {
       const competition = content.competitions.find(
@@ -364,8 +413,20 @@ export function validateStep(step: StepId, context: StepContext): FieldErrors {
       if (!status.open) return { competitionId: status.message };
       const errors =
         competition.entry.kind === 'team'
-          ? validateTeam(competition, draft.participant, draft.team)
+          ? validateTeam(competition, draft.participant, draft.team, {
+              demo: isDemoRegistration(content),
+            })
           : validateExtras(competition, draft.extras);
+      if (competition.extraFields.some((field) => field.key === 'pitchDeck')) {
+        Object.assign(
+          errors,
+          validatePitchFiles(
+            context.pitchFiles.deck,
+            context.pitchFiles.visuals,
+            content.registration.uploads,
+          ),
+        );
+      }
       if (
         Object.keys(errors).length === 0 &&
         competition.entry.kind === 'team' &&
@@ -385,7 +446,7 @@ export function validateStep(step: StepId, context: StepContext): FieldErrors {
     case 'social':
     case 'summary': {
       if (!draft.mode || !draft.affiliation)
-        return { entry: 'Choose how you are attending first.' };
+        return { intent: 'Choose what you are registering for first.' };
       const quote = quoteRegistration(content, {
         mode: draft.mode,
         affiliation: draft.affiliation,

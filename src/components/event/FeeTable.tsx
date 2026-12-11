@@ -1,18 +1,18 @@
-import type { Competition, SocialTicketPricing } from '@/domain/types';
+import type { Competition, DjNightContent } from '@/domain/types';
 import { describeFees } from '@/domain/feeDisplay';
 import { cn } from '@/lib/cn';
 
 /** BULC / other-university fee pair with social-ticket notes and fee basis. */
 export function FeeTable({
   competition,
-  socialTicket,
+  djNight,
   compact = false,
 }: {
   competition: Competition;
-  socialTicket: SocialTicketPricing;
+  djNight: DjNightContent;
   compact?: boolean;
 }) {
-  const { basis, lines } = describeFees(competition, socialTicket);
+  const { basis, lines } = describeFees(competition, djNight);
   return (
     <div>
       <dl className="grid grid-cols-2 overflow-hidden rounded-[var(--radius-control)] bg-surface-muted">

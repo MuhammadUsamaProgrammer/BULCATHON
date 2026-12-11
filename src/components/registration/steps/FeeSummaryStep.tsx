@@ -1,9 +1,12 @@
-import { Pencil } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { LoaderCircle, Pencil, TicketPercent, X } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/Button';
-import { CheckboxField } from '@/components/ui/form';
+import { CheckboxField, TextField } from '@/components/ui/form';
 import { Notice } from '@/components/ui/Notice';
 import { AFFILIATION_LABELS } from '@/domain/feeDisplay';
+import { ZERO_PAYABLE_MESSAGE } from '@/domain/registration/coupons';
+import { COVERAGE_BLOCKED_MESSAGE } from '@/domain/registration/fees';
+import { isDemoRegistration } from '@/domain/registration/request';
 import { formatPKR } from '@/domain/money';
 import type { Quote } from '@/domain/registration/types';
 import { QuoteBreakdown } from '../QuoteBreakdown';
@@ -40,6 +43,88 @@ function SummarySection({
   );
 }
 
+export interface CouponControls {
+  /** The code currently applied to the shown total. */
+  applied: string | null;
+  checking: boolean;
+  error: string | null;
+  zeroPayableBlocked: boolean;
+  onApply: (code: string) => Promise<void>;
+  onRemove: () => void;
+}
+
+/** Optional discount code: one per registration, applied as a preview. */
+function DiscountCode({ coupon, disabled }: { coupon: CouponControls; disabled: boolean }) {
+  const [value, setValue] = useState('');
+  const apply = () => {
+    if (value.trim() && !coupon.checking) void coupon.onApply(value);
+  };
+
+  if (coupon.applied) {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-success/40 bg-success/5 p-4">
+        <p className="flex items-start gap-2 text-sm text-fg" role="status">
+          <TicketPercent aria-hidden className="size-5 shrink-0 text-success" />
+          <span>
+            Discount code <strong className="font-mono whitespace-nowrap">{coupon.applied}</strong>{' '}
+            applied.
+          </span>
+        </p>
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => {
+            coupon.onRemove();
+            setValue('');
+          }}
+          leadingIcon={<X aria-hidden className="size-4" />}
+        >
+          Remove code
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-3">
+      <TextField
+        path="couponCode"
+        label="Discount code"
+        optional
+        autoComplete="off"
+        autoCapitalize="characters"
+        spellCheck={false}
+        value={value}
+        onValueChange={setValue}
+        onKeyDown={(event) => {
+          // Enter applies the code instead of moving to payment.
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            apply();
+          }
+        }}
+        error={coupon.error ?? undefined}
+        hint="One code per registration, if the organizers gave you one."
+        className="min-w-0 flex-1"
+      />
+      <Button
+        variant="secondary"
+        className="sm:mt-[1.625rem]"
+        disabled={disabled || coupon.checking || !value.trim()}
+        aria-busy={coupon.checking}
+        onClick={apply}
+        leadingIcon={
+          coupon.checking ? (
+            <LoaderCircle aria-hidden className="size-4 animate-spin motion-reduce:animate-none" />
+          ) : undefined
+        }
+      >
+        {coupon.checking ? 'Checking…' : 'Apply'}
+      </Button>
+    </div>
+  );
+}
+
 export function FeeSummaryStep({
   content,
   draft,
@@ -50,7 +135,9 @@ export function FeeSummaryStep({
   acknowledgedChange,
   onAcknowledgeChange,
   onEdit,
+  coupon,
 }: StepProps & {
+  coupon: CouponControls;
   quote: Quote | null;
   quoteError: string | null;
   /** Previously acknowledged total when the fee has since changed. */
@@ -91,18 +178,30 @@ export function FeeSummaryStep({
       )}
 
       <SummarySection
-        title="Social ticket"
+        title="DJ Night ticket"
         step={draft.mode === 'social_only' ? 'type' : 'social'}
         onEdit={onEdit}
       >
-        {quote?.socialEntitlement === 'standalone' && 'Standalone social ticket.'}
-        {quote?.socialEntitlement === 'addon' && 'Social ticket added.'}
+        {quote?.socialEntitlement === 'standalone' && 'Standalone DJ Night ticket.'}
+        {quote?.socialEntitlement === 'addon' && 'DJ Night ticket added.'}
         {quote?.socialEntitlement === 'included' && 'Included in your registration fee.'}
         {quote?.socialEntitlement === 'included_coverage_unresolved' &&
           'Included for your team; per-member coverage not yet confirmed.'}
-        {quote?.socialEntitlement === 'none' && 'No social ticket.'}
+        {quote?.socialEntitlement === 'none' && 'No DJ Night ticket.'}
         {!quote && '—'}
       </SummarySection>
+
+      <section aria-labelledby="discount-heading" className="space-y-3">
+        <h3 id="discount-heading" className="sr-only">
+          Discount code
+        </h3>
+        <DiscountCode coupon={coupon} disabled={!quote} />
+        {coupon.applied && coupon.error && (
+          <p className="text-sm text-danger" role="alert">
+            {coupon.error}
+          </p>
+        )}
+      </section>
 
       {quote ? (
         <QuoteBreakdown quote={quote} />
@@ -112,12 +211,24 @@ export function FeeSummaryStep({
         </Notice>
       )}
 
-      {quote?.notices.map((notice) => (
-        <Notice key={notice} tone="warning" title="Policy not yet confirmed">
-          {notice} In this demo you can continue; live registration stays closed until the
-          organizers approve a policy.
+      {coupon.zeroPayableBlocked && (
+        <Notice tone="danger" role="alert" title="Nothing to pay">
+          {ZERO_PAYABLE_MESSAGE} Remove the code to continue.
         </Notice>
-      ))}
+      )}
+
+      {quote?.notices.map((notice) =>
+        isDemoRegistration(content) ? (
+          <Notice key={notice} tone="warning" title="Policy not yet confirmed">
+            {notice} In this demo you can continue; live registration stays closed until the
+            organizers approve a policy.
+          </Notice>
+        ) : (
+          <Notice key={notice} tone="danger" role="alert" title="Not open yet">
+            {COVERAGE_BLOCKED_MESSAGE}
+          </Notice>
+        ),
+      )}
 
       {quote && changedSince !== null && (
         <div className="space-y-3">

@@ -1,4 +1,5 @@
 import type {
+  FileMeta,
   ParticipantDetails,
   RegistrationRecord,
   TeamInput,
@@ -16,6 +17,7 @@ export function participant(overrides: Partial<ParticipantDetails> = {}): Partic
     department: 'Computer Science',
     semester: '5',
     enrollmentNumber: '03-134231-001',
+    cnic: '',
     ...overrides,
   };
 }
@@ -28,6 +30,7 @@ export function member(index: number, overrides: Partial<TeamMemberInput> = {}):
     university: 'Bahria University Lahore Campus',
     affiliation: 'bulc',
     inGameId: `player${index}`,
+    cnic: '',
     ...overrides,
   };
 }
@@ -39,6 +42,7 @@ export function team(memberCount: number, overrides: Partial<TeamInput> = {}): T
     captainInGameId: 'captain1',
     startupName: 'Test Startup',
     startupDescription: 'A synthetic idea for tests.',
+    prototypeLink: '',
     ...overrides,
   };
 }
@@ -55,6 +59,7 @@ export function record(overrides: Partial<RegistrationRecord> = {}): Registratio
     participant: participant(),
     studentIdFile: null,
     team: null,
+    pitch: null,
     extras: {},
     socialEntitlement: 'none',
     quote: {
@@ -68,7 +73,12 @@ export function record(overrides: Partial<RegistrationRecord> = {}): Registratio
       requiresPolicyApproval: false,
     },
     payment: {
-      transactionId: 'DEMO123456',
+      sender: {
+        senderName: 'Test Participant',
+        transactionId: 'DEMO-TXN-1234',
+        paidAmount: '1000',
+      },
+      transactionId: null,
       screenshot: { name: 'p.png', size: 1000, type: 'image/png' },
     },
     status: 'pending_verification',
@@ -77,3 +87,13 @@ export function record(overrides: Partial<RegistrationRecord> = {}): Registratio
     ...overrides,
   };
 }
+
+/** Synthetic CNIC accepted by the demo (prefix 00000). */
+export const SYNTHETIC_CNIC = '00000-1234567-1';
+
+export const pdf = (overrides: Partial<FileMeta> = {}): FileMeta => ({
+  name: 'deck.pdf',
+  size: 200_000,
+  type: 'application/pdf',
+  ...overrides,
+});

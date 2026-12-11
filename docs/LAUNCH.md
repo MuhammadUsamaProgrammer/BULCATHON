@@ -1,0 +1,133 @@
+# Live registration: launch runbook
+
+Real registration needs **two** separate switches, both off by default:
+
+1. **Live build**: Vercel env `VITE_DATA_MODE=live` (Production). Without it the
+   site is the demo and never shows the payment account.
+2. **Accepting submissions**: Firestore document `config/registration`, field
+   `liveEnabled` set to the boolean `true`, by hand in the Firebase console. No
+   API or admin screen can change it.
+
+Anything other than the boolean `true` — a missing document, a missing field,
+the string `"true"`, `1`, `null` — counts as **off**: the server refuses every
+submission, and the live site shows "Registration is currently closed." (the
+form and the payment account are not shown). Covered by emulator and unit tests.
+
+## Gates before setting `liveEnabled: true`
+
+- [ ] CI green on `main` (unit, emulator integration, e2e).
+- [ ] Admin smoke test below passed on production.
+- [ ] Payment account confirmed (done 12 Dec 2026: ABL, MUHAMMAD SHAH ZAMAN).
+- [ ] Organizer approval confirmed.
+- [ ] Owner explicitly authorizes opening registrations.
+
+## Firebase console (project `bulcathon-2026`)
+
+1. **Firestore**: create the database (Native mode) if it doesn't exist.
+2. **Rules** (Firestore → Rules), publish exactly:
+
+   ```
+   rules_version = '2';
+   service cloud.firestore {
+     match /databases/{database}/documents {
+       match /{document=**} {
+         allow read, write: if false;
+       }
+     }
+   }
+   ```
+
+   The server uses the Admin SDK, which bypasses rules; browsers get no access.
+
+3. **Initial document**: collection `config`, document ID `registration`, one field:
+
+   | Field         | Type    | Value   |
+   | ------------- | ------- | ------- |
+   | `liveEnabled` | boolean | `false` |
+
+   Nothing else is needed. Open/closed state, deadlines and caps are saved
+   into `settings` on the same document by the admin Settings page.
+
+4. **Authentication**: enable Email/Password; the organizer account's UID is
+   the `ADMIN_UID` value in Vercel. Disable new sign-ups if offered
+   (Authentication → Settings → User actions).
+5. **Authorized domains**: `bulcathon.vercel.app` must be listed.
+6. Optional: TTL policy on collection group `rateLimits`, field `expiresAt`.
+
+## Google Cloud and Vercel
+
+- OAuth consent screen: publishing status **In production** (a "Testing" app's
+  refresh token expires after 7 days and uploads stop).
+- Vercel, Production scope: add `VITE_DATA_MODE` = `live`. The other 12
+  variables are already set; no new secrets are needed. Changing a `VITE_`
+  variable needs a redeploy.
+
+## Payload limit
+
+One request per registration: `multipart/form-data` with the registration as
+JSON plus the screenshot as raw bytes (no base64). Screenshots are capped at
+4 MB (4,194,304 bytes) in the form and on the server. A test builds the
+largest possible request (4 MB file, team of 10, maximal text fields): it is
+under 4.25 MB, below Vercel's 4.5 MB limit. Anything larger is refused with
+a clear "4 MB or smaller" message.
+
+## Admin-only production smoke test (registrations stay closed)
+
+With `liveEnabled` still `false`:
+
+1. Public site: home, a competition page, `/privacy` and `/terms` load; the
+   registration page says "Registration is currently closed." and shows no
+   payment account. `https://bulcathon.vercel.app/google70049ef99562599d.html`
+   shows `google-site-verification: google70049ef99562599d.html`.
+2. `/admin/login`: sign in with the organizer account. This proves the
+   Firebase web config, Firebase Auth, the Admin SDK key and `ADMIN_UID`.
+3. Dashboard → **Check connections**. Expected:
+   - `firestore: ok` (a write to `health/check`)
+   - `drive: ok (test upload and delete)` (uploads and deletes a tiny
+     synthetic image; creates the two private folders the first time)
+   - `production deployment: yes`
+   - `accepting registrations: no`
+4. Settings: change one competition's deadline, save, reload: it persists.
+   Change it back.
+5. Optional: from a signed-out private window, a registration submit is
+   refused by the server ("Registration has not opened yet.").
+
+The end-to-end submission path itself (transactions, duplicates, caps,
+screenshot upload and clean-up) is covered by the emulator integration tests
+in CI, so no public test registration is needed.
+
+## Emergency shutdown
+
+Any one of these stops new registrations immediately (the server re-reads the
+settings inside every submission transaction):
+
+1. **Firebase console**: `config/registration` → `liveEnabled` = `false`. The
+   public site shows closed within about 30 seconds.
+2. **Admin → Settings**: untick "Accept registrations" (or one
+   competition), Save.
+3. **Vercel**: Instant Rollback to the previous deployment, or remove
+   `VITE_DATA_MODE` and redeploy (the site returns to the demo).
+
+Existing registrations are kept; nothing is deleted by a shutdown.
+
+## Data deletion (D03): within 30 days after the event (by 15 Jan 2027)
+
+Deletion is manual; nothing deletes data automatically.
+
+1. Keep only what an exception requires (open payment disputes, legal
+   recordkeeping) and anonymized counts.
+2. Firestore: delete `registrations`, `transactions`, `idempotency`, `locks`,
+   `rateLimits` and `health`.
+3. Google Drive: delete the two private BULCATHON folders, then empty the trash.
+4. Record the date and who did it.
+
+## Not in this release (owner decisions, 12 Dec 2026)
+
+- Discount codes: disabled; the server refuses any code.
+- Launchpad Live: closed until pitch deck uploads work; requirement unchanged.
+- Free sessions: unavailable until official session details are provided.
+- Options with unresolved mixed-team pricing or DJ Night coverage (V5), such
+  as squads from other universities with an included DJ Night ticket: refused
+  in the form and on the server.
+- Refunds for competitions the organizers cancel: handled manually by the
+  organizing committee.

@@ -34,7 +34,7 @@ export const CATEGORY_ART: Record<CompetitionCategory, CategoryArtPalette> = {
     contrast: '#0e1130',
     highlight: '#f414bd',
   },
-  business: {
+  startup: {
     surface: 'bg-mint',
     onSurface: 'text-brand-ink',
     base: '#9dd8c7',

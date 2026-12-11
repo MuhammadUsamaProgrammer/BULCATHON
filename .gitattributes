@@ -11,3 +11,6 @@
 *.ico binary
 *.woff binary
 *.woff2 binary
+
+# Google Search Console ownership file: served byte for byte, never normalized
+public/google*.html -text

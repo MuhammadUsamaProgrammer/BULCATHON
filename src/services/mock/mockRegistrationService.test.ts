@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEMO_COUPONS } from '@/data/demoCoupons';
 import { DEMO_CLASH_IDENTITY, DEMO_REGISTRATIONS } from '@/data/demoFixtures';
 import { quoteRegistration } from '@/domain/registration/fees';
 import { normalizeEmail, normalizePhone } from '@/domain/registration/identity';
@@ -20,7 +21,7 @@ function draft(overrides: Partial<RegistrationDraft> = {}): RegistrationDraft {
     affiliation: 'bulc',
     competitionId: 'ctf',
     participant: participant(),
-    transactionId: 'DEMO-TXN-123456',
+    sender: { senderName: 'Demo Holder', transactionId: 'DEMO-TXN-4242', paidAmount: '1000' },
     ...overrides,
   };
 }
@@ -38,7 +39,7 @@ function request(services: MockServices, d: RegistrationDraft): RegistrationRequ
   return buildRegistrationRequest(
     content,
     d,
-    { studentId: null, screenshot },
+    { screenshot, pitchDeck: null, productVisuals: [] },
     { total: quote.quote.total, configVersion: quote.quote.configVersion },
   );
 }
@@ -74,7 +75,7 @@ describe('mock registration service', () => {
     expect(result.data).toMatchObject({
       status: 'pending_verification',
       amount: 300,
-      itemLabel: 'Capture the Flag (CTF)',
+      itemLabel: 'Capture the Flag',
       emailDelivery: 'simulated',
       isDemo: true,
     });
@@ -99,7 +100,13 @@ describe('mock registration service', () => {
     );
     expect(services.store.getState().registrations).toHaveLength(1);
 
-    const changed = { ...req, payment: { ...req.payment, transactionId: 'DEMO-TXN-999999' } };
+    const changed = {
+      ...req,
+      payment: {
+        ...req.payment,
+        sender: { ...req.payment.sender, transactionId: 'DEMO-TXN-9999' },
+      },
+    };
     expect(await services.registration.submitRegistration(changed, 'key-1')).toMatchObject({
       ok: false,
       error: { code: 'conflict' },
@@ -206,17 +213,20 @@ describe('mock registration service', () => {
     expect(services.store.getState().registrations).toHaveLength(1);
   });
 
-  it('blocks paid submissions missing a transaction ID or screenshot', async () => {
+  it('blocks paid submissions missing sender details or a screenshot', async () => {
     const services = createMockServices();
-    const req = request(services, draft({ transactionId: '' }));
+    const req = request(
+      services,
+      draft({ sender: { senderName: 'Demo Holder', transactionId: '', paidAmount: '1000' } }),
+    );
     const noScreenshot = {
       ...req,
-      payment: { transactionId: 'DEMO-TXN-123456', screenshot: null },
+      payment: { sender: req.payment.sender, screenshot: null },
     } as unknown as RegistrationRequest;
     const missingId = await services.registration.submitRegistration(req, 'a');
     expect(missingId).toMatchObject({ ok: false, error: { code: 'validation' } });
     expect(missingId.ok ? {} : missingId.error.fieldErrors).toHaveProperty([
-      'payment.transactionId',
+      'payment.sender.transactionId',
     ]);
     const missingShot = await services.registration.submitRegistration(noScreenshot, 'b');
     expect(missingShot.ok ? {} : missingShot.error.fieldErrors).toHaveProperty([
@@ -227,12 +237,15 @@ describe('mock registration service', () => {
   it('rejects hidden incompatible fields', async () => {
     const services = createMockServices();
     const req = request(services, draft());
-    const tampered: RegistrationRequest = { ...req, studentIdFile: screenshot };
+    const tampered: RegistrationRequest = {
+      ...req,
+      participant: { ...req.participant, cnic: '0000012345671' },
+    };
     expect(await services.registration.submitRegistration(tampered, 'k')).toMatchObject({
       ok: false,
       error: {
         code: 'validation',
-        details: ['Student ID uploads apply only to students from other universities.'],
+        details: ['A CNIC is asked only from students of other universities.'],
       },
     });
   });
@@ -244,7 +257,7 @@ describe('mock registration service', () => {
     const first = await services.registration.submitRegistration(social, 'a');
     expect(first.ok && [first.data.amount, first.data.itemLabel]).toEqual([
       500,
-      'Social ticket only',
+      'DJ Night ticket only',
     ]);
     expect(await ctfRemaining(services)).toBe(25);
 
@@ -265,13 +278,23 @@ describe('mock registration service', () => {
     const d = draft({
       competitionId: 'launchpad-live',
       team: team(1, {
-        members: [member(2, { affiliation: 'outsider', university: 'Other University' })],
+        members: [
+          member(2, {
+            affiliation: 'outsider',
+            university: 'Other University',
+            cnic: '00000-1234567-2',
+          }),
+        ],
       }),
     });
     const req = buildRegistrationRequest(
       content,
       d,
-      { studentId: null, screenshot },
+      {
+        screenshot,
+        pitchDeck: { name: 'deck.pdf', size: 1000, type: 'application/pdf' },
+        productVisuals: [],
+      },
       { total: 1000, configVersion: 1 },
     );
     expect(await services.registration.submitRegistration(req, 'k')).toMatchObject({
@@ -316,5 +339,150 @@ describe('demo fixtures', () => {
       expect(normalizeEmail(r.participant.email)).toMatch(/@example\.com$/);
       expect(normalizePhone(r.participant.phone)).not.toBeNull();
     }
+  });
+});
+
+describe('discount coupons', () => {
+  const coupons = DEMO_COUPONS;
+
+  function couponRequest(services: MockServices, code: string, total: number) {
+    const { content } = services.store.getState();
+    return buildRegistrationRequest(
+      content,
+      draft({ couponCode: code }),
+      { screenshot, pitchDeck: null, productVisuals: [] },
+      { total, configVersion: content.registration.configVersion },
+    );
+  }
+
+  const ctfInput = {
+    mode: 'competition' as const,
+    affiliation: 'bulc' as const,
+    competitionId: 'ctf' as const,
+    socialAddOn: false,
+  };
+
+  it('has no active codes by default', async () => {
+    const services = createMockServices();
+    expect(services.store.getState().coupons).toEqual([]);
+    expect(
+      await services.registration.previewCoupon({ ...ctfInput, couponCode: 'DEMO-FIXED100' }),
+    ).toMatchObject({ ok: false, error: { code: 'coupon_invalid' } });
+  });
+
+  it('adds only DEMO- codes through the demo control', () => {
+    const services = createMockServices();
+    services.demo?.applyScenario('demo-coupons');
+    services.demo?.applyScenario('demo-coupons');
+    const codes = services.store.getState().coupons.map((coupon) => coupon.code);
+    expect(codes).toHaveLength(DEMO_COUPONS.length);
+    expect(codes.every((code) => code.startsWith('DEMO-'))).toBe(true);
+  });
+
+  it('previews a discounted quote without recording a use', async () => {
+    const services = createMockServices({ coupons });
+    const result = await services.registration.previewCoupon({
+      ...ctfInput,
+      couponCode: 'demo-fixed100',
+    });
+    expect(result).toMatchObject({
+      ok: true,
+      data: { total: 200, discount: { code: 'DEMO-FIXED100', discount: 100 } },
+    });
+    expect(
+      await services.registration.previewCoupon({ ...ctfInput, couponCode: 'DEMO-EXPIRED' }),
+    ).toMatchObject({ ok: false, error: { code: 'coupon_invalid', message: /expired/ } });
+    expect(services.store.getState().registrations).toHaveLength(0);
+  });
+
+  it('stores the discount in the immutable fee snapshot', async () => {
+    const services = createMockServices({ coupons });
+    const result = await services.registration.submitRegistration(
+      couponRequest(services, 'DEMO-FIXED100', 200),
+      'k',
+    );
+    expect(result).toMatchObject({ ok: true, data: { amount: 200 } });
+    const record = services.store.getState().registrations[0];
+    expect(record?.quote.total).toBe(200);
+    expect(record?.quote.discount).toMatchObject({ code: 'DEMO-FIXED100', subtotal: 300 });
+    expect(record?.quote.lines.at(-1)).toMatchObject({ kind: 'discount', amount: -100 });
+
+    // Changing the coupon later does not rewrite the snapshot.
+    services.store.setState((state) => ({
+      ...state,
+      coupons: state.coupons.map((coupon) =>
+        coupon.code === 'DEMO-FIXED100' ? { ...coupon, value: 50 } : coupon,
+      ),
+    }));
+    expect(services.store.getState().registrations[0]?.quote.total).toBe(200);
+  });
+
+  it('re-validates the code at submission', async () => {
+    const services = createMockServices({ coupons });
+    const req = couponRequest(services, 'DEMO-FIXED100', 200);
+    services.store.setState((state) => ({
+      ...state,
+      coupons: state.coupons.map((coupon) =>
+        coupon.code === 'DEMO-FIXED100' ? { ...coupon, enabled: false } : coupon,
+      ),
+    }));
+    expect(await services.registration.submitRegistration(req, 'k')).toMatchObject({
+      ok: false,
+      error: { code: 'coupon_invalid', message: /removed from your total/ },
+    });
+    expect(services.store.getState().registrations).toHaveLength(0);
+  });
+
+  it('rejects a total that does not match the discounted quote', async () => {
+    const services = createMockServices({ coupons });
+    expect(
+      await services.registration.submitRegistration(
+        couponRequest(services, 'DEMO-FIXED100', 300),
+        'k',
+      ),
+    ).toMatchObject({ ok: false, error: { code: 'quote_changed' } });
+  });
+
+  it('refuses a code that would make a paid registration free (D14)', async () => {
+    const services = createMockServices({ coupons });
+    const result = await services.registration.submitRegistration(
+      couponRequest(services, 'DEMO-FULL', 0),
+      'k',
+    );
+    expect(result.ok).toBe(false);
+    expect(JSON.stringify(result)).toMatch(/reduce your total to zero/);
+    expect(services.store.getState().registrations).toHaveLength(0);
+  });
+
+  it('enforces usage limits from active registrations', async () => {
+    const limited = DEMO_COUPONS.filter((coupon) => coupon.code === 'DEMO-FIXED100').map(
+      (coupon) => ({ ...coupon, maxRedemptions: 1 }),
+    );
+    const services = createMockServices({ coupons: limited });
+    const first = await services.registration.submitRegistration(
+      couponRequest(services, 'DEMO-FIXED100', 200),
+      'k1',
+    );
+    expect(first.ok).toBe(true);
+    expect(
+      await services.registration.previewCoupon({
+        ...ctfInput,
+        competitionId: 'vibe-coding',
+        couponCode: 'DEMO-FIXED100',
+      }),
+    ).toMatchObject({ ok: false, error: { message: /usage limit/ } });
+
+    // Rejecting the registration releases its use.
+    services.store.setState((state) => ({
+      ...state,
+      registrations: state.registrations.map((record) => ({ ...record, status: 'rejected' })),
+    }));
+    expect(
+      await services.registration.previewCoupon({
+        ...ctfInput,
+        competitionId: 'vibe-coding',
+        couponCode: 'DEMO-FIXED100',
+      }),
+    ).toMatchObject({ ok: true });
   });
 });

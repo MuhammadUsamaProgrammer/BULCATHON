@@ -30,6 +30,7 @@ export function AdminSettingsPage() {
   const [form, setForm] = useState<RegistrationSettingsUpdate | null>(null);
   const [deadlineLocal, setDeadlineLocal] = useState('');
   const [capText, setCapText] = useState<Record<string, string>>({});
+  const [deadlineText, setDeadlineText] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
   const [dirty, setDirty] = useState(false);
@@ -41,6 +42,14 @@ export function AdminSettingsPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setForm(structuredClone(saved.data));
     setDeadlineLocal(isoToKarachiLocal(saved.data.deadline));
+    setDeadlineText(
+      Object.fromEntries(
+        Object.entries(saved.data.competitions).map(([id, settings]) => [
+          id,
+          isoToKarachiLocal(settings?.deadline ?? null),
+        ]),
+      ),
+    );
     setCapText(
       Object.fromEntries(
         Object.entries(saved.data.competitions).map(([id, settings]) => [
@@ -71,7 +80,13 @@ export function AdminSettingsPage() {
     const competitions = { ...form.competitions };
     for (const competition of content.competitions) {
       const text = (capText[competition.id] ?? '').trim();
-      const current = competitions[competition.id] ?? { registrationOpen: true, cap: null };
+      let current = competitions[competition.id] ?? { registrationOpen: true, cap: null };
+      const localDeadline = deadlineText[competition.id] ?? '';
+      const competitionDeadline = localDeadline ? karachiLocalToIso(localDeadline) : null;
+      if (localDeadline && !competitionDeadline) {
+        nextErrors[`deadline.${competition.id}`] = 'Enter a valid date and time.';
+      }
+      current = { ...current, deadline: competitionDeadline };
       if (text === '') {
         competitions[competition.id] = { ...current, cap: null };
       } else if (/^\d+$/.test(text)) {
@@ -121,7 +136,7 @@ export function AdminSettingsPage() {
           <CheckboxField
             path="globalOpen"
             label="Accept registrations"
-            description="Turning this off closes registration for every competition and the social ticket."
+            description="Turning this off closes registration for every competition and DJ Night tickets."
             checked={form.globalOpen}
             onChange={(globalOpen) => edit({ globalOpen })}
           />
@@ -187,6 +202,9 @@ export function AdminSettingsPage() {
                   <th scope="col" className="px-3 py-2 font-medium">
                     Holding seats
                   </th>
+                  <th scope="col" className="px-3 py-2 font-medium">
+                    Deadline (PKT)
+                  </th>
                   <th scope="col" className="px-6 py-2 font-medium">
                     Cap
                   </th>
@@ -201,6 +219,8 @@ export function AdminSettingsPage() {
                   const seats = availability.byId[competition.id];
                   const capId = `cap-${competition.id}`;
                   const capError = errors[`cap.${competition.id}`];
+                  const deadlineError = errors[`deadline.${competition.id}`];
+                  const competitionDeadlineId = `deadline-${competition.id}`;
                   return (
                     <tr key={competition.id}>
                       <th scope="row" className="px-6 py-3 text-left font-medium text-fg">
@@ -227,6 +247,36 @@ export function AdminSettingsPage() {
                       </td>
                       <td className="px-3 py-3 text-fg-muted tabular-nums">
                         {seats ? seats.pending + seats.confirmed : '—'}
+                      </td>
+                      <td className="px-3 py-3">
+                        <label htmlFor={competitionDeadlineId} className="sr-only">
+                          Registration deadline for {competition.name} (PKT)
+                        </label>
+                        <input
+                          id={competitionDeadlineId}
+                          type="datetime-local"
+                          value={deadlineText[competition.id] ?? ''}
+                          aria-invalid={Boolean(deadlineError)}
+                          aria-describedby={
+                            deadlineError ? `${competitionDeadlineId}-error` : undefined
+                          }
+                          onChange={(event) => {
+                            setDeadlineText({
+                              ...deadlineText,
+                              [competition.id]: event.target.value,
+                            });
+                            setDirty(true);
+                          }}
+                          className={`${inputClass} border-line-strong`}
+                        />
+                        {deadlineError && (
+                          <p
+                            id={`${competitionDeadlineId}-error`}
+                            className="mt-1 max-w-56 text-xs text-danger"
+                          >
+                            {deadlineError}
+                          </p>
+                        )}
                       </td>
                       <td className="px-6 py-3">
                         <label htmlFor={capId} className="sr-only">

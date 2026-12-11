@@ -10,13 +10,57 @@ import { Dialog } from '@/components/ui/Dialog';
 import { ErrorState, LoadingState } from '@/components/ui/feedback';
 import { TextAreaField } from '@/components/ui/form';
 import { Notice } from '@/components/ui/Notice';
-import { formatPktTimestamp } from '@/domain/admin/export';
+import { DJ_TICKET_LABELS, formatPktTimestamp } from '@/domain/admin/export';
 import { AFFILIATION_LABELS } from '@/domain/feeDisplay';
 import { formatPKR } from '@/domain/money';
+import { maskCnic } from '@/domain/registration/cnic';
+import { describeCouponValue } from '@/domain/registration/coupons';
+import { paidAmountMismatch } from '@/domain/registration/sender';
 import { REGISTRATION_STATUS_LABELS } from '@/domain/registration/types';
 import { useAdminQuery } from '@/hooks/useAdminQuery';
 import { useEventContent } from '@/hooks/useEventContent';
 import { useServices } from '@/hooks/useServices';
+
+/** Loads the private screenshot through the server, for the signed-in organizer only. */
+function PaymentScreenshot({ id }: { id: string }) {
+  const { admin } = useServices();
+  const [state, setState] = useState<
+    | { status: 'idle' }
+    | { status: 'loading' }
+    | { status: 'ready'; url: string }
+    | { status: 'error'; message: string }
+  >({ status: 'idle' });
+  const fetchScreenshot = admin.getPaymentScreenshot?.bind(admin);
+  if (!fetchScreenshot) return null;
+  const load = async () => {
+    setState({ status: 'loading' });
+    const result = await fetchScreenshot(id);
+    setState(
+      result.ok
+        ? { status: 'ready', url: URL.createObjectURL(result.data) }
+        : { status: 'error', message: result.error.message },
+    );
+  };
+  if (state.status === 'ready') {
+    return (
+      <a href={state.url} target="_blank" rel="noreferrer" className="mt-2 block">
+        <img
+          src={state.url}
+          alt={`Payment screenshot for ${id}`}
+          className="max-h-[32rem] w-auto rounded-lg border border-line"
+        />
+      </a>
+    );
+  }
+  return (
+    <div className="mt-2 space-y-1">
+      <Button variant="secondary" disabled={state.status === 'loading'} onClick={() => void load()}>
+        {state.status === 'loading' ? 'Loading screenshot…' : 'View payment screenshot'}
+      </Button>
+      {state.status === 'error' && <p className="text-danger">{state.message}</p>}
+    </div>
+  );
+}
 
 const EMAIL_LABELS = {
   registration_received: 'Registration received',
@@ -133,7 +177,7 @@ export function AdminRegistrationPage() {
             {record.id}
           </h1>
           <p className="mt-2 text-fg-muted">
-            {competition?.name ?? 'Social ticket only'} · submitted{' '}
+            {competition?.name ?? 'DJ Night ticket only'} · submitted{' '}
             {formatPktTimestamp(record.createdAt)} PKT
           </p>
         </div>
@@ -153,7 +197,8 @@ export function AdminRegistrationPage() {
       {pending && (
         <Card className="flex flex-col gap-3 border-warning/40 p-5 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-fg-muted">
-            Check the transaction ID and screenshot, then record your decision.
+            Match the transaction ID, amount and screenshot to the received payment, then record
+            your decision.
           </p>
           <div className="flex flex-wrap gap-3">
             <Button
@@ -180,32 +225,64 @@ export function AdminRegistrationPage() {
             <Field label="Affiliation" value={AFFILIATION_LABELS[record.affiliation]} />
             <Field label="Email" value={p.email} />
             <Field label="WhatsApp" value={p.phone} />
-            <Field label="University" value={p.university} />
-            <Field label="Department / program" value={p.department} />
-            <Field label="Semester" value={p.semester} />
+            <Field
+              label="Registration"
+              value={record.mode === 'social_only' ? 'DJ Night ticket only' : 'Competition entry'}
+            />
+            <Field label="DJ Night ticket" value={DJ_TICKET_LABELS[record.socialEntitlement]} />
+            {p.university && <Field label="University" value={p.university} />}
+            {p.department && <Field label="Department / program" value={p.department} />}
+            {p.semester && <Field label="Semester" value={p.semester} />}
             {record.affiliation === 'bulc' && (
               <Field label="Enrollment number" value={p.enrollmentNumber} />
             )}
-            {record.affiliation === 'outsider' && (
+            {p.cnic && (
               <Field
-                label="Student ID card"
-                value={
-                  record.studentIdFile
-                    ? `${record.studentIdFile.name} (not stored in demo)`
-                    : 'Not provided'
-                }
+                label="CNIC (masked)"
+                value={<span className="font-mono">{maskCnic(p.cnic)}</span>}
+              />
+            )}
+            {record.studentIdFile && (
+              <Field
+                label="Student ID card (legacy)"
+                value={`${record.studentIdFile.name} (not stored in demo)`}
               />
             )}
           </dl>
         </Section>
 
         <Section title="Payment evidence">
-          <dl className="grid gap-4">
-            <Field
-              label="Transaction ID"
-              value={<span className="font-mono">{record.payment.transactionId}</span>}
-            />
+          <dl className="grid gap-4 sm:grid-cols-2">
+            {record.payment.sender ? (
+              <>
+                <Field label="Sender name" value={record.payment.sender.senderName} />
+                <Field
+                  label="Transaction ID"
+                  value={<span className="font-mono">{record.payment.sender.transactionId}</span>}
+                />
+                <Field
+                  label="Amount paid"
+                  value={
+                    record.payment.sender.paidAmount
+                      ? formatPKR(Number(record.payment.sender.paidAmount))
+                      : '—'
+                  }
+                />
+              </>
+            ) : (
+              <Field
+                label="Transaction ID (legacy record)"
+                value={<span className="font-mono">{record.payment.transactionId ?? '—'}</span>}
+              />
+            )}
           </dl>
+          {record.payment.sender &&
+            paidAmountMismatch(record.payment.sender, record.quote.total) && (
+              <p className="mt-2 text-sm font-medium text-warning">
+                The amount paid differs from the {formatPKR(record.quote.total)} due. Review it
+                manually and contact the participant if needed.
+              </p>
+            )}
           <div className="mt-4 flex items-center gap-4 rounded-xl border border-dashed border-line-strong p-4">
             <span className="inline-flex size-16 shrink-0 items-center justify-center rounded-lg bg-surface-3 text-fg-subtle">
               <ImageOff aria-hidden className="size-7" />
@@ -215,17 +292,21 @@ export function AdminRegistrationPage() {
               <p className="text-fg-subtle">
                 {formatBytes(record.payment.screenshot.size)} · {record.payment.screenshot.type}
               </p>
-              <p className="mt-1 text-fg-muted">
-                Demo preview: screenshots never leave the registrant’s browser in Phase 1. Phase 2
-                shows the private image to authorized organizers only.
-              </p>
+              {record.isDemo ? (
+                <p className="mt-1 text-fg-muted">
+                  Demo preview: screenshots never leave the registrant’s browser in Phase 1. Phase 2
+                  shows the private image to authorized organizers only.
+                </p>
+              ) : (
+                <PaymentScreenshot id={record.id} />
+              )}
             </div>
           </div>
         </Section>
 
         {record.team && (
           <Section
-            title={`${record.team.teamName || 'Team'} (${record.team.members.length + 1} members)`}
+            title={`${record.team.teamName || `Captain ${p.fullName}`} (${record.team.members.length + 1} members)`}
           >
             <ul className="space-y-3">
               {record.team.members.map((member, index) => (
@@ -242,6 +323,7 @@ export function AdminRegistrationPage() {
                       member.email,
                       member.university,
                       AFFILIATION_LABELS[member.affiliation],
+                      member.cnic && `CNIC ${maskCnic(member.cnic)}`,
                       member.inGameId && `ID: ${member.inGameId}`,
                     ]
                       .filter(Boolean)
@@ -259,6 +341,29 @@ export function AdminRegistrationPage() {
               <div className="mt-3 text-sm">
                 <p className="font-medium text-fg">{record.team.startupName}</p>
                 <p className="text-fg-muted">{record.team.startupDescription}</p>
+              </div>
+            )}
+            {!record.team.startupName && record.team.startupDescription && (
+              <p className="mt-3 text-sm text-fg-muted">{record.team.startupDescription}</p>
+            )}
+            {record.team.prototypeLink && (
+              <p className="mt-2 text-sm text-fg-muted">
+                Prototype link: <span className="break-all">{record.team.prototypeLink}</span>
+              </p>
+            )}
+            {record.pitch && (
+              <div className="mt-3 text-sm">
+                <p className="font-medium text-fg">Pitch files (not stored in demo)</p>
+                <ul className="mt-1 list-disc pl-5 text-fg-muted">
+                  <li>
+                    Deck: {record.pitch.deck.name} ({formatBytes(record.pitch.deck.size)})
+                  </li>
+                  {record.pitch.visuals.map((file) => (
+                    <li key={file.name}>
+                      Visual: {file.name} ({formatBytes(file.size)})
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
           </Section>
@@ -286,14 +391,26 @@ export function AdminRegistrationPage() {
           ) : (
             <p className="text-fg">Total: {formatPKR(record.quote.total)}</p>
           )}
+          {record.quote.discount && (
+            <dl className="mt-3 grid gap-4 sm:grid-cols-2">
+              <Field
+                label="Discount code"
+                value={<span className="font-mono">{record.quote.discount.code}</span>}
+              />
+              <Field
+                label="Terms when applied"
+                value={`${describeCouponValue(record.quote.discount)} off ${formatPKR(record.quote.discount.eligibleSubtotal)} eligible; ${formatPKR(record.quote.discount.discount)} discount`}
+              />
+            </dl>
+          )}
           <p className="mt-2 text-xs text-fg-subtle">
-            Recorded at submission (config version {record.quote.configVersion}); later fee edits do
-            not change it.
+            Recorded at submission (config version {record.quote.configVersion}); later fee or
+            coupon edits do not change it.
           </p>
           {record.quote.requiresPolicyApproval && (
             <Notice tone="warning" className="mt-3" title="Depends on an unconfirmed policy">
               {record.quote.notices.join(' ') ||
-                'Team social ticket coverage has not been confirmed.'}
+                'Team DJ Night ticket coverage has not been confirmed.'}
             </Notice>
           )}
         </Section>
@@ -382,7 +499,7 @@ export function AdminRegistrationPage() {
           value={reason}
           onValueChange={setReason}
           error={reasonError}
-          hint="For example: transaction ID not found in the account statement."
+          hint="For example: no payment with this transaction ID in the statement."
         />
       </Dialog>
     </div>

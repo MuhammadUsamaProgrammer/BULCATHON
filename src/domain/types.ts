@@ -5,18 +5,27 @@
  * one dataset (`src/data/eventContent.ts`). Unknown facts are `null` or carry an
  * explicit `confirmed: false` flag so the UI can show "to be announced" states
  * instead of invented values.
+ *
+ * Source of truth: the organizers' updated brief of 10 Dec 2026 together with
+ * their 13 review instructions (see DECISIONS.md, V-series).
  */
 
 /** Integer amount in Pakistani rupees. */
 export type AmountPKR = number;
 
-export const COMPETITION_CATEGORIES = ['tech', 'creative', 'business', 'debate', 'gaming'] as const;
+/**
+ * Divisions. `startup` was called `business` before the 10 Dec brief; the old
+ * value is accepted as an alias wherever a category arrives from a URL.
+ */
+export const COMPETITION_CATEGORIES = ['tech', 'creative', 'startup', 'debate', 'gaming'] as const;
 export type CompetitionCategory = (typeof COMPETITION_CATEGORIES)[number];
 
 export const AFFILIATIONS = ['bulc', 'outsider'] as const;
 export type Affiliation = (typeof AFFILIATIONS)[number];
 
-export type SocietyId = 'gdgoc-bulc' | 'debates-bulc' | 'rizq-bulc' | 'owasp-bulc' | 'canva-bulc';
+/** Stable society IDs. `debates-bulc` is kept for the Debating Society so stored references stay valid. */
+export type SocietyId =
+  'gdgoc-bulc' | 'tedx-bahria' | 'owasp-bulc' | 'rizq-bulc' | 'debates-bulc' | 'canva-bulc';
 
 export type CompetitionId =
   | 'cloud-quest'
@@ -131,19 +140,31 @@ export interface CompetitionPrizes {
 }
 
 export interface OpportunityPackage {
+  /** Block title, e.g. "Winning team opportunity". */
   title: string;
+  /** Compact label for prize lines and tables, e.g. "RIZQ mentorship". */
+  shortLabel: string;
   providedBy: SocietyId;
   items: string[];
   /** Caveats that must be shown with the package. */
   disclaimer: string;
+  /** Optional supporting fact shown with the package. */
+  context: string | null;
 }
 
 // ---------------------------------------------------------------------------
 // Content sections
 // ---------------------------------------------------------------------------
 
+export interface ContentTable {
+  caption: string;
+  /** Header row; the first cell labels the row headers. */
+  columns: string[];
+  rows: string[][];
+}
+
 export interface ContentBlock {
-  /** Optional sub-heading, e.g. "Round 1 — Practical". */
+  /** Optional sub-heading, e.g. "Permitted". */
   heading?: string;
   paragraphs?: string[];
   bullets?: string[];
@@ -151,17 +172,19 @@ export interface ContentBlock {
   steps?: string[];
   /** Weighted criteria, e.g. judging percentages. */
   weights?: { label: string; percent: number }[];
+  /** Small data table, e.g. the PUBG Mobile placement points. */
+  table?: ContentTable;
 }
 
 /** A section is either supplied content or `null` ("Details coming soon"). */
 export type ContentSection = ContentBlock[] | null;
 
+/** Mirrors the brief's competition page template: overview, rules, submission and judging. */
 export interface CompetitionSections {
   overview: ContentSection;
-  format: ContentSection;
-  judging: ContentSection;
   rules: ContentSection;
-  whatToBring: ContentSection;
+  submission: ContentSection;
+  judging: ContentSection;
 }
 
 // ---------------------------------------------------------------------------
@@ -171,7 +194,10 @@ export interface CompetitionSections {
 export type CapacityUnit = 'participants' | 'teams';
 
 export interface CompetitionCapacity {
-  /** Maximum active (pending + confirmed) entries; `null` = no cap. */
+  /**
+   * Maximum active (pending + confirmed) entries; `null` = no cap. Internal
+   * only: seat counts and capacities are never shown publicly (F06).
+   */
   cap: number | null;
   unit: CapacityUnit;
 }
@@ -184,6 +210,9 @@ export type ExtraFieldKey =
   | 'teamName'
   | 'startupName'
   | 'startupDescription'
+  | 'pitchDeck'
+  | 'productVisuals'
+  | 'prototypeLink'
   | 'inGameId';
 
 export interface ExtraFieldConfig {
@@ -193,6 +222,24 @@ export interface ExtraFieldConfig {
   /** Shown when the requirement still needs organizer confirmation. */
   pendingConfirmation: boolean;
   helpText?: string;
+}
+
+/**
+ * Larger editorial presentation for headline formats (Launchpad Live and MUN,
+ * reviewer F07/F08). Copy is condensed from the official rules.
+ */
+export interface FeatureHighlight {
+  title: string;
+  detail: string;
+}
+
+/** Larger editorial presentation for a headline competition (F07, F08). */
+export interface CompetitionFeature {
+  headline: string;
+  /** Short scannable format facts, a few words each. */
+  tags: string[];
+  /** Benefit tiles; empty when the card derives them (e.g. awards). */
+  highlights: FeatureHighlight[];
 }
 
 export interface Competition {
@@ -210,45 +257,76 @@ export interface Competition {
   /** Credit line when it differs from "Organized by", e.g. "Powered by". */
   societyCredit: 'organized' | 'powered';
   /** Optional grouping for a shared overview, e.g. Gaming Arena. */
-  groupId: 'gaming-arena' | null;
+  groupId: CompetitionGroupId | null;
   icon: IconKey;
   entry: EntryFormat;
-  /** Human-readable duration, `null` when not supplied. */
-  duration: string | null;
   fee: CompetitionFee;
   prizes: CompetitionPrizes;
   capacity: CompetitionCapacity;
   sections: CompetitionSections;
+  /** Featured presentation on the home and listing pages; `null` for standard cards. */
+  featured: CompetitionFeature | null;
   /** Extra registration fields collected for this competition. */
   extraFields: ExtraFieldConfig[];
   /** Per-competition registration switch. */
   registrationOpen: boolean;
+  /** This competition's own deadline (ISO-8601 with offset, PKT); `null`/absent = none (D13). */
+  registrationDeadline?: string | null;
   visible: boolean;
 }
 
+export type CompetitionGroupId = 'gaming-arena';
+
+export interface CompetitionGroup {
+  id: CompetitionGroupId;
+  name: string;
+  societyId: SocietyId;
+  /** Shared notes for every format in the group, e.g. equipment provided. */
+  notes: string[];
+}
+
 // ---------------------------------------------------------------------------
-// Societies, sessions and community programmes
+// Societies and sessions
 // ---------------------------------------------------------------------------
 
 export type SocialPlatform = 'instagram' | 'linkedin' | 'facebook' | 'website' | 'x' | 'youtube';
 
+/** A verified official link. Never a guessed handle or a placeholder. */
 export interface SocialLink {
   platform: SocialPlatform;
+  /** Accessible label, e.g. "OWASP BULC on Instagram". */
+  label: string;
   url: string;
+}
+
+export type SocietyRole = 'organizer' | 'co-organizer';
+
+/**
+ * A supplied logo, prepared without recolouring or stretching. `background`
+ * is the colour the artwork sits on, so tiles match it exactly (the TEDx and
+ * GDGoC marks are white lettering on black).
+ */
+export interface LogoAsset {
+  /** Same-origin path under `/assets/`. */
+  src: string;
+  width: number;
+  height: number;
+  /** Hex colour of the artwork's own background. */
+  background: string;
 }
 
 export interface Society {
   id: SocietyId;
   name: string;
   shortName: string;
-  role: 'organizer' | 'collaborator';
+  role: SocietyRole;
   /** One-line description; `null` until supplied by the society. */
   description: string | null;
-  /** Path to an approved logo asset; `null` renders a neutral placeholder. */
-  logo: string | null;
+  /** Supplied logo; `null` renders a neutral placeholder. */
+  logo: LogoAsset | null;
   /** Approved social links only; empty until supplied. */
   links: SocialLink[];
-  /** Short public credit for what the society runs, e.g. "Powers Graphic Designing". */
+  /** Short public credit for what the society runs. */
   activitySummary: string;
 }
 
@@ -272,22 +350,10 @@ export interface Session {
   freeEntry: true;
   /** Free sessions are informational unless organizers add a sign-up process. */
   registrationRequired: false;
+  /** Speaker cards render only for listed speakers; none are shown while empty. */
   speakers: Speaker[];
   speakersConfirmed: boolean;
   visible: boolean;
-}
-
-export interface CommunityProgram {
-  id: 'rizq-little-stars';
-  title: string;
-  societyId: SocietyId;
-  summary: string;
-  activities: string[];
-  /** Hidden from public pages until organizers confirm it. */
-  confirmed: boolean;
-  visible: boolean;
-  /** Never publicly registrable. */
-  publicRegistration: false;
 }
 
 // ---------------------------------------------------------------------------
@@ -295,10 +361,13 @@ export interface CommunityProgram {
 // ---------------------------------------------------------------------------
 
 export interface EventDate {
-  /** Proposed calendar date (YYYY-MM-DD) shown only once confirmed. */
+  /** Calendar date (YYYY-MM-DD) in the event time zone; shown only once confirmed. */
   proposedDate: string | null;
   confirmed: boolean;
-  /** ISO-8601 start timestamp with offset; required for a countdown. */
+  /**
+   * ISO-8601 start timestamp with offset, once organizers announce one. While
+   * `null`, a confirmed date counts down to the start of the event day.
+   */
   startsAt: string | null;
   /** ISO-8601 end timestamp with offset, when known. */
   endsAt: string | null;
@@ -313,14 +382,27 @@ export interface ContactDetails {
   instagram: SocialLink | null;
 }
 
-export interface SocialTicketPricing {
-  /** Standalone social ticket price by affiliation. */
+/**
+ * DJ Night, the event social (renamed from "the BULCATHON social"). Competition
+ * fee policies keep the field name `social` for the DJ Night ticket so stored
+ * quotes stay readable.
+ */
+export interface DjNightContent {
+  name: string;
+  /** Standalone ticket price (no competition) by affiliation. */
   standalone: Record<Affiliation, AmountPKR>;
-  /** Optional add-on price for BULC individual entries. */
+  /** Optional add-on price for BULC students in competitions other than MUN. */
   bulcAddOn: AmountPKR;
+  /** Official description. */
   description: string;
-  /** What the ticket includes; `null` until organizers describe it. */
-  inclusions: string[] | null;
+  /** Who can attend, verbatim from the brief. */
+  attendance: string;
+}
+
+export interface GeneralRule {
+  id: string;
+  title: string;
+  text: string;
 }
 
 export interface ClashGroup {
@@ -344,6 +426,25 @@ export interface RegistrationSettings {
   liveRegistrationEnabled: boolean;
   /** Bumped whenever fees or registration rules change. */
   configVersion: number;
+  /**
+   * Whether a registration may be submitted with nothing to pay (e.g. a 100 %
+   * discount). `false` until the organizers approve a review flow (V4).
+   */
+  allowZeroPayable: boolean;
+  /** Launchpad Live upload limits (proposed; organizers to confirm, open question V8). */
+  uploads: {
+    pitchDeck: UploadRule;
+    productVisuals: UploadRule & { maxFiles: number };
+  };
+}
+
+export interface UploadRule {
+  /** Lower-case extensions including the dot, e.g. `.pdf`. */
+  allowedExtensions: string[];
+  allowedMimeTypes: string[];
+  maxFileBytes: number;
+  /** Human-readable list for hints, e.g. "PDF, PPT or PPTX". */
+  label: string;
 }
 
 export type PaymentMethodKind = 'bank' | 'jazzcash' | 'easypaisa';
@@ -379,13 +480,23 @@ export interface FaqItem {
 
 export interface EventInfo {
   name: string;
+  /** Year shown with the name, e.g. 2026. */
   edition: number;
+  /** e.g. "First edition". */
+  editionLabel: string;
   slogan: string;
+  /** Official About copy. */
+  about: string;
+  /**
+   * Official invitation copy as paragraphs (the text is unchanged apart from
+   * the reviewers' wording overrides).
+   */
+  invitation: string[];
   date: EventDate;
-  venue: { name: string; shortName: string; city: string };
+  /** Host venue. Its logo is shown separately from the societies. */
+  venue: { name: string; shortName: string; city: string; logo: LogoAsset | null };
   organizerId: SocietyId;
   eligibility: string;
-  format: string;
   contact: ContactDetails;
 }
 
@@ -395,9 +506,10 @@ export interface EventContent {
   event: EventInfo;
   societies: Society[];
   competitions: Competition[];
+  groups: CompetitionGroup[];
   sessions: Session[];
-  community: CommunityProgram[];
-  socialTicket: SocialTicketPricing;
+  djNight: DjNightContent;
+  generalRules: GeneralRule[];
   clashGroups: ClashGroup[];
   registration: RegistrationSettings;
   payment: PaymentSettings;

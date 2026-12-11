@@ -10,6 +10,18 @@ import type { Quote, RegistrationRecord } from '@/domain/registration/types';
 
 const screenshot = { name: 'demo-payment.png', size: 184_320, type: 'image/png' };
 
+/** Synthetic payment details; transaction IDs are placeholders. */
+function sender(n: number) {
+  return {
+    senderName: `Demo Participant ${String(n).padStart(2, '0')}`,
+    transactionId: `DEMO-TXN-2000${String(n).padStart(2, '0')}`,
+    paidAmount: '',
+  };
+}
+
+/** Synthetic CNIC (no real CNIC starts with 00000). */
+const demoCnic = (n: number) => `00000000000${String(n).padStart(2, '0')}`;
+
 function quote(total: number, overrides: Partial<Quote> = {}): Quote {
   return {
     lines: [],
@@ -34,6 +46,7 @@ function person(n: number, university = 'Bahria University Lahore Campus') {
     department: 'Computer Science',
     semester: '5',
     enrollmentNumber: university.startsWith('Bahria') ? `03-DEMO-0${id}` : '',
+    cnic: university.startsWith('Bahria') ? '' : demoCnic(n),
   };
 }
 
@@ -62,12 +75,14 @@ export const DEMO_REGISTRATIONS: RegistrationRecord[] = [
     affiliation: 'bulc',
     competitionId: 'ctf',
     participant: person(1),
+    // Legacy record from before the revision: transaction ID, no sender details.
     studentIdFile: null,
     team: null,
+    pitch: null,
     extras: {},
     socialEntitlement: 'addon',
     quote: quote(800, { socialEntitlement: 'addon' }),
-    payment: { transactionId: 'DEMO-TXN-100001', screenshot },
+    payment: { sender: null, transactionId: 'DEMO-TXN-100001', screenshot },
     status: 'confirmed',
     history: history('2026-12-01T09:12:00.000Z', '2026-12-01T11:40:00.000Z'),
     isDemo: true,
@@ -81,10 +96,11 @@ export const DEMO_REGISTRATIONS: RegistrationRecord[] = [
     participant: person(2, 'Demo University of Technology'),
     studentIdFile: null,
     team: null,
+    pitch: null,
     extras: {},
     socialEntitlement: 'included',
     quote: quote(1000, { socialEntitlement: 'included' }),
-    payment: { transactionId: 'DEMO-TXN-100002', screenshot },
+    payment: { sender: sender(2), transactionId: null, screenshot },
     status: 'pending_verification',
     history: history('2026-12-01T10:05:00.000Z'),
     isDemo: true,
@@ -98,10 +114,11 @@ export const DEMO_REGISTRATIONS: RegistrationRecord[] = [
     participant: person(3),
     studentIdFile: null,
     team: null,
+    pitch: null,
     extras: {},
     socialEntitlement: 'none',
     quote: quote(300),
-    payment: { transactionId: 'DEMO-TXN-100003', screenshot },
+    payment: { sender: sender(3), transactionId: null, screenshot },
     status: 'pending_verification',
     history: history('2026-12-01T10:30:00.000Z'),
     isDemo: true,
@@ -114,24 +131,28 @@ export const DEMO_REGISTRATIONS: RegistrationRecord[] = [
     competitionId: 'pubg-mobile',
     participant: person(4),
     studentIdFile: null,
+    // Squads are identified by the captain's name; in-game names are optional.
     team: {
-      teamName: 'Demo Squad Alpha',
+      teamName: '',
       members: [5, 6, 7].map((n) => ({
         name: `Demo Player ${n}`,
         email: '',
         phone: `+92 300 00000${String(n).padStart(2, '0')}`,
         university: 'Bahria University Lahore Campus',
         affiliation: 'bulc' as const,
-        inGameId: `DemoPlayer${n}`,
+        inGameId: n === 7 ? '' : `DemoPlayer${n}`,
+        cnic: '',
       })),
       captainInGameId: 'DemoCaptain4',
       startupName: '',
       startupDescription: '',
+      prototypeLink: '',
     },
+    pitch: null,
     extras: {},
     socialEntitlement: 'none',
     quote: quote(1000, { feeBasis: 'Per squad of 4' }),
-    payment: { transactionId: 'DEMO-TXN-100004', screenshot },
+    payment: { sender: sender(4), transactionId: null, screenshot },
     status: 'confirmed',
     history: history('2026-12-01T11:02:00.000Z', '2026-12-01T12:15:00.000Z'),
     isDemo: true,
@@ -154,11 +175,17 @@ export const DEMO_REGISTRATIONS: RegistrationRecord[] = [
           university: 'Demo Institute of Business',
           affiliation: 'outsider',
           inGameId: '',
+          cnic: demoCnic(9),
         },
       ],
       captainInGameId: '',
       startupName: 'Demo Water Access',
       startupDescription: 'A synthetic pitch used to demonstrate the review screen.',
+      prototypeLink: 'https://example.com/demo-prototype',
+    },
+    pitch: {
+      deck: { name: 'demo-pitch-deck.pdf', size: 1_048_576, type: 'application/pdf' },
+      visuals: [{ name: 'demo-visual.png', size: 204_800, type: 'image/png' }],
     },
     extras: {},
     socialEntitlement: 'included_coverage_unresolved',
@@ -167,7 +194,7 @@ export const DEMO_REGISTRATIONS: RegistrationRecord[] = [
       socialEntitlement: 'included_coverage_unresolved',
       requiresPolicyApproval: true,
     }),
-    payment: { transactionId: 'DEMO-TXN-100005', screenshot },
+    payment: { sender: sender(8), transactionId: null, screenshot },
     status: 'rejected',
     history: history('2026-12-01T11:20:00.000Z', undefined, '2026-12-01T13:00:00.000Z'),
     isDemo: true,
@@ -181,10 +208,11 @@ export const DEMO_REGISTRATIONS: RegistrationRecord[] = [
     participant: person(10, 'Demo University of Technology'),
     studentIdFile: null,
     team: null,
+    pitch: null,
     extras: {},
     socialEntitlement: 'standalone',
     quote: quote(1000, { socialEntitlement: 'standalone' }),
-    payment: { transactionId: 'DEMO-TXN-100006', screenshot },
+    payment: { sender: sender(10), transactionId: null, screenshot },
     status: 'pending_verification',
     history: history('2026-12-01T12:45:00.000Z'),
     isDemo: true,

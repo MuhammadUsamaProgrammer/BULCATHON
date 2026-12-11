@@ -78,7 +78,7 @@ and `docs/DESIGN_SYSTEM.md`). Functionality, content and fee rules are unchanged
 | D5  | Original SVG artwork per competition and per category, decorative and hidden from assistive technology. The banner is always shown intact.                                                                                                                          | Visual richness from meaningful art instead of icon-in-a-box cards; no invented photos, logos or facts.                                                                                                                 | 2026-12-02 | Awaiting owner approval |
 | D6  | Motion limited to a short hero entrance and hover feedback, CSS only, off under reduced motion. No animation library, parallax, scroll snapping or animated background patterns.                                                                                    | Restraint; no new dependency; content is never delayed.                                                                                                                                                                 | 2026-12-02 | Awaiting owner approval |
 | D7  | Phase 1 theme names (`fg`, `line`, `cyan`, …) stay as aliases of the new palette, and the old gradient/glow utilities are neutralized, until every screen is converted; R6 removes them.                                                                            | One design system at all times; unconverted screens stay legible and accessible during the migration.                                                                                                                   | 2026-12-02 | Confirmed               |
-| D8  | The countdown stays hidden until a start time is confirmed, regardless of generic "event page" patterns.                                                                                                                                                            | Event brief: no invented dates or urgency.                                                                                                                                                                              | 2026-12-02 | Confirmed               |
+| D8  | The countdown stays hidden until a start time is confirmed, regardless of generic "event page" patterns.                                                                                                                                                            | Event brief: no invented dates or urgency.                                                                                                                                                                              | 2026-12-02 | Superseded by V14       |
 
 ## Open questions for the organizers
 
@@ -103,6 +103,185 @@ and `docs/DESIGN_SYSTEM.md`). Functionality, content and fee rules are unchanged
 | Q17 | Duplicate social tickets across entries.                                                                                                                 | Obvious duplicates prevented; unresolved cases flagged.                                                      |
 | Q18 | Admin roles and society permissions, email provider, upload limits (proposed 5 MB), privacy and retention.                                               | To confirm before Phase 2 production.                                                                        |
 
+Questions answered or superseded by the organizers' 10 Dec 2026 review: Q2
+(date confirmed as 16 Dec 2026; start time and deadline still open — V9), Q3
+(full Data Hackathon and Graphic Designing rules supplied), Q8 (society logos
+supplied; descriptions and links still open — V1), Q10 (RIZQ Little Stars is no
+longer in the lineup), Q13 (superseded by F13: outsiders give a CNIC number, no
+student ID upload). Q11 and Q12 continue as V5.
+
+## Official revision (organizer review of 10 Dec 2026)
+
+| #   | Decision                                                                                                                                                                                                                                                                                                                                                                           | Date       | Status    |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | --------- |
+| V0a | Authority order: the 13 reviewer instructions (F01–F13) override the 10 Dec brief; the 10 Dec brief replaces the 30 Nov content, rules, fees and organizer assignments; earlier specifications still govern architecture, quality, Git workflow and the Phase 1 / Phase 2 boundary. Engineering proposals made during the revision are defaults until the organizers approve them. | 2026-12-11 | Confirmed |
+| V0b | Revision work happens on `feat/official-review-dec10` (from `65679a0`, identical to `main`). CI runs on `feat/**` pushes. Nothing reaches `main` (the live site) without owner approval.                                                                                                                                                                                           | 2026-12-11 | Confirmed |
+| V0c | Phase 2 is not authorized, so every new backend-dependent feature (DJ-only tickets, CNIC, sender details, pitch deck, coupons, coupon admin) is a typed contract with an in-memory mock and synthetic data. The public demo never accepts real CNIC numbers, account details or documents and keeps live registration disabled.                                                    | 2026-12-11 | Confirmed |
+| V0d | The private revision specification and the raw supplied logo files stay out of Git via `.git/info/exclude`; only the prepared public logo assets are committed.                                                                                                                                                                                                                    | 2026-12-11 | Confirmed |
+
+| V12 | Division id `business` renamed to `startup` (label "Startup"); `?category=business` still resolves to Startup. No stored record carries a category. | 2026-12-11 | Confirmed (engineering) |
+| V13 | Society IDs stay stable (`debates-bulc` now named "Debating Society, Bahria University"); TEDx is added as `tedx-bahria`. Roles are `organizer` and `co-organizer`; the host university is not a society. | 2026-12-11 | Confirmed (engineering) |
+| V14 | With a confirmed date and no announced start time, the countdown targets 00:00 PKT on 16 Dec 2026 and is labelled as counting to the event day; on the day it shows "It's event day", afterwards an ended state. No opening time is shown or implied. Supersedes D8. | 2026-12-11 | Proposed default |
+| V15 | Fee amounts are unchanged by the 10 Dec brief, so `configVersion` stays 1 and existing quotes stay valid. The per-format DJ Night policy keeps its stored field name `social`; visible copy says DJ Night everywhere. | 2026-12-11 | Confirmed (engineering) |
+| V16 | Invitation copy follows the brief except the reviewer overrides: the standalone "Students of BULC and every other university are welcome" line is removed (F03) and "register your seat" reads "register" (F06). Factual eligibility stays in the general rules and FAQ. | 2026-12-11 | Confirmed |
+| V17 | Competition pages follow the brief's template (overview, rules, submission, judging). Sections the organizers did not supply are omitted rather than shown as "coming soon"; old durations, lab lists and pitch lengths from 30 Nov are not carried over. | 2026-12-11 | Confirmed |
+| V18 | RIZQ Little Stars is no longer in the lineup; its hidden content and UI were removed. No registration ever referenced it. | 2026-12-11 | Confirmed |
+| V19 | Logos are shown on a tile of each mark's own background colour at native proportions; light tiles get a hairline ring. Society logo paths are not content-hashed, so they are cached for one hour instead of a year. | 2026-12-11 | Confirmed (engineering) |
+| V20 | A capped or closed competition shows the same neutral "Registration closed" state publicly; the reason (cap reached, manual close) is visible only to organizers. | 2026-12-11 | Confirmed (F06) |
+| V21 | Launchpad Live and MUN are featured through a `featured` field (headline and points from the brief) rather than hard-coded ids, so the home bento draws any one-competition division with a feature as a large card. | 2026-12-11 | Confirmed (engineering) |
+| V22 | `/organizers` is the canonical organizers page; `/societies` redirects to it. `/dj-night` is the DJ Night page and the old `/social` path redirects to it. The ticket purchase link keeps `/register?mode=social` until U4. | 2026-12-11 | Confirmed (F09, F10) |
+| V23 | Seven primary navigation items no longer fit beside the Register button at laptop widths, so the full desktop navigation shows from 1280 px and the menu button is used below that. | 2026-12-11 | Confirmed (engineering) |
+| V24 | Featured cards carry a short headline, up to three format tags (max 40 characters) and optional benefit tiles (title and detail). MUN awards are derived from its prize labels rather than repeated in content. | 2026-12-11 | Confirmed (engineering, F07, F08) |
+| V25 | A route can ask for a flush footer through its route `handle` (`footerFlush`); the dark DJ Night page uses it so there is no light gap above the footer. | 2026-12-11 | Confirmed (engineering) |
+| V26 | DJ Night ticket rules (included for outsiders and MUN delegates; DJ-only Rs 500 BULC / Rs 1,000 outsiders; BULC add-on Rs 500) are derived from the fee configuration in one helper (`getDjTicketRules`) shared by the home banner and the DJ Night page. | 2026-12-11 | Confirmed (engineering, F04) |
+| V27 | Session speakers and contact channels are omitted or shown as "Coming soon" until confirmed; no "speakers to be announced" placeholder is presented as content. | 2026-12-11 | Confirmed |
+| V28 | Registration intent and fee tier are asked as two questions; stored values stay `competition` / `social_only` and `bulc` / `outsider` so existing records remain valid. A competition entry is the default intent. | 2026-12-11 | Confirmed (engineering, F04) |
+| V29 | Proposed (V10): a DJ-only ticket asks name, email, WhatsApp and the tier check (BULC enrollment number or outsider CNIC); university is optional for outsiders; no department or semester. | 2026-12-11 | Proposed default |
+| V30 | Proposed (V7): every outsider in a submission, including teammates, gives a CNIC; BULC members do not. A CNIC cannot repeat within a team. Format check only. | 2026-12-11 | Proposed default |
+| V31 | The public demo accepts only synthetic CNICs starting with 00000, so a real number is never taken by the mock. Live mode removes this rule. | 2026-12-11 | Confirmed (privacy) |
+| V32 | Proposed (V3): sender details are account holder, bank or wallet, and the last 4 digits only. Records from before the change keep their transaction ID as legacy data. | 2026-12-11 | Proposed default |
+| V33 | Proposed (V8): pitch deck PDF/PPT/PPTX up to 10 MB (required); up to 3 product visuals JPEG/PNG/WebP up to 5 MB each and an http(s) prototype link (optional). Startup name became optional; the description is required. | 2026-12-11 | Proposed default |
+| V34 | PUBG squads are identified by the captain (no squad name); in-game names are optional. | 2026-12-11 | Confirmed (10 Dec brief) |
+| V35 | Proposed (V4): one coupon per registration, no stacking. Types are a fixed amount in whole PKR or a whole percentage; percentages round once, half up, to whole rupees; a discount never exceeds the part it applies to. | 2026-12-11 | Proposed default |
+| V36 | Proposed (V4): a coupon is scoped by format (competitions or DJ-only tickets), tier and fee part (competition, DJ Night ticket or both). DJ tickets included in a fee are worth Rs 0 and cannot be discounted. | 2026-12-11 | Proposed default |
+| V37 | Proposed (V4): usage is derived from registrations — pending and confirmed hold a use, rejected releases it — so counts cannot drift. Applying a code only previews it; the service validates it again at submission and the fee snapshot keeps the discount terms. | 2026-12-11 | Proposed default |
+| V38 | Proposed (V4): a registration with nothing to pay cannot be submitted (`allowZeroPayable: false`) until the organizers decide how it is reviewed. | 2026-12-11 | Proposed default |
+| V39 | No coupon is active by default. Synthetic `DEMO-` codes exist only after the demo control adds them; real codes need organizer approval and are created in the admin (U6). | 2026-12-11 | Confirmed (no invented codes) |
+| V40 | A coupon's code cannot change after creation; organizers archive it and create a new one. A usage limit cannot be set below the code's current uses. | 2026-12-11 | Confirmed (engineering) |
+| V41 | Coupons are archived, never deleted. Archived codes cannot be applied, edited or re-enabled; their uses stay on the registrations. Disabling is reversible and asks for confirmation. | 2026-12-11 | Confirmed (spec §6) |
+| V42 | Each coupon keeps a change history (action, organizer, time). In the demo the organizer is "Demo organizer"; live mode records the authenticated organizer. | 2026-12-11 | Confirmed (spec §6) |
+| V43 | F06 applies to the public site. Seat caps and counts stay visible to organizers in the admin dashboard and settings, as the specification asks for capacity to be kept privately. | 2026-12-11 | Confirmed (spec F06) |
+| V44 | The DJ Night guest list export includes every registration whose fee includes or buys a DJ Night ticket, one row per registration with its status. Team-member coverage stays unresolved (V5). | 2026-12-11 | Proposed default |
+| V45 | U9 (owner request, 12 Dec): the Google Search Console file `public/google70049ef99562599d.html` is committed unchanged and kept after verification. Vite copies it to the site root; Vercel serves existing files before the SPA rewrite, so `vercel.json` needs no change. A `.gitattributes` rule (`-text`) keeps its bytes from being normalized. | 2026-12-12 | Confirmed (owner) |
+| V46 | The Privacy Policy (`/privacy`) and Terms & Conditions (`/terms`) are structured content (`src/data/legalContent.ts`). Anything undecided is a pending block tied to an open decision (L1–L16) and shown as "To be confirmed by the organizers". A document can only be marked approved with an effective date and no open decisions; a test enforces this. | 2026-12-12 | Confirmed (engineering) |
+| V47 | Each legal section is labelled "Applies now" (the preview: nothing stored, synthetic CNICs only, no Firebase or Drive) or "When registration opens" (the planned Firestore, Firebase Authentication, Google Drive and Vercel functions setup), so current and planned behaviour are never mixed. | 2026-12-12 | Confirmed (engineering) |
+| V48 | The footer's bottom bar links to both legal pages on every public page, which also gives the home page the privacy policy link Google OAuth branding asks for. The pages are public, code-split and keep the preview banner. | 2026-12-12 | Confirmed (engineering) |
+| V49 | Until Phase 2 is approved, browser code reads no environment variable except the build mode, no Firebase or Google API client is installed and there are no serverless functions, so the backend variables already set on Vercel cannot reach the bundle or switch anything on. A test enforces this; a build with fake values for typical variable names leaked none of them. | 2026-12-12 | Confirmed (engineering) |
+| V50 | U10: the browser reads `VITE_DATA_MODE` (`demo` by default) only in `src/app/dataMode.ts`. Live mode shows the payment account and hides the preview-only legal sections; demo mode never shows the real account. A test allows no other environment variable. | 2026-12-12 | Confirmed (engineering) |
+| V51 | U10 (D10): transaction IDs are 4–40 letters, digits, spaces, hyphens or slashes; they are compared after removing spaces, hyphens and slashes and upper-casing, so one transaction cannot be reused across registrations. The amount paid is whole PKR; a mismatch with the total is shown to the administrator for manual review, never auto-resolved. | 2026-12-12 | Confirmed (engineering) |
+| V52 | U10: the payment screenshot limit is 4 MB (was 5 MB) so a live submission fits Vercel's 4.5 MB request limit. | 2026-12-12 | Confirmed (engineering) |
+
+### Open questions from the revision (do not invent answers)
+
+| #   | Question                                                                                                                                                                                     | Safe handling until answered                                                                         |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| V1  | Official social links for each of the six societies.                                                                                                                                         | Not shown; organizer cards say social links are coming soon. No guessed handles, no `#` links.       |
+| V2  | Payment receiving account details.                                                                                                                                                           | No payment instructions; real payment blocked.                                                       |
+| V3  | Sender account identifier scope: last 4 digits or full number/IBAN/wallet?                                                                                                                   | Proposed minimum: account holder name, bank/wallet provider, last 4 digits.                          |
+| V4  | Coupon types, scopes, limits; are 100 % / zero-payable registrations allowed; are DJ add-ons discountable; redemption policy (reserve on submit, consume on approval, release on rejection)? | Proposed defaults; no active codes; zero-payable checkout blocked.                                   |
+| V5  | Mixed BULC/outsider team fees; does the team DJ inclusion or add-on cover every member?                                                                                                      | Base team rates shown; ambiguous team totals flagged and blocked from live checkout.                 |
+| V6  | Schedule and clash groups; does the CTF cap of 25 still apply (not in the 10 Dec brief)?                                                                                                     | All paid competitions in one conservative clash group; cap kept internally and never shown publicly. |
+| V7  | Per-member CNIC scope for outsider teams; privacy notice, access and retention.                                                                                                              | Proposed per-member CNIC for outsiders; synthetic values only in the demo.                           |
+| V8  | Pitch deck limits and optional visual formats.                                                                                                                                               | Proposed PDF/PPT/PPTX up to 10 MB; JPEG/PNG/WebP visuals; demo keeps file metadata only.             |
+| V9  | Event start time, DJ Night time, speakers, contact details, refund and registration deadline.                                                                                                | Date-only display; countdown labelled as counting to event day; missing values omitted.              |
+| V10 | May non-student outsiders buy DJ-only tickets, and do they need university and semester?                                                                                                     | Proposed: DJ-only outsiders give name, email, phone and CNIC; university optional.                   |
+| V11 | Higher-resolution Bahria University mark and an official transparent OWASP BULC file.                                                                                                        | University mark shown small; OWASP cropped cleanly from the supplied file.                           |
+
+### Confirmed policy decisions (U10 — 12 Dec 2026)
+
+The project representative confirmed D01–D16 on 12 Dec 2026. They resolve the
+open legal decisions L1–L16 from U9 and are summarized in
+`src/data/legalContent.ts` (`CONFIRMED_POLICY_DECISIONS`). They are organizer
+decisions, **not** a formal university or legal approval, so both documents are
+`confirmed` with no effective date.
+
+| #   | Decision                                                                                                                                                                                                                            | Resolves       |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| D01 | Data controller: BULCATHON 2026 Organizing Committee.                                                                                                                                                                               | L1             |
+| D02 | Privacy contact: the project's privacy email, used on both pages.                                                                                                                                                                   | L2             |
+| D03 | Sensitive data (Firestore records and Drive files) deleted within 30 days after the event (by 15 Jan 2027); legal and payment-dispute exceptions; anonymized statistics may be kept. Deletion is a manual procedure, not automated. | L3             |
+| D04 | Only authorized administrators see CNICs, screenshots and payment details, enforced on the server.                                                                                                                                  | L4             |
+| D05 | Judges and societies get names, team names, universities and competition details only; submissions go to assigned judges for evaluation.                                                                                            | L5             |
+| D06 | Access, correction and deletion requests by email, after identity verification.                                                                                                                                                     | L6             |
+| D07 | Separate private Drive folders for payment screenshots and for pitch decks/submissions; no public links.                                                                                                                            | L7             |
+| D08 | Participant communications are manual (email or WhatsApp); no Resend, Brevo, SMTP or WhatsApp API.                                                                                                                                  | L8             |
+| D09 | One existing organizer Google account, `drive.file` only, no participant Google sign-in, tokens server-side, Limited Use.                                                                                                           | L9             |
+| D10 | Payment details: sender name, transaction ID, amount paid and screenshot; no bank account number field.                                                                                                                             | L10, V3        |
+| D11 | Participant cancellations non-refundable; full refund if the organizers cancel the competition; subject to law. How and when refunds are paid stays open (L17).                                                                     | L11            |
+| D12 | Manual review of incorrect, incomplete, duplicate or late payments; a screenshot never confirms automatically.                                                                                                                      | L12            |
+| D13 | Per-competition deadlines in PKT, managed in the admin without a redeploy, enforced on the server.                                                                                                                                  | L13, V9 (part) |
+| D14 | Percentage and fixed coupons; no 100% codes; a code never reduces a paid registration to zero; limits enforced under concurrency.                                                                                                   | L14, V4        |
+| D15 | DJ Night pricing unchanged; verified registrations only; passes non-transferable; timings announced later; no duplicate entitlements.                                                                                               | L15 (part)     |
+| D16 | Photography with advance notice and opt-out; participants keep their IP; submissions used for evaluation only; disqualification for misconduct; liability limited only as the law allows.                                           | L16            |
+
+**D10 supersedes F12 (owner confirmed, 12 Dec 2026):** the transaction ID is
+required again; F12 and V32 are superseded. D14 supersedes V38: a code that
+would make a paid registration free is refused instead of blocking checkout.
+
+**Launch decisions (owner, 12 Dec 2026):** discount codes stay disabled for now;
+Launchpad Live stays closed until pitch deck uploads work; free sessions stay
+unavailable until official session details are provided; live registration
+refuses every option affected by unresolved mixed-team pricing or DJ Night
+coverage (V5), on the server and in the form; refunds for competitions the
+organizers cancel are handled manually by the organizing committee (resolves
+L17, no timeline stated).
+
+Still open on the legal pages: **V5** (mixed-team fees and whether a team's
+included DJ Night ticket covers every member).
+
+The payment account (V2) was confirmed by the owner on 12 Dec 2026: bank
+transfer to Allied Bank (ABL), account title MUHAMMAD SHAH ZAMAN, PKR. It is
+shown only in live mode; the demo never displays it.
+
+## Phase 2 — production backend (proposed 12 Dec 2026, awaiting approval)
+
+The owner authorized Phase 2 development on 12 Dec 2026 (Spark plan: Cloud
+Firestore, Firebase Authentication with email/password, Google Drive API with
+the `drive.file` scope, Vercel functions). Real registrations, the production
+backend deployment and legal approval are not authorized. Full plan:
+[docs/PHASE2_PLAN.md](docs/PHASE2_PLAN.md).
+
+| #    | Proposed decision                                                                                                                                                                                                             | Status   |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| P-01 | All data access goes through Vercel functions using the Admin SDK; Firestore rules deny every client read and write. The browser uses Firebase only for organizer sign-in.                                                    | Proposed |
+| P-02 | Event text and fees stay in `src/data/eventContent.ts`, imported by the server; Firestore holds only operational state (live switch, open/closed, deadline, caps, counters, payment methods).                                 | Proposed |
+| P-03 | `VITE_DATA_MODE` (`demo` default, `live`) selects the services at build time; the server also refuses submissions unless `config/registration.liveEnabled` is true, a payment method exists and the deployment is Production. | Proposed |
+| P-04 | One request per submission (registration JSON plus screenshot) with an idempotency key; Drive is called through REST with the server-held refresh token; files are private with no permissions.                               | Proposed |
+| P-05 | Screenshots are capped at 4 MB, below Vercel's 4.5 MB request limit (the earlier proposal was 5 MB). Pitch decks and visuals wait for L7 / V8.                                                                                | Proposed |
+| P-06 | One organizer account, authorized by `ADMIN_UID`; no roles or society scopes until L4 is decided.                                                                                                                             | Proposed |
+| P-07 | In live mode, conflict checks run only at submission and do not reveal which competition another person entered, so registrations cannot be looked up by email or phone.                                                      | Proposed |
+| P-08 | CNICs are masked in registration documents and stored encrypted (AES-256-GCM, `PII_ENCRYPTION_KEY`) in a private sub-document; duplicate checks use keyed hashes (`PII_HASH_KEY`).                                            | Proposed |
+| P-09 | Abuse protection uses Firestore-backed rate limits, size caps, an origin check and a honeypot; a bot check (Cloudflare Turnstile) is added only if approved.                                                                  | Proposed |
+| P-10 | With no managed backups on Spark, a daily private JSON backup to the organizer's Drive is added only if approved, subject to the retention decision (L3).                                                                     | Proposed |
+| P-11 | Organizer sign-in lasts for the browser session (session persistence), suited to shared computers.                                                                                                                            | Proposed |
+| P-12 | Each submission and each verification decision is one Firestore transaction covering capacity, coupon uses, conflict locks, counters and idempotency.                                                                         | Proposed |
+
+### Phase 2 MVP as implemented (urgent launch override, 12 Dec 2026)
+
+The owner authorized immediate essential implementation; real registrations
+stay off until the launch gates in [docs/LAUNCH.md](docs/LAUNCH.md) pass. Where
+the MVP differs from the proposals above:
+
+| #    | Implemented decision                                                                                                                                                                                                                                                                                                                                      |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P-13 | One Vercel function (`api/index.js`, bundled from `server/` by rolldown and committed; CI fails if it is stale) serves `/api/*`. Server code reuses the domain modules unchanged.                                                                                                                                                                         |
+| P-14 | The server accepts submissions only when `config/registration.liveEnabled` is true; it is set by hand in the Firebase console and no API or admin screen can change it (replaces the payment-method part of P-03).                                                                                                                                        |
+| P-15 | No new secrets (replaces P-08 and B5): CNICs are stored as entered, protected by deny-all rules and admin-only, server-verified API access, and masked in the admin UI. Duplicate checks query normalized emails and phones; rate-limit keys are a keyed hash of the IP.                                                                                  |
+| P-16 | Concurrency: every submission runs in one Firestore transaction that re-reads settings, active holds for the competition, related registrations and the transaction-ID record, and touches lock documents per identity and per capped competition. Emulator tests prove no overselling and single use of a transaction ID under 5 concurrent submissions. |
+| P-17 | The screenshot is uploaded to Drive only after a pre-check passes; if the transaction then fails, the file is deleted. Idempotent retries return the original registration.                                                                                                                                                                               |
+| P-18 | Discount codes are refused by the live server until server-side coupon storage exists (P1). Launchpad Live is closed in live mode until a direct pitch-deck upload exists; the requirement itself is unchanged.                                                                                                                                           |
+| P-19 | Pre-payment conflict checks stay in live mode (a rate-limited endpoint) so nobody pays for a registration that would be refused; the server checks again at submission (supersedes P-07).                                                                                                                                                                 |
+| P-20 | Organizer sign-in persists in the browser (IndexedDB) and is verified against `ADMIN_UID` on every request (supersedes P-11). Status changes are recorded with the organizer's email; notifications stay manual (D08).                                                                                                                                    |
+
+### Phase 2 blockers
+
+| #   | Needed                                                                                                              | Blocks                                 |
+| --- | ------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| B1  | OAuth app publishing status "In production" (refresh tokens of "Testing" apps expire after 7 days)                  | Drive uploads in production            |
+| B2  | Staging Firebase project, test Google account and OAuth token, in Vercel's Preview scope                            | Staging tests; otherwise emulator-only |
+| B3  | Firestore database location                                                                                         | Function region                        |
+| B4  | Firebase Auth hardening (sign-up, enumeration protection, authorized domains, API key referrers)                    | Go-live                                |
+| B5  | New secrets: `PII_ENCRYPTION_KEY`, `PII_HASH_KEY`, `CRON_SECRET`                                                    | Staging and go-live                    |
+| B6  | Payment account (V2) and sender detail scope (V3 / L10)                                                             | Live switch                            |
+| B7  | Refunds, deadline, mixed-team fees, coupon rules, retention, access, legal approval (L3, L4, L11, L13, L14, V4, V5) | Affected live features; live switch    |
+| B8  | Pitch deck and visual storage (L7 / V8)                                                                             | Live Launchpad Live registration       |
+| B9  | Notifications (L8)                                                                                                  | Emails (none are sent)                 |
+| B10 | Vercel plan suitable for a fee-charging event                                                                       | Go-live                                |
+| B11 | Single shared organizer account acceptable?                                                                         | Per-person audit trail                 |
+| B12 | CTF cap of 25 (V6)                                                                                                  | Cap value                              |
+
 ## Confirmed changes to event data
 
-None yet. The written brief dated 30 Nov 2026 is the current source of truth.
+| Date       | Change                                                                                                                                                                                                  | Source                        |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| 2026-12-11 | The organizers' updated brief dated 10 Dec 2026 and their 13 review instructions are the source of truth for event content, rules, fees, prizes and organizer assignments (applied from checkpoint U1). | Organizer review, 10 Dec 2026 |

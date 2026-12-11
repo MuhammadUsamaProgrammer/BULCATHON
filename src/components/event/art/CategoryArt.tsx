@@ -39,7 +39,7 @@ const MOTIFS: Record<CompetitionCategory, (p: CategoryArtPalette) => ReactNode> 
       <path d="M244 150l40-74 40 74z" fill={p.contrast} />
     </>
   ),
-  business: (p) => (
+  startup: (p) => (
     <>
       <g fill={p.contrast}>
         <rect x="150" y="108" width="24" height="42" />

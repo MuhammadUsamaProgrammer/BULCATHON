@@ -38,9 +38,13 @@ async function submitCtf(services: MockServices) {
         email: 'gate.tester@example.com',
         phone: '0345 6781234',
       }),
-      transactionId: 'DEMO-TXN-424242',
+      sender: { senderName: 'Demo Holder', transactionId: 'DEMO-TXN-4242', paidAmount: '1000' },
     },
-    { studentId: null, screenshot: { name: 'proof.png', size: 1000, type: 'image/png' } },
+    {
+      screenshot: { name: 'proof.png', size: 1000, type: 'image/png' },
+      pitchDeck: null,
+      productVisuals: [],
+    },
     { total: quote.quote.total, configVersion: quote.quote.configVersion },
   );
   const result = await services.registration.submitRegistration(request, 'gate-key');
@@ -72,7 +76,7 @@ describe('admin demo', () => {
     const id = await submitCtf(services);
     renderApp('/admin', services);
 
-    const search = await screen.findByLabelText('Search ID, name, email or phone');
+    const search = await screen.findByLabelText('Search ID, name, email, phone or code');
     await user.type(search, 'gate.tester');
     const table = await screen.findByRole('table', { name: /Registrations, page 1/ });
     const row = within(table).getByRole('link', { name: id }).closest('tr') as HTMLElement;
@@ -80,7 +84,8 @@ describe('admin demo', () => {
 
     await user.click(within(row).getByRole('link', { name: id }));
     expect(await screen.findByRole('heading', { level: 1, name: id })).toBeInTheDocument();
-    expect(screen.getByText('DEMO-TXN-424242')).toBeInTheDocument();
+    expect(screen.getByText('DEMO-TXN-4242')).toBeInTheDocument();
+    expect(screen.getByText('Transaction ID')).toBeInTheDocument();
     expect(
       screen.getByText(/screenshots never leave the registrant’s browser/),
     ).toBeInTheDocument();
@@ -103,7 +108,7 @@ describe('admin demo', () => {
     });
   });
 
-  it('requires a reason to reject and then releases the CTF seat publicly', SLOW, async () => {
+  it('requires a reason to reject and then releases the CTF seat', SLOW, async () => {
     const user = userEvent.setup();
     const services = await signedInServices();
     const id = await submitCtf(services);
@@ -121,8 +126,15 @@ describe('admin demo', () => {
     expect(screen.getByText('Reason: Transaction not found')).toBeInTheDocument();
     unmount();
 
+    // Capacity stays an internal rule (F06): the seat is released in the
+    // availability service, and nothing about seats is shown publicly.
+    const availability = await services.content.getCompetitionAvailability('ctf');
+    expect(availability.ok && availability.data).toMatchObject({ remaining: 23 });
     renderApp('/competitions/ctf', services);
-    expect(await screen.findAllByText('23 of 25 seats left')).not.toHaveLength(0);
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /Capture the Flag/ }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/seats? left/i)).not.toBeInTheDocument();
   });
 
   it('filters by status and competition and paginates', SLOW, async () => {
@@ -135,7 +147,7 @@ describe('admin demo', () => {
     await user.selectOptions(screen.getByLabelText('Status'), 'all');
     await user.selectOptions(screen.getByLabelText('Competition'), 'ctf');
     expect(await screen.findByText('2 registrations found.')).toBeInTheDocument();
-    await user.type(screen.getByLabelText('Search ID, name, email or phone'), 'nobody-here');
+    await user.type(screen.getByLabelText('Search ID, name, email, phone or code'), 'nobody-here');
     expect(await screen.findByText('No registrations match')).toBeInTheDocument();
   });
 
@@ -163,7 +175,7 @@ describe('admin demo', () => {
       const services = await signedInServices();
       const { unmount } = renderApp('/admin/settings', services);
 
-      const cap = await screen.findByLabelText('Seat cap for Capture the Flag (CTF)');
+      const cap = await screen.findByLabelText('Seat cap for Capture the Flag');
       await user.clear(cap);
       await user.type(cap, '1');
       await user.click(screen.getByRole('button', { name: 'Save settings' }));
@@ -174,7 +186,7 @@ describe('admin demo', () => {
       await user.clear(cap);
       await user.type(cap, '25');
       await user.click(
-        screen.getByRole('checkbox', { name: 'Registration open for Capture the Flag (CTF)' }),
+        screen.getByRole('checkbox', { name: 'Registration open for Capture the Flag' }),
       );
       await user.click(screen.getByRole('button', { name: 'Save settings' }));
       expect(await screen.findByText(/Settings saved/)).toBeInTheDocument();
@@ -219,5 +231,110 @@ describe('admin demo', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Registration not found' }),
     ).toBeInTheDocument();
+  });
+});
+
+describe('admin discount codes', () => {
+  it('creates a code with a plain-language preview', SLOW, async () => {
+    const user = userEvent.setup();
+    const services = await signedInServices();
+    renderApp('/admin/coupons', services);
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Discount codes' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('No discount codes yet')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'New code' }));
+    expect(screen.getByRole('heading', { level: 2, name: 'New discount code' })).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'Create code' }));
+    expect(await screen.findByText('Some coupon details need attention.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Code')).toHaveFocus();
+
+    await user.type(screen.getByLabelText('Code'), 'volunteer-10');
+    await user.click(screen.getByRole('radio', { name: 'Percentage' }));
+    await user.type(screen.getByLabelText('Percentage off'), '10');
+    await user.selectOptions(screen.getByLabelText('Discounts'), 'competition');
+    await user.click(screen.getByRole('radio', { name: 'Selected formats only' }));
+    await user.click(screen.getByRole('checkbox', { name: 'CTF' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Other universities' }));
+    await user.type(screen.getByLabelText(/Usage limit/), '5');
+    expect(
+      screen.getByText('10% off the competition fee for BULC students on CTF; up to 5 uses.'),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Create code' }));
+
+    expect(await screen.findByText('Created VOLUNTEER-10.')).toBeInTheDocument();
+    const table = screen.getByRole('table', { name: 'Discount codes' });
+    const row = within(table)
+      .getByRole('rowheader', { name: /VOLUNTEER-10/ })
+      .closest('tr');
+    expect(within(row as HTMLElement).getByText('Active')).toBeInTheDocument();
+    expect(within(row as HTMLElement).getByText('0 of 5')).toBeInTheDocument();
+    expect(services.store.getState().coupons[0]).toMatchObject({
+      code: 'VOLUNTEER-10',
+      formats: ['ctf'],
+      tiers: ['bulc'],
+      components: 'competition',
+    });
+  });
+
+  it('confirms before disabling, and archives instead of deleting', SLOW, async () => {
+    const user = userEvent.setup();
+    const services = await signedInServices();
+    services.demo?.applyScenario('demo-coupons');
+    renderApp('/admin/coupons', services);
+
+    await user.click(await screen.findByRole('button', { name: 'Disable DEMO-10OFF' }));
+    let dialog = await screen.findByRole('dialog', { name: 'Disable DEMO-10OFF?' });
+    expect(dialog).toHaveAccessibleDescription(/already used it keep their discount/);
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(services.store.getState().coupons.find((c) => c.code === 'DEMO-10OFF')?.enabled).toBe(
+      true,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Disable DEMO-10OFF' }));
+    dialog = await screen.findByRole('dialog', { name: 'Disable DEMO-10OFF?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Disable code' }));
+    expect(await screen.findByText('DEMO-10OFF is disabled.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Enable DEMO-10OFF' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Archive DEMO-10OFF' }));
+    dialog = await screen.findByRole('dialog', { name: 'Archive DEMO-10OFF?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Archive code' }));
+    expect(await screen.findByText('DEMO-10OFF is archived.')).toBeInTheDocument();
+    expect(screen.queryByRole('rowheader', { name: /DEMO-10OFF/ })).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Status'), 'archived');
+    expect(await screen.findByRole('rowheader', { name: /DEMO-10OFF/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit DEMO-10OFF' })).not.toBeInTheDocument();
+    expect(services.store.getState().coupons).toHaveLength(6);
+  });
+
+  it('shows the audit history when editing', SLOW, async () => {
+    const user = userEvent.setup();
+    const services = await signedInServices();
+    services.demo?.applyScenario('demo-coupons');
+    renderApp('/admin/coupons', services);
+    await user.click(await screen.findByRole('button', { name: 'Edit DEMO-FIXED100' }));
+    expect(screen.getByLabelText('Code')).toBeDisabled();
+    expect(screen.getByText(/Created by Demo organizer/)).toBeInTheDocument();
+    const value = screen.getByLabelText('Amount off (Rs)');
+    await user.clear(value);
+    await user.type(value, '150');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText(/Saved DEMO-FIXED100/)).toBeInTheDocument();
+    expect(services.store.getState().coupons.find((c) => c.code === 'DEMO-FIXED100')).toMatchObject(
+      { value: 150, history: [{ action: 'created' }, { action: 'edited' }] },
+    );
+  });
+
+  it('filters registrations by DJ Night ticket', SLOW, async () => {
+    const user = userEvent.setup();
+    const services = await signedInServices();
+    renderApp('/admin', services);
+    await screen.findByRole('table', { name: /Registrations, page 1/ });
+    const holders = DEMO_REGISTRATIONS.filter((r) => r.socialEntitlement !== 'none').length;
+    await user.selectOptions(screen.getByLabelText('DJ Night ticket'), 'with');
+    expect(await screen.findByText(`${holders} registrations found.`)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'DJ Night guest list (CSV)' })).toBeInTheDocument();
   });
 });

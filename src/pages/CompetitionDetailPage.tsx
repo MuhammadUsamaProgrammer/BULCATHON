@@ -1,12 +1,12 @@
-import { ChevronRight, Clock, Gift, Trophy, Users } from 'lucide-react';
+import { ArrowRight, ChevronRight, Gift, Trophy, Users } from 'lucide-react';
 import { Link, useParams } from 'react-router';
+import { RULES_PATH } from '@/app/navigation';
 import { CATEGORY_TONES } from '@/components/event/categories';
 import { CompetitionRegisterCta } from '@/components/event/CompetitionRegisterCta';
 import { ContentSectionView } from '@/components/event/ContentSectionView';
 import { FeeTable } from '@/components/event/FeeTable';
 import { EVENT_ICONS } from '@/components/event/icons';
 import { RegistrationStatusBadge } from '@/components/event/RegistrationStatusBadge';
-import { SeatIndicator } from '@/components/event/SeatIndicator';
 import { SocietyLogo } from '@/components/event/SocietyLogo';
 import { PageMeta } from '@/components/layout/PageMeta';
 import { Badge } from '@/components/ui/Badge';
@@ -19,12 +19,12 @@ import { useCompetitionEntries } from '@/hooks/useCompetitionEntries';
 import { useEventContent } from '@/hooks/useEventContent';
 import { NotFoundPage } from './NotFoundPage';
 
+/** The brief's competition template. Sections the organizers did not supply are omitted. */
 const SECTION_ORDER: { key: keyof CompetitionSections; title: string }[] = [
   { key: 'overview', title: 'Overview' },
-  { key: 'format', title: 'Format and rounds' },
-  { key: 'judging', title: 'Judging criteria' },
   { key: 'rules', title: 'Rules' },
-  { key: 'whatToBring', title: 'What to bring' },
+  { key: 'submission', title: 'Submission' },
+  { key: 'judging', title: 'Judging and scoring' },
 ];
 
 function teamSizeLabel(competition: Competition): string | null {
@@ -45,7 +45,7 @@ export function CompetitionDetailPage() {
     return <NotFoundPage />;
   }
 
-  const { competition, society, availability, status } = entry;
+  const { competition, society, status } = entry;
   const Icon = EVENT_ICONS[competition.icon];
   const prizes = describePrizes(competition);
   const teamSize = teamSizeLabel(competition);
@@ -109,7 +109,7 @@ export function CompetitionDetailPage() {
               <span>
                 {competition.societyCredit === 'powered' ? 'Powered by' : 'Organized by'}{' '}
                 <Link
-                  to="/societies"
+                  to="/organizers"
                   className="font-semibold text-fg underline decoration-line-strong underline-offset-4 hover:text-cyan"
                 >
                   {society.name}
@@ -126,7 +126,9 @@ export function CompetitionDetailPage() {
 
       <Container className="grid grid-cols-[minmax(0,1fr)] gap-10 py-12 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="space-y-12">
-          {SECTION_ORDER.map(({ key, title }) => (
+          {SECTION_ORDER.filter(
+            ({ key }) => key === 'overview' || competition.sections[key] !== null,
+          ).map(({ key, title }) => (
             <section key={key} aria-labelledby={`section-${key}`}>
               <h2 id={`section-${key}`} className="mb-4 text-2xl font-bold text-fg">
                 {title}
@@ -156,6 +158,7 @@ export function CompetitionDetailPage() {
                     </li>
                   ))}
                 </ul>
+                {opportunity.context && <p className="mt-5 text-fg-muted">{opportunity.context}</p>}
                 <p className="mt-5 text-sm text-fg-subtle">{opportunity.disclaimer}</p>
               </Card>
             </section>
@@ -187,6 +190,38 @@ export function CompetitionDetailPage() {
               </ul>
             </section>
           )}
+
+          <section
+            aria-labelledby="section-general-rules"
+            className="rounded-[var(--radius-card)] border border-border bg-surface-muted p-6"
+          >
+            <h2 id="section-general-rules" className="text-xl font-bold text-ink">
+              General rules also apply
+            </h2>
+            <p className="mt-2 text-ink-secondary">
+              Eligibility, integrity, conduct and the other event-wide rules apply to every
+              competition. Where this competition&apos;s own rules differ, its own rules apply.
+            </p>
+            <ul className="mt-3 flex flex-wrap gap-x-5">
+              {content.generalRules.slice(0, 4).map((rule) => (
+                <li key={rule.id}>
+                  <Link
+                    to={`${RULES_PATH}#${rule.id}`}
+                    className="inline-flex min-h-11 items-center text-sm font-semibold text-link hover:text-ink"
+                  >
+                    {rule.title}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <Link
+              to={RULES_PATH}
+              className="mt-1 inline-flex min-h-11 items-center gap-2 font-semibold text-ink hover:text-link"
+            >
+              Read all general rules
+              <ArrowRight aria-hidden className="size-4" />
+            </Link>
+          </section>
         </div>
 
         <aside aria-labelledby="key-facts-heading" className="lg:sticky lg:top-24 lg:self-start">
@@ -205,25 +240,11 @@ export function CompetitionDetailPage() {
                   </span>
                 </dd>
               </div>
-              <div>
-                <dt className="sr-only">Duration</dt>
-                <dd className={`flex gap-3 ${competition.duration ? 'text-fg' : 'text-fg-subtle'}`}>
-                  <Clock aria-hidden className="mt-0.5 size-4 shrink-0 text-cyan" />
-                  {competition.duration ?? 'Duration to be announced'}
-                </dd>
-              </div>
             </dl>
-
-            {availability && availability.cap !== null && (
-              <div>
-                <h3 className="mb-2 text-sm font-semibold text-fg">Seats</h3>
-                <SeatIndicator availability={availability} />
-              </div>
-            )}
 
             <div>
               <h3 className="mb-2 text-sm font-semibold text-fg">Registration fee</h3>
-              <FeeTable competition={competition} socialTicket={content.socialTicket} />
+              <FeeTable competition={competition} djNight={content.djNight} />
             </div>
 
             <div>

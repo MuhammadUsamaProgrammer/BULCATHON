@@ -129,25 +129,55 @@ describe('validateEventContent', () => {
   it('blocks live registration without approved payment methods', () => {
     const content = cloneContent();
     content.registration.liveRegistrationEnabled = true;
+    content.payment.methods = [];
     expect(messagesFor(content)).toContainEqual(
       expect.stringContaining('Live registration cannot be enabled'),
     );
   });
 
-  it('rejects visible unconfirmed community programmes and non-https links', () => {
+  it('rejects non-https or unlabelled social links', () => {
     const content = cloneContent();
-    const program = content.community[0];
-    if (!program) throw new Error('expected community programme');
-    program.visible = true;
-    content.societies[0]?.links.push({ platform: 'instagram', url: '#' });
+    content.societies[0]?.links.push({ platform: 'instagram', label: '', url: '#' });
     const messages = messagesFor(content);
-    expect(messages).toContainEqual(expect.stringContaining('must stay hidden'));
     expect(messages).toContainEqual(expect.stringContaining('absolute https URLs'));
+    expect(messages).toContainEqual(expect.stringContaining('accessible label'));
+  });
+
+  it('rejects unknown competition groups and unresolved general-rule tokens', () => {
+    const content = cloneContent();
+    content.groups = [];
+    const rule = content.generalRules[0];
+    if (!rule) throw new Error('expected a general rule');
+    rule.text += ' {{dj.vipPrice}}';
+    const messages = messagesFor(content);
+    expect(messages).toContainEqual(expect.stringContaining('unknown group "gaming-arena"'));
+    expect(messages).toContainEqual(expect.stringContaining('Rule contains an unknown'));
+  });
+
+  it('requires a calendar date or start time once the date is confirmed', () => {
+    const content = cloneContent();
+    content.event.date.proposedDate = null;
+    expect(messagesFor(content)).toContainEqual(
+      expect.stringContaining('confirmed date needs a calendar date'),
+    );
+  });
+
+  it('keeps featured cards scannable and the invitation non-empty', () => {
+    const content = cloneContent();
+    const launchpad = content.competitions.find((c) => c.id === 'launchpad-live');
+    if (!launchpad?.featured) throw new Error('expected a featured Launchpad card');
+    launchpad.featured.tags.push('A tag that is far too long to scan at a glance on a card');
+    launchpad.featured.highlights.push({ title: 'Mentorship', detail: ' ' });
+    content.event.invitation = [];
+    const messages = messagesFor(content);
+    expect(messages).toContainEqual(expect.stringContaining('Feature tags must be'));
+    expect(messages).toContainEqual(expect.stringContaining('need a title and detail'));
+    expect(messages).toContainEqual(expect.stringContaining('Invitation paragraphs'));
   });
 
   it('flags unknown FAQ tokens', () => {
     const content = cloneContent();
-    content.faqs[0]?.answer.push('Costs {{social.vipPrice}}.');
+    content.faqs[0]?.answer.push('Costs {{dj.vipPrice}}.');
     expect(messagesFor(content)).toContainEqual(expect.stringContaining('unknown {{token}}'));
   });
 

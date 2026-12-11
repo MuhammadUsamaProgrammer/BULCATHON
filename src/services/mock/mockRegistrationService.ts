@@ -1,3 +1,4 @@
+import { quoteWithCoupon, ZERO_PAYABLE_MESSAGE } from '@/domain/registration/coupons';
 import { quoteRegistration } from '@/domain/registration/fees';
 import { describeConflict, findRegistrationConflicts } from '@/domain/registration/conflicts';
 import { toIdentity } from '@/domain/registration/identity';
@@ -51,6 +52,20 @@ export function createMockRegistrationService(
     async quoteRegistration(input) {
       const result = quoteRegistration(store.getState().content, input);
       return result.ok ? ok(result.quote) : fail('policy_unresolved', result.message);
+    },
+
+    async previewCoupon(input) {
+      const state = store.getState();
+      const base = quoteRegistration(state.content, input);
+      if (!base.ok) return fail('policy_unresolved', base.message);
+      const priced = quoteWithCoupon(base.quote, input.couponCode, state.coupons, {
+        mode: input.mode,
+        affiliation: input.affiliation,
+        competitionId: input.competitionId,
+        now: store.now(),
+        registrations: state.registrations,
+      });
+      return priced.ok ? ok(priced.quote) : fail('coupon_invalid', priced.message);
     },
 
     async checkConflicts(input) {
@@ -138,9 +153,27 @@ export function createMockRegistrationService(
         memberAffiliations: request.team?.members.map((member) => member.affiliation),
       });
       if (!quoted.ok) return fail('policy_unresolved', quoted.message);
+      // Re-validate the code at submission with authoritative prices and usage.
+      let quote = quoted.quote;
+      if (request.couponCode) {
+        const priced = quoteWithCoupon(quote, request.couponCode, state.coupons, {
+          mode: request.mode,
+          affiliation: request.affiliation,
+          competitionId: request.competitionId,
+          now,
+          registrations: state.registrations,
+        });
+        if (!priced.ok) {
+          return fail('coupon_invalid', `${priced.message} It has been removed from your total.`);
+        }
+        quote = priced.quote;
+      }
+      if (quote.total === 0 && !content.registration.allowZeroPayable) {
+        return fail('policy_unresolved', ZERO_PAYABLE_MESSAGE);
+      }
       if (
-        quoted.quote.total !== request.acknowledgedQuote.total ||
-        quoted.quote.configVersion !== request.acknowledgedQuote.configVersion
+        quote.total !== request.acknowledgedQuote.total ||
+        quote.configVersion !== request.acknowledgedQuote.configVersion
       ) {
         return fail(
           'quote_changed',
@@ -171,12 +204,14 @@ export function createMockRegistrationService(
         affiliation: request.affiliation,
         competitionId: request.competitionId,
         participant: request.participant,
-        studentIdFile: request.studentIdFile,
+        studentIdFile: null,
         team: request.team,
+        pitch: request.pitch,
         extras: request.extras,
-        socialEntitlement: quoted.quote.socialEntitlement,
-        quote: quoted.quote,
-        payment: request.payment,
+        socialEntitlement: quote.socialEntitlement,
+        // Immutable snapshot, including any discount terms.
+        quote,
+        payment: { ...request.payment, transactionId: null },
         status: 'pending_verification',
         history: [{ status: 'pending_verification', at, actor: 'Registrant', note: null }],
         isDemo: true,
@@ -213,7 +248,9 @@ function toReceipt(
     registrationId: record.id,
     competitionId: record.competitionId,
     itemLabel:
-      record.mode === 'social_only' ? 'Social ticket only' : competitionName(record.competitionId),
+      record.mode === 'social_only'
+        ? 'DJ Night ticket only'
+        : competitionName(record.competitionId),
     amount: record.quote.total,
     status: record.status,
     emailTo: record.participant.email,

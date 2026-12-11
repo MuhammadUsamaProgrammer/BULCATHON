@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, 'phase/**', 'design/**']
+    branches: [main, 'phase/**', 'design/**', 'feat/**']
   pull_request:
     branches: [main]
 
@@ -45,6 +45,18 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: API bundle is up to date
+        run: npm run build:api && git diff --exit-code api/index.js
+
+      - name: Set up Java for the Firebase emulators
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: API integration tests (Firestore and Auth emulators)
+        run: npx --yes firebase-tools@15 emulators:exec --only firestore,auth --project demo-bulcathon "npx vitest run server"
 
   e2e:
     name: End-to-end, accessibility and responsive checks

@@ -4,9 +4,15 @@ import { describe, expect, it } from 'vitest';
 import { competitionIn, contentWith, servicesWith } from '@/tests/contentFixtures';
 import { renderApp } from '@/tests/renderApp';
 
+/** One element per competition, across the division groups. */
 async function results() {
-  const list = await screen.findByRole('list', { name: 'Competition results' });
-  return within(list).getAllByRole('listitem');
+  const region = await screen.findByRole('region', { name: 'Competition results' });
+  return Array.from(region.querySelectorAll<HTMLElement>('[data-competition-id]'));
+}
+
+/** A card's competition name: its first heading. */
+function titleOf(item: HTMLElement) {
+  return within(item).getAllByRole('heading')[0]?.textContent;
 }
 
 function filterButton(name: RegExp) {
@@ -19,7 +25,7 @@ describe('Competitions page', () => {
     [/^All/, 11],
     [/^Tech/, 4],
     [/^Creative/, 1],
-    [/^Business/, 1],
+    [/^Startup/, 1],
     [/^Debate/, 1],
     [/^Gaming/, 4],
   ])('filter %s shows %i cards without duplicates and keeps focus', async (name, expected) => {
@@ -31,7 +37,7 @@ describe('Competitions page', () => {
 
     const items = await results();
     expect(items).toHaveLength(expected);
-    const titles = items.map((item) => within(item).getByRole('heading').textContent);
+    const titles = items.map(titleOf);
     expect(new Set(titles).size).toBe(titles.length);
     expect(button).toHaveAttribute('aria-pressed', 'true');
     expect(button).toHaveFocus();
@@ -75,9 +81,7 @@ describe('Competitions page', () => {
     await user.type(search, 'owasp');
     const items = await results();
     expect(items).toHaveLength(1);
-    expect(within(items[0] as HTMLElement).getByRole('heading')).toHaveTextContent(
-      'Capture the Flag',
-    );
+    expect(titleOf(items[0] as HTMLElement)).toBe('Capture the Flag');
 
     await user.clear(search);
     await user.type(search, 'quidditch');
@@ -86,42 +90,54 @@ describe('Competitions page', () => {
     expect(await results()).toHaveLength(11);
   });
 
-  it('shows card fees, prizes and a demo-labelled CTF seat indicator', async () => {
+  it('shows card fees and the Rs 8,000 prize pool, never seat counts (F05, F06)', async () => {
     renderApp(
       '/competitions?category=tech',
       servicesWith(contentWith(), { ctf: { pending: 2, confirmed: 5 } }),
     );
     const items = await results();
     const ctf = items.find((item) => item.textContent?.includes('Capture the Flag')) as HTMLElement;
-    expect(await within(ctf).findByText('18 of 25 seats left')).toBeInTheDocument();
-    expect(within(ctf).getByText('Demo count')).toBeInTheDocument();
     expect(within(ctf).getByText('Rs 300')).toBeInTheDocument();
     expect(within(ctf).getByText('Rs 1,000')).toBeInTheDocument();
-    expect(within(ctf).getByText('Rs 5,000')).toBeInTheDocument();
+    expect(within(ctf).getByText('Prize pool')).toBeInTheDocument();
+    expect(within(ctf).getByText('Rs 8,000')).toBeInTheDocument();
+    expect(within(ctf).queryByText('Rs 5,000')).not.toBeInTheDocument();
     expect(within(ctf).getByText('Fee basis: Per person')).toBeInTheDocument();
     expect(
       within(ctf).getByRole('link', { name: /View details for Capture the Flag/ }),
     ).toHaveAttribute('href', '/competitions/ctf');
 
-    // Only capped competitions show a seat indicator.
-    const others = items.filter((item) => item !== ctf);
-    for (const item of others) {
-      expect(within(item).queryByText(/seats left/)).not.toBeInTheDocument();
+    for (const item of items) {
+      expect(within(item).getByText('Rs 8,000')).toBeInTheDocument();
+      expect(within(item).queryByText(/seat|Demo count/i)).not.toBeInTheDocument();
     }
   });
 
-  it('labels closed and sold-out competitions', async () => {
+  it('labels closed and capped competitions with the same neutral state', async () => {
     const content = contentWith((c) => {
       competitionIn(c, 'chess').registrationOpen = false;
     });
     renderApp('/competitions', servicesWith(content, { ctf: { pending: 10, confirmed: 15 } }));
     const items = await results();
-    const chess = items.find((item) =>
-      item.textContent?.includes('Gaming Arena: Chess'),
-    ) as HTMLElement;
+    const chess = items.find((item) => item.textContent?.includes('Chess')) as HTMLElement;
     const ctf = items.find((item) => item.textContent?.includes('Capture the Flag')) as HTMLElement;
     expect(within(chess).getByText('Registration closed')).toBeInTheDocument();
-    expect(await within(ctf).findByText('Sold out')).toBeInTheDocument();
-    expect(within(ctf).getByText('All 25 seats taken')).toBeInTheDocument();
+    expect(await within(ctf).findByText('Registration closed')).toBeInTheDocument();
+    expect(within(ctf).queryByText(/sold out|seats/i)).not.toBeInTheDocument();
+  });
+
+  it('groups every competition by division and features Launchpad Live and MUN (F07, F08)', async () => {
+    renderApp('/competitions');
+    await results();
+    const region = screen.getByRole('region', { name: 'Competition results' });
+    const divisions = within(region)
+      .getAllByRole('heading', { level: 2 })
+      .map((heading) => heading.textContent?.replace(/\d+$/, ''));
+    expect(divisions).toEqual(['Tech', 'Creative', 'Startup', 'Debate', 'Gaming']);
+    for (const name of [/^Launchpad Live/, /^One Day MUN Committee$/]) {
+      const card = screen.getByRole('heading', { level: 3, name }).closest('article');
+      expect(card).toHaveTextContent('Featured');
+      expect(card).toHaveTextContent('Rs 8,000');
+    }
   });
 });

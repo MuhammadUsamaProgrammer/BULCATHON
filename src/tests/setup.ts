@@ -12,7 +12,8 @@ afterEach(() => {
 
 // jsdom does not implement matchMedia; components that respect
 // prefers-reduced-motion query it.
-if (!window.matchMedia) {
+// Server tests run in the node environment, without a window.
+if (typeof window !== 'undefined' && !window.matchMedia) {
   window.matchMedia = (query: string): MediaQueryList => ({
     matches: false,
     media: query,
@@ -25,7 +26,7 @@ if (!window.matchMedia) {
   });
 }
 
-window.scrollTo = () => undefined;
+if (typeof window !== 'undefined') window.scrollTo = () => undefined;
 
 // jsdom does not implement object URLs; file previews use them.
 if (!URL.createObjectURL) {

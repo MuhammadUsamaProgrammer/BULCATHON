@@ -7,9 +7,14 @@ const PUBLIC_ROUTES = [
   '/competitions/vibe-coding',
   '/competitions/launchpad-live',
   '/sessions',
-  '/societies',
+  '/dj-night',
+  '/organizers',
+  '/fees-prizes',
+  '/rules',
   '/faq',
   '/register',
+  '/privacy',
+  '/terms',
   '/missing-page',
 ];
 
@@ -40,6 +45,10 @@ test.describe('automated accessibility (axe, WCAG 2.1 A/AA)', () => {
     await continueStep(page);
     await expectStep(page, 'Competition');
     await page.getByRole('button', { name: 'Add a team member' }).click();
+    await page.getByRole('radio', { name: 'Another university' }).check();
+    await expect(page.getByLabel('Member 2 CNIC number')).toBeVisible();
+    await continueStep(page);
+    await expect(page.getByText('Pitch deck is required.')).toBeVisible();
     expect(await axeViolations(page)).toEqual([]);
   });
 
@@ -57,6 +66,24 @@ test.describe('automated accessibility (axe, WCAG 2.1 A/AA)', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
     expect(await axeViolations(page)).toEqual([]);
   });
+
+  test('no violations on discount code management', async ({ page }) => {
+    await signInAdmin(page);
+    await page.getByRole('link', { name: 'Discount codes' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Discount codes' })).toBeVisible();
+    expect(await axeViolations(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Add synthetic DEMO- codes' }).click();
+    await expect(page.getByRole('rowheader', { name: /DEMO-10OFF/ })).toBeVisible();
+    expect(await axeViolations(page)).toEqual([]);
+    await page.getByRole('button', { name: 'New code' }).click();
+    await page.getByRole('button', { name: 'Create code' }).click();
+    await expect(page.getByText('Some coupon details need attention.')).toBeVisible();
+    expect(await axeViolations(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await page.getByRole('button', { name: 'Disable DEMO-10OFF' }).click();
+    await expect(page.getByRole('dialog', { name: 'Disable DEMO-10OFF?' })).toBeVisible();
+    expect(await axeViolations(page)).toEqual([]);
+  });
 });
 
 test.describe('keyboard and focus', () => {
@@ -72,6 +99,8 @@ test.describe('keyboard and focus', () => {
 
   test('focus is visible on interactive elements', async ({ page }) => {
     await page.goto('/');
+    // Tab only once the page has rendered, not while content is loading.
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await page.keyboard.press('Tab');
     await page.keyboard.press('Tab');
     const outline = await page.evaluate(() => {
@@ -103,8 +132,8 @@ test.describe('keyboard and focus', () => {
   });
 
   test('the first wizard steps can be completed with the keyboard alone', async ({ page }) => {
-    await page.goto('/register?mode=social');
-    const bulc = page.getByRole('radio', { name: /Yes, BULC student/ });
+    await page.goto('/register?mode=dj-night');
+    const bulc = page.getByRole('radio', { name: /^BULC student/ });
     await bulc.focus();
     await page.keyboard.press('Space');
     await expect(bulc).toBeChecked();

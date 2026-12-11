@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { Outlet, ScrollRestoration, useLocation } from 'react-router';
+import { Outlet, ScrollRestoration, useLocation, useMatches } from 'react-router';
+import type { RouteHandle } from '@/app/routes';
 import { useEventContent } from '@/hooks/useEventContent';
 import { Footer } from './Footer';
 import { Header } from './Header';
@@ -8,6 +9,9 @@ import { PreviewBanner } from './PreviewBanner';
 /** Shared shell for all public routes: skip link, header, main and footer. */
 export function PublicLayout() {
   const { content } = useEventContent();
+  const footerFlush = useMatches().some(
+    (match) => (match.handle as RouteHandle | undefined)?.footerFlush === true,
+  );
   return (
     <div className="flex min-h-dvh flex-col">
       <a
@@ -19,7 +23,7 @@ export function PublicLayout() {
       {!content.registration.liveRegistrationEnabled && <PreviewBanner />}
       <Header />
       <MainRegion />
-      <Footer />
+      <Footer flush={footerFlush} />
       <ScrollRestoration />
     </div>
   );

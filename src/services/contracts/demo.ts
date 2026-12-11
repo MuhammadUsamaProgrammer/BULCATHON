@@ -6,7 +6,8 @@ export type DemoScenarioId =
   | 'registration-closed'
   | 'deadline-passed'
   | 'submission-failure'
-  | 'fee-change';
+  | 'fee-change'
+  | 'demo-coupons';
 
 export interface DemoScenario {
   id: DemoScenarioId;

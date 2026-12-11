@@ -10,8 +10,8 @@ import { Wordmark } from './Wordmark';
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   cn(
-    'relative inline-flex min-h-11 items-center rounded-md px-3.5 text-[0.9375rem] font-medium transition-colors',
-    'after:absolute after:inset-x-3.5 after:-bottom-[0.8125rem] after:h-0.5 after:bg-accent-mark after:transition-opacity',
+    'relative inline-flex min-h-11 items-center rounded-md px-3 text-[0.9375rem] font-medium transition-colors',
+    'after:absolute after:inset-x-3 after:-bottom-[0.8125rem] after:h-0.5 after:bg-accent-mark after:transition-opacity',
     isActive ? 'text-ink after:opacity-100' : 'text-ink-secondary after:opacity-0 hover:text-ink',
   );
 
@@ -63,7 +63,7 @@ export function Header() {
           <span className="sr-only">, home</span>
         </Link>
 
-        <nav aria-label="Primary" className="hidden lg:block">
+        <nav aria-label="Primary" className="hidden xl:block">
           <ul className="flex items-center gap-0.5">
             {PRIMARY_NAV.map((item) => (
               <li key={item.to}>
@@ -82,7 +82,7 @@ export function Header() {
           <button
             ref={toggleRef}
             type="button"
-            className="inline-flex size-11 items-center justify-center rounded-[var(--radius-control)] border border-control-border text-ink transition-colors hover:border-ink lg:hidden"
+            className="inline-flex size-11 items-center justify-center rounded-[var(--radius-control)] border border-control-border text-ink transition-colors hover:border-ink xl:hidden"
             aria-expanded={isOpen}
             aria-controls={menuId}
             onClick={() => setOpenOnKey(isOpen ? null : location.key)}
@@ -97,7 +97,7 @@ export function Header() {
         </div>
       </Container>
 
-      <div id={menuId} hidden={!isOpen} className="border-t border-border lg:hidden">
+      <div id={menuId} hidden={!isOpen} className="border-t border-border xl:hidden">
         <Container className="py-4">
           <nav aria-label="Mobile">
             <ul className="flex flex-col gap-1">

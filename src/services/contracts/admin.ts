@@ -1,10 +1,11 @@
 import type {
-  CompetitionFilter,
   RegistrationPage,
   RegistrationQuery,
   StatusCounts,
 } from '@/domain/admin/registrations';
+import type { ExportScope } from '@/domain/admin/export';
 import type { RegistrationSettingsUpdate } from '@/domain/admin/settings';
+import type { CouponInput, CouponSummary } from '@/domain/registration/coupons';
 import type { EmailEvent, RegistrationRecord } from '@/domain/registration/types';
 import type { CompetitionId } from '@/domain/types';
 import type { CompetitionAvailability } from './content';
@@ -33,6 +34,12 @@ export interface RegistrationDetail {
 
 export type VerificationDecision = { decision: 'approve' } | { decision: 'reject'; reason: string };
 
+export interface HealthReport {
+  checks: Record<string, string>;
+  production: boolean;
+  liveEnabled: boolean;
+}
+
 export interface RegistrationExport {
   fileName: string;
   csv: string;
@@ -50,11 +57,26 @@ export interface AdminService {
   getRegistration(id: string): Promise<Result<RegistrationDetail>>;
   /** Pending → Confirmed or Rejected. Repeat or invalid transitions are refused. */
   verifyPayment(id: string, decision: VerificationDecision): Promise<Result<RegistrationRecord>>;
-  exportRegistrations(scope: CompetitionFilter): Promise<Result<RegistrationExport>>;
+  exportRegistrations(scope: ExportScope): Promise<Result<RegistrationExport>>;
   getRegistrationSettings(): Promise<Result<RegistrationSettingsUpdate>>;
   updateRegistrationSettings(
     update: RegistrationSettingsUpdate,
   ): Promise<Result<RegistrationSettingsUpdate>>;
-  /** Notifies when registrations or settings change. */
+  /** Every coupon, archived ones included, with usage derived from registrations. */
+  listCoupons(): Promise<Result<CouponSummary[]>>;
+  /**
+   * Creates a coupon (`existingCode` null) or edits one. The code cannot change
+   * after creation, archived coupons cannot be edited, and a usage limit cannot
+   * drop below current uses. Saved registrations keep their own fee snapshot.
+   */
+  saveCoupon(input: CouponInput, existingCode: string | null): Promise<Result<CouponSummary>>;
+  setCouponEnabled(code: string, enabled: boolean): Promise<Result<CouponSummary>>;
+  /** Archives instead of deleting, so redeemed codes stay in history. */
+  archiveCoupon(code: string): Promise<Result<CouponSummary>>;
+  /** Notifies when registrations, coupons or settings change. */
+  /** Live mode: whether Firestore and Google Drive are reachable with the production credentials. */
+  checkHealth?(): Promise<Result<HealthReport>>;
+  /** Live mode: the payment screenshot, for authorized organizers only. */
+  getPaymentScreenshot?(id: string): Promise<Result<Blob>>;
   subscribe(listener: () => void): () => void;
 }

@@ -1,16 +1,113 @@
 import { Minus, Plus } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { ChoiceCards, TextAreaField, TextField } from '@/components/ui/form';
+import { ChoiceCards, FileField, TextAreaField, TextField } from '@/components/ui/form';
 import { Notice } from '@/components/ui/Notice';
 import { CATEGORY_LABELS, getVisibleCompetitions } from '@/domain/content';
 import { formatPKR } from '@/domain/money';
+import { SYNTHETIC_CNIC_PREFIX } from '@/domain/registration/cnic';
+import { isDemoRegistration } from '@/domain/registration/request';
 import type { RegistrationStatus } from '@/domain/registrationStatus';
 import type { Competition, CompetitionId } from '@/domain/types';
-import type { CompetitionAvailability } from '@/services/contracts';
 import type { StepProps } from './types';
 
+/** Launchpad Live files, held by the wizard; metadata only is submitted. */
+export interface PitchFileState {
+  deck: File | null;
+  visuals: File[];
+  onDeckChange: (file: File | null) => void;
+  onVisualsChange: (files: File[]) => void;
+}
+
+function PitchEditor({
+  content,
+  competition,
+  draft,
+  errors,
+  dispatch,
+  pitchFiles,
+}: StepProps & { competition: Competition; pitchFiles: PitchFileState }) {
+  const field = (key: string) => competition.extraFields.find((config) => config.key === key);
+  const { pitchDeck, productVisuals } = content.registration.uploads;
+  const mb = (bytes: number) => Math.round((bytes / (1024 * 1024)) * 10) / 10;
+  const description = field('startupDescription');
+  const startupName = field('startupName');
+  const demoNote = isDemoRegistration(content)
+    ? ' Use a non-confidential test file: in this demo it stays on your device.'
+    : '';
+
+  return (
+    <section aria-labelledby="pitch-heading" className="space-y-5">
+      <h3 id="pitch-heading" className="text-lg font-semibold text-fg">
+        Your startup
+      </h3>
+      {startupName && (
+        <TextField
+          path="team.startupName"
+          label={startupName.label}
+          optional={!startupName.required}
+          value={draft.team.startupName}
+          onValueChange={(value) => dispatch({ type: 'setTeamField', field: 'startupName', value })}
+          error={errors['team.startupName']}
+        />
+      )}
+      {description && (
+        <TextAreaField
+          path="team.startupDescription"
+          label={description.label}
+          hint={description.helpText}
+          value={draft.team.startupDescription}
+          onValueChange={(value) =>
+            dispatch({ type: 'setTeamField', field: 'startupDescription', value })
+          }
+          error={errors['team.startupDescription']}
+        />
+      )}
+      {field('pitchDeck') && (
+        <FileField
+          path="pitch.deck"
+          label="Pitch deck"
+          accept={[...pitchDeck.allowedExtensions, ...pitchDeck.allowedMimeTypes].join(',')}
+          files={pitchFiles.deck ? [pitchFiles.deck] : []}
+          onChange={(files) => pitchFiles.onDeckChange(files[0] ?? null)}
+          error={errors['pitch.deck']}
+          hint={`${pitchDeck.label}, up to ${mb(pitchDeck.maxFileBytes)} MB.${demoNote}`}
+        />
+      )}
+      {field('prototypeLink') && (
+        <TextField
+          path="team.prototypeLink"
+          label="Prototype or demo link"
+          type="url"
+          inputMode="url"
+          optional
+          value={draft.team.prototypeLink}
+          onValueChange={(value) =>
+            dispatch({ type: 'setTeamField', field: 'prototypeLink', value })
+          }
+          error={errors['team.prototypeLink']}
+          hint="A full web address, e.g. https://… A working prototype is welcome but not required."
+        />
+      )}
+      {field('productVisuals') && (
+        <FileField
+          path="pitch.visuals"
+          label="Product visuals"
+          optional
+          maxFiles={productVisuals.maxFiles}
+          accept={productVisuals.allowedMimeTypes.join(',')}
+          files={pitchFiles.visuals}
+          onChange={pitchFiles.onVisualsChange}
+          error={errors['pitch.visuals']}
+          hint={`Up to ${productVisuals.maxFiles} images: ${productVisuals.label}, ${mb(productVisuals.maxFileBytes)} MB each.${demoNote}`}
+        />
+      )}
+    </section>
+  );
+}
+
 function TeamEditor({
+  content,
   competition,
   draft,
   errors,
@@ -18,24 +115,32 @@ function TeamEditor({
 }: StepProps & { competition: Competition }) {
   if (competition.entry.kind !== 'team') return null;
   const { minMembers, maxMembers, unitNoun } = competition.entry;
-  const isPubg = competition.extraFields.some((field) => field.key === 'inGameId');
-  const isPitch = competition.extraFields.some((field) => field.key === 'startupName');
+  const inGameId = competition.extraFields.find((field) => field.key === 'inGameId');
+  const isPubg = Boolean(inGameId);
+  const hasTeamName = competition.extraFields.some((field) => field.key === 'teamName');
   const fixedSize = minMembers === maxMembers;
   const size = draft.team.members.length + 1;
   const unit = `${unitNoun[0]?.toUpperCase()}${unitNoun.slice(1)}`;
+  const demo = isDemoRegistration(content);
 
   return (
     <section aria-labelledby="team-heading" className="space-y-6">
       <h3 id="team-heading" className="text-lg font-semibold text-fg">
         {unit} details
       </h3>
-      <TextField
-        path="team.teamName"
-        label={`${unit} name`}
-        value={draft.team.teamName}
-        onValueChange={(value) => dispatch({ type: 'setTeamField', field: 'teamName', value })}
-        error={errors['team.teamName']}
-      />
+      {hasTeamName ? (
+        <TextField
+          path="team.teamName"
+          label={`${unit} name`}
+          value={draft.team.teamName}
+          onValueChange={(value) => dispatch({ type: 'setTeamField', field: 'teamName', value })}
+          error={errors['team.teamName']}
+        />
+      ) : (
+        <p className="text-sm text-fg-muted">
+          Your {unitNoun} is identified by your name as captain, so no {unitNoun} name is needed.
+        </p>
+      )}
 
       <div
         id="field-team-size"
@@ -79,10 +184,12 @@ function TeamEditor({
         {errors['team.size'] && <p className="mt-1.5 text-sm text-danger">{errors['team.size']}</p>}
       </div>
 
-      {isPubg && (
+      {inGameId && (
         <TextField
           path="team.captainInGameId"
           label="Your in-game name / ID"
+          optional={!inGameId.required}
+          hint={inGameId.helpText}
           value={draft.team.captainInGameId}
           onValueChange={(value) =>
             dispatch({ type: 'setTeamField', field: 'captainInGameId', value })
@@ -161,10 +268,29 @@ function TeamEditor({
                 }
                 error={errors[`${base}.university`]}
               />
-              {isPubg && (
+              {member.affiliation === 'outsider' && (
+                <TextField
+                  path={`${base}.cnic`}
+                  label={`Member ${number} CNIC number`}
+                  inputMode="numeric"
+                  autoComplete="off"
+                  value={member.cnic}
+                  onValueChange={(value) =>
+                    dispatch({ type: 'setMember', index, field: 'cnic', value })
+                  }
+                  error={errors[`${base}.cnic`]}
+                  hint={
+                    demo
+                      ? `Synthetic numbers starting with ${SYNTHETIC_CNIC_PREFIX} only in this demo.`
+                      : '13 digits, with or without dashes.'
+                  }
+                />
+              )}
+              {inGameId && (
                 <TextField
                   path={`${base}.inGameId`}
                   label={`Member ${number} in-game name / ID`}
+                  optional={!inGameId.required}
                   value={member.inGameId}
                   onValueChange={(value) =>
                     dispatch({ type: 'setMember', index, field: 'inGameId', value })
@@ -176,30 +302,6 @@ function TeamEditor({
           </fieldset>
         );
       })}
-
-      {isPitch && (
-        <div className="grid gap-4">
-          <TextField
-            path="team.startupName"
-            label="Startup or idea name"
-            value={draft.team.startupName}
-            onValueChange={(value) =>
-              dispatch({ type: 'setTeamField', field: 'startupName', value })
-            }
-            error={errors['team.startupName']}
-          />
-          <TextAreaField
-            path="team.startupDescription"
-            label="Short description"
-            hint="A few sentences on the problem and your idea."
-            value={draft.team.startupDescription}
-            onValueChange={(value) =>
-              dispatch({ type: 'setTeamField', field: 'startupDescription', value })
-            }
-            error={errors['team.startupDescription']}
-          />
-        </div>
-      )}
     </section>
   );
 }
@@ -245,11 +347,11 @@ function ExtrasEditor({
 export function CompetitionStep(
   props: StepProps & {
     statusFor: (competition: Competition) => RegistrationStatus;
-    availabilityFor: (id: CompetitionId) => CompetitionAvailability | undefined;
     notice: string | null;
+    pitchFiles: PitchFileState;
   },
 ) {
-  const { content, draft, errors, dispatch, statusFor, availabilityFor, notice } = props;
+  const { content, draft, errors, dispatch, statusFor, notice } = props;
   const competitions = getVisibleCompetitions(content);
   const selected = competitions.find((competition) => competition.id === draft.competitionId);
   const affiliation = draft.affiliation ?? 'bulc';
@@ -257,8 +359,8 @@ export function CompetitionStep(
   return (
     <div className="space-y-8">
       <Notice tone="info" title="One competition per registration">
-        Competitions run in parallel, so each person can enter one. To attend only the social, go
-        back and choose a social ticket.
+        Competitions run in parallel, so each person can enter one. To attend only the DJ Night, go
+        back and choose a DJ Night ticket.
       </Notice>
 
       <ChoiceCards<CompetitionId>
@@ -273,7 +375,6 @@ export function CompetitionStep(
         }}
         options={competitions.map((competition) => {
           const status = statusFor(competition);
-          const seats = availabilityFor(competition.id);
           return {
             value: competition.id,
             disabled: !status.open && competition.id !== draft.competitionId,
@@ -283,10 +384,7 @@ export function CompetitionStep(
                 <span>{CATEGORY_LABELS[competition.category]}</span>
                 <span aria-hidden>·</span>
                 <span>{competition.entry.label}</span>
-                {seats && seats.remaining !== null && status.open && (
-                  <Badge tone="violet">{seats.remaining} seats left (demo)</Badge>
-                )}
-                {!status.open && <Badge tone="danger">{status.message}</Badge>}
+                {!status.open && <Badge tone="neutral">Registration closed</Badge>}
               </span>
             ),
             aside: (
@@ -311,6 +409,9 @@ export function CompetitionStep(
       )}
 
       {selected?.entry.kind === 'team' && <TeamEditor {...props} competition={selected} />}
+      {selected?.extraFields.some((field) => field.key === 'pitchDeck') && (
+        <PitchEditor {...props} competition={selected} />
+      )}
       {selected?.entry.kind === 'individual' && <ExtrasEditor {...props} competition={selected} />}
     </div>
   );

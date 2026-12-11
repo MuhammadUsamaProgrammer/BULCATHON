@@ -2,10 +2,11 @@
 
 **THINK. BUILD. LEAD.**
 
-Website for BULCATHON 2026, a one-day university technology festival at
-Bahria University Lahore Campus, organized by Google Developer Group on Campus
-BULC with Debates Society BULC, RIZQ BULC Chapter, OWASP BULC Chapter and Canva
-Student Chapter BULC.
+Website for BULCATHON 2026, the first edition of a one-day inter-university
+festival of tech, ideas, debate and gaming at Bahria University Lahore Campus on
+16 December 2026. Organized by Google Developer Groups on Campus BULC with
+TEDx Bahria University, OWASP BULC Chapter, RIZQ BULC Chapter, the Debating
+Society and Canva Student Community BULC.
 
 The site covers the public event pages, participant registration and organizer
 administration.
@@ -15,6 +16,10 @@ administration.
 - **Phase 1 (complete, merged into `main`):** complete frontend with mock data
   and demo workflows. No backend, database, payment or email integration.
   See the [Phase 1 QA report](docs/PHASE1_QA_REPORT.md).
+- **Official revision (awaiting approval, branch `feat/official-review-dec10`):**
+  the organizers' 10 December review and updated brief, plus the Privacy
+  Policy, Terms & Conditions and Google site verification (U9). See the
+  [handoff](docs/OFFICIAL_REVISION_HANDOFF.md).
 - **Phase 2 (not started):** Firebase backend integration, once the owner
   authorizes it.
 
@@ -95,7 +100,7 @@ updates every page.
 
 - Unknown facts stay `null` or `confirmed: false`; the site then shows
   "Date to be announced", "Details coming soon" or "coming soon" states.
-- FAQ answers may use `{{tokens}}` (for example `{{social.bulcAddOn}}`) so
+- FAQ answers may use `{{tokens}}` (for example `{{dj.bulcAddOn}}`) so
   prices are never duplicated as text.
 - Run `npm run validate:content` after editing. Validation catches duplicate
   IDs, broken society references, impossible fees, invalid team sizes, bad
@@ -109,14 +114,17 @@ Phase 1 demo: no backend, real registration or payments.
 1. Sign in at vercel.com with GitHub and choose **Add New → Project**.
 2. Import `MuhammadUsamaProgrammer/BULCATHON`. Vercel detects Vite and uses the
    settings in `vercel.json` (install `npm ci`, build `npm run build`, output
-   `dist`). No environment variables are needed.
+   `dist`). No environment variables are needed. Backend variables added on
+   Vercel for Phase 2 are not read by the current build (a test enforces it).
 3. Deploy. Vercel builds the production branch as the main link and other pushed
    branches as previews.
 
 What `vercel.json` sets up:
 
 - Every path serves the app, so deep links such as `/competitions/ctf` work on
-  refresh and when shared.
+  refresh and when shared. Files that exist are served first, so the Google
+  Search Console file `public/google70049ef99562599d.html` is returned as-is
+  from the site root. Keep it after verification.
 - Security headers, including a Content-Security-Policy that allows only the
   site's own scripts, styles, fonts and images.
 - `X-Robots-Tag: noindex, nofollow`, so the test build stays out of search
@@ -153,24 +161,40 @@ the in-app links to move between the public site and the organizer demo.
 
 ## Organizer CSV exports
 
-Exports are per competition (or all registrations, or social tickets only),
-UTF-8 with a byte-order mark so Excel shows Urdu and other scripts correctly.
+Exports are per competition, or cover all registrations, DJ Night tickets bought
+on their own, or the DJ Night guest list (everyone whose fee includes or buys a
+DJ Night ticket). They are UTF-8 with a byte-order mark so Excel shows Urdu
+and other scripts correctly.
 Values that a spreadsheet could treat as a formula (starting with `=`, `+`, `-`,
 `@`) are prefixed with an apostrophe.
 
-| Column                                                                                                             | Included for                                  |
-| ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------- |
-| Registration ID, Status, Submitted (PKT), Affiliation                                                              | All                                           |
-| Full name (Captain name for teams), Email, WhatsApp, University, Department / program, Semester, Enrollment number | All                                           |
-| Competition                                                                                                        | "All registrations" and social-ticket exports |
-| Team / Squad name, Team size, Other members (name, WhatsApp, university)                                           | Launchpad Live, PUBG Mobile                   |
-| Captain in-game ID, Member in-game IDs                                                                             | PUBG Mobile                                   |
-| Member emails, Startup / idea, Description                                                                         | Launchpad Live                                |
-| In-game handle                                                                                                     | Chess, Tekken, FIFA                           |
-| Prior MUN experience, Portfolio preference                                                                         | MUN                                           |
-| Social ticket, Amount (PKR), Transaction ID                                                                        | All                                           |
+| Column                                                                                                             | Included for                           |
+| ------------------------------------------------------------------------------------------------------------------ | -------------------------------------- |
+| Registration ID, Status, Submitted (PKT), Affiliation                                                              | All                                    |
+| Full name (Captain name for teams), Email, WhatsApp, University, Department / program, Semester, Enrollment number | All                                    |
+| Registration type, Competition                                                                                     | All registrations and DJ Night exports |
+| Team name                                                                                                          | Launchpad Live                         |
+| Team size, Other members (name, WhatsApp, university)                                                              | Launchpad Live, PUBG Mobile            |
+| Captain in-game ID, Member in-game IDs                                                                             | PUBG Mobile                            |
+| Member emails, Startup / idea, Description, Prototype link, Pitch deck file, Product visuals (file names only)     | Launchpad Live                         |
+| In-game handle                                                                                                     | Chess, Tekken, FIFA                    |
+| Prior MUN experience, Portfolio preference                                                                         | MUN                                    |
+| DJ Night ticket, Subtotal (PKR), Discount code, Discount (PKR), Amount (PKR)                                       | All                                    |
+| Paid from (bank or wallet, last 4 digits masked, account holder)                                                   | All                                    |
 
-Payment screenshots and student ID images are never exported.
+Payment screenshots, pitch files and CNIC numbers are never exported. Legacy
+records made before the sender-details change show their transaction ID in
+"Paid from". Registrations without a discount show an empty code and a
+discount of 0.
+
+## Discount codes
+
+Organizers manage codes at `/admin/coupons`: create, edit, disable (with a
+confirmation) and archive. Codes are never deleted, so redeemed codes stay in
+history, and each code keeps an audit trail of who changed it and when. A
+registration stores the discount it was given; later edits to the code do not
+change it. No code exists until an organizer creates one; the demo can add
+synthetic `DEMO-` codes for testing.
 
 ## Demo data and privacy
 
@@ -178,3 +202,9 @@ Phase 1 uses synthetic data only. The registration and admin screens are
 clearly labelled demos: do not enter real personal or payment information.
 No data is sent to any server, selected images never leave the browser, and the
 organizer sign-in is a demo session, not authentication.
+
+The public Privacy Policy (`/privacy`) and Terms & Conditions (`/terms`) describe both this preview and the planned
+production setup. Their text lives in `src/data/legalContent.ts`. Both are
+drafts: points the organizers have not decided (L1–L16 in `DECISIONS.md`) show
+as "To be confirmed by the organizers", and a document cannot be marked
+approved while any remain.

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { expectNoHorizontalOverflow } from './helpers';
 
-const WIDTHS = [320, 375, 768, 1024, 1440];
+const WIDTHS = [320, 375, 390, 768, 1024, 1440];
 const SLUGS = [
   'cloud-quest',
   'data-hackathon',
@@ -21,18 +21,26 @@ const ROUTES = [
   '/competitions?category=gaming',
   ...SLUGS.map((slug) => `/competitions/${slug}`),
   '/sessions',
-  '/societies',
+  '/dj-night',
+  '/organizers',
+  '/fees-prizes',
+  '/rules',
   '/faq',
   '/register',
+  '/privacy',
+  '/terms',
   '/admin/login',
   '/missing-page',
 ];
 const SCREENSHOT_ROUTES = new Set([
   '/',
+  '/dj-night',
   '/competitions',
   '/competitions/launchpad-live',
   '/register',
   '/faq',
+  '/privacy',
+  '/terms',
 ]);
 
 for (const width of WIDTHS) {

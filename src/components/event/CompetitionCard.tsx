@@ -1,25 +1,24 @@
 import { ArrowRight, Trophy, Users } from 'lucide-react';
 import { Link } from 'react-router';
 import { Card } from '@/components/ui/Card';
-import { CATEGORY_LABELS } from '@/domain/content';
-import { describePrizes } from '@/domain/feeDisplay';
+import { CATEGORY_LABELS, getCompetitionPrizePool } from '@/domain/content';
 import { formatPKR } from '@/domain/money';
 import type { RegistrationStatus } from '@/domain/registrationStatus';
-import type { Competition, Society, SocialTicketPricing } from '@/domain/types';
+import type { Competition, Society, DjNightContent } from '@/domain/types';
 import type { CompetitionAvailability } from '@/services/contracts';
 import { cn } from '@/lib/cn';
 import { CompetitionArt } from './art/CompetitionArt';
 import { CATEGORY_ART } from './art/palette';
 import { FeeTable } from './FeeTable';
 import { RegistrationStatusBadge } from './RegistrationStatusBadge';
-import { SeatIndicator } from './SeatIndicator';
 import { SocietyLogo } from './SocietyLogo';
 
 export interface CompetitionCardProps {
   competition: Competition;
   society: Society | undefined;
-  socialTicket: SocialTicketPricing;
+  djNight: DjNightContent;
   status: RegistrationStatus;
+  /** Accepted for callers' convenience; capacity is never shown publicly (F06). */
   availability?: CompetitionAvailability;
   headingLevel?: 'h2' | 'h3';
 }
@@ -27,13 +26,10 @@ export interface CompetitionCardProps {
 export function CompetitionCard({
   competition,
   society,
-  socialTicket,
+  djNight,
   status,
-  availability,
   headingLevel: Heading = 'h3',
 }: CompetitionCardProps) {
-  const prizes = describePrizes(competition);
-  const winner = prizes.lines[0];
   const palette = CATEGORY_ART[competition.category];
 
   return (
@@ -82,35 +78,30 @@ export function CompetitionCard({
             </dt>
             <dd className="mt-1 font-semibold text-ink">{competition.entry.label}</dd>
           </div>
-          {winner && (
-            <div>
-              <dt className="flex items-center gap-1.5 text-[0.8125rem] text-ink-muted">
-                <Trophy aria-hidden className="size-3.5" />
-                {winner.label}
-              </dt>
-              <dd className="mt-1 font-semibold text-ink tabular">
-                {competition.prizes.winner.amount !== null &&
-                  formatPKR(competition.prizes.winner.amount)}
-                {prizes.packageTitle && (
-                  <span className="block text-xs font-medium text-link">+ opportunity package</span>
-                )}
-                {prizes.awardNote && (
-                  <span className="block text-xs font-normal text-ink-muted">
-                    per {competition.prizes.awardedPer}
-                  </span>
-                )}
-              </dd>
-            </div>
-          )}
+          <div>
+            <dt className="flex items-center gap-1.5 text-[0.8125rem] text-ink-muted">
+              <Trophy aria-hidden className="size-3.5" />
+              Prize pool
+            </dt>
+            <dd className="mt-1 font-semibold text-ink tabular">
+              {formatPKR(getCompetitionPrizePool(competition))}
+              {competition.prizes.opportunityPackage && (
+                <span className="block text-xs font-medium text-link">
+                  + {competition.prizes.opportunityPackage.shortLabel}
+                </span>
+              )}
+              {competition.prizes.awardedPer !== 'participant' && (
+                <span className="block text-xs font-normal text-ink-muted">
+                  per {competition.prizes.awardedPer}
+                </span>
+              )}
+            </dd>
+          </div>
         </dl>
 
         <div className="mt-4">
-          <FeeTable competition={competition} socialTicket={socialTicket} compact />
+          <FeeTable competition={competition} djNight={djNight} compact />
         </div>
-
-        {availability && availability.cap !== null && (
-          <SeatIndicator availability={availability} className="mt-5" />
-        )}
 
         <div className="mt-auto pt-5">
           <Link

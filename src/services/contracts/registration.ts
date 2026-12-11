@@ -21,13 +21,13 @@ export interface ConflictCheckInput {
 export interface SubmissionReceipt {
   registrationId: string;
   competitionId: CompetitionId | null;
-  /** Competition name or "Social ticket only". */
+  /** Competition name or "DJ Night ticket only". */
   itemLabel: string;
   amount: AmountPKR;
   status: RegistrationStatusValue;
   /** Address the confirmation email is (or, in Phase 1, would be) sent to. */
   emailTo: string;
-  emailDelivery: 'simulated' | 'queued';
+  emailDelivery: 'simulated' | 'queued' | 'manual';
   isDemo: boolean;
 }
 
@@ -38,6 +38,11 @@ export interface SubmissionReceipt {
 export interface RegistrationService {
   /** Calculates the fee from current published configuration. */
   quoteRegistration(input: QuoteInput): Promise<Result<Quote>>;
+  /**
+   * Previews a discount code against the current quote. Never consumes the
+   * code; the submission validates it again.
+   */
+  previewCoupon(input: QuoteInput & { couponCode: string }): Promise<Result<Quote>>;
   /** Early clash/duplicate feedback; the submission re-checks everything. */
   checkConflicts(input: ConflictCheckInput): Promise<Result<string[]>>;
   /**
@@ -48,5 +53,7 @@ export interface RegistrationService {
   submitRegistration(
     request: RegistrationRequest,
     idempotencyKey: string,
+    /** The selected files; the live service uploads the payment screenshot. */
+    files?: { screenshot: File | null },
   ): Promise<Result<SubmissionReceipt>>;
 }

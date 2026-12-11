@@ -8,11 +8,16 @@ export type RegistrationStatus =
   | { open: true; reason: null; message: null }
   | { open: false; reason: RegistrationBlockReason; message: string };
 
+/**
+ * Public wording. A full competition reads exactly like a closed one: seat
+ * counts, capacities and scarcity are never shown publicly (reviewer F06).
+ * The internal reason code is kept for organizers.
+ */
 export const REGISTRATION_BLOCK_MESSAGES: Record<RegistrationBlockReason, string> = {
   global_closed: 'Registration is currently closed.',
   deadline_passed: 'The registration deadline has passed.',
   competition_closed: 'Registration for this competition is closed.',
-  sold_out: 'All seats for this competition have been taken.',
+  sold_out: 'Registration for this competition is closed.',
 };
 
 const OPEN: RegistrationStatus = { open: true, reason: null, message: null };
@@ -50,6 +55,8 @@ export function getCompetitionRegistrationStatus(
   const global = getGlobalRegistrationStatus(content, now);
   if (!global.open) return global;
   if (!competition.registrationOpen) return blocked('competition_closed');
+  const deadline = parseTimestamp(competition.registrationDeadline ?? null);
+  if (deadline && now >= deadline) return blocked('deadline_passed');
   if (typeof remaining === 'number' && remaining <= 0) return blocked('sold_out');
   return OPEN;
 }

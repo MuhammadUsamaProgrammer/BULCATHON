@@ -17,10 +17,20 @@ function split(remainingMs: number) {
 }
 
 /**
- * Countdown to a confirmed start time. Only rendered when the event date and
- * start time are confirmed (see `getCountdownTarget`).
+ * Countdown to a confirmed instant (see `getEventTiming`): an announced start
+ * time, or the start of the event day while no start time is announced. The
+ * caller's `label` must say which, and `doneLabel` replaces the clock at zero
+ * so a negative value is never shown.
  */
-export function Countdown({ target, label }: { target: Date; label: string }) {
+export function Countdown({
+  target,
+  label,
+  doneLabel = 'Starting now',
+}: {
+  target: Date;
+  label: string;
+  doneLabel?: string;
+}) {
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -30,7 +40,7 @@ export function Countdown({ target, label }: { target: Date; label: string }) {
 
   const remaining = target.getTime() - now;
   if (remaining <= 0) {
-    return <p className="font-display text-lg font-semibold text-cyan">Starting now</p>;
+    return <p className="font-display text-lg font-semibold text-cyan">{doneLabel}</p>;
   }
 
   const parts = split(remaining);

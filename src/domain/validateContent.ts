@@ -1,6 +1,6 @@
 import { resolveContentTokens } from './content';
 import { parseTimestamp } from './eventDate';
-import type { AffiliationFee, Competition, EventContent, SocialLink } from './types';
+import type { AffiliationFee, Competition, EventContent, LogoAsset, SocialLink } from './types';
 import { AFFILIATIONS, COMPETITION_CATEGORIES } from './types';
 
 export interface ContentIssue {
@@ -14,6 +14,7 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Sanity ceiling for a single fee; anything above is almost certainly a typo. */
 const MAX_REASONABLE_FEE = 100_000;
 const MAX_TEAM_SIZE = 10;
+const MAX_FEATURE_TAG_LENGTH = 40;
 const TEAM_FEE_BASES: Competition['fee']['basis'][] = ['per_team', 'per_squad'];
 
 function isNonNegativeInteger(value: unknown): value is number {
@@ -47,7 +48,28 @@ function checkLinks(links: SocialLink[], path: string, issues: ContentIssue[]) {
     if (!isHttpsUrl(link.url)) {
       issues.push({ path: `${path}[${index}].url`, message: 'Links must be absolute https URLs.' });
     }
+    if (!link.label.trim()) {
+      issues.push({ path: `${path}[${index}].label`, message: 'Links need an accessible label.' });
+    }
   });
+}
+
+const HEX_COLOUR = /^#[0-9a-f]{6}$/i;
+
+function checkLogo(logo: LogoAsset | null, path: string, issues: ContentIssue[]) {
+  if (!logo) return;
+  if (!logo.src.startsWith('/assets/') || logo.src.includes('..')) {
+    issues.push({
+      path: `${path}.src`,
+      message: 'Logos must be same-origin files under /assets/.',
+    });
+  }
+  if (!isPositiveInteger(logo.width) || !isPositiveInteger(logo.height)) {
+    issues.push({ path, message: 'Logos need explicit pixel dimensions.' });
+  }
+  if (!HEX_COLOUR.test(logo.background)) {
+    issues.push({ path: `${path}.background`, message: 'Logo background must be a hex colour.' });
+  }
 }
 
 function checkFee(fee: AffiliationFee, path: string, issues: ContentIssue[]) {
@@ -64,6 +86,7 @@ function checkFee(fee: AffiliationFee, path: string, issues: ContentIssue[]) {
 function checkCompetition(
   competition: Competition,
   societyIds: Set<string>,
+  groupIds: Set<string>,
   issues: ContentIssue[],
 ) {
   const base = `competitions[${competition.id}]`;
@@ -87,6 +110,13 @@ function checkCompetition(
     issues.push({
       path: `${base}.societyId`,
       message: `References unknown society "${competition.societyId}".`,
+    });
+  }
+
+  if (competition.groupId !== null && !groupIds.has(competition.groupId)) {
+    issues.push({
+      path: `${base}.groupId`,
+      message: `References unknown group "${competition.groupId}".`,
     });
   }
 
@@ -202,6 +232,26 @@ function checkCompetition(
       message: `Duplicate extra fields: ${duplicateFields.join(', ')}.`,
     });
   }
+
+  // Featured cards stay scannable: short tags, titled highlights.
+  if (competition.featured) {
+    const { headline, tags, highlights } = competition.featured;
+    if (!headline.trim()) {
+      issues.push({ path: `${base}.featured.headline`, message: 'Featured headline is required.' });
+    }
+    if (tags.some((tag) => !tag.trim() || tag.length > MAX_FEATURE_TAG_LENGTH)) {
+      issues.push({
+        path: `${base}.featured.tags`,
+        message: `Feature tags must be 1–${MAX_FEATURE_TAG_LENGTH} characters.`,
+      });
+    }
+    if (highlights.some((item) => !item.title.trim() || !item.detail.trim())) {
+      issues.push({
+        path: `${base}.featured.highlights`,
+        message: 'Feature highlights need a title and detail.',
+      });
+    }
+  }
 }
 
 /**
@@ -228,7 +278,9 @@ export function validateEventContent(content: EventContent): ContentIssue[] {
   }
   content.societies.forEach((society) => {
     checkLinks(society.links, `societies[${society.id}].links`, issues);
+    checkLogo(society.logo, `societies[${society.id}].logo`, issues);
   });
+  checkLogo(content.event.venue.logo, 'event.venue.logo', issues);
 
   // Competitions.
   for (const duplicate of findDuplicates(
@@ -236,8 +288,17 @@ export function validateEventContent(content: EventContent): ContentIssue[] {
   )) {
     issues.push({ path: 'competitions', message: `Duplicate competition ID "${duplicate}".` });
   }
+  const groupIds = new Set<string>(content.groups.map((group) => group.id));
+  for (const group of content.groups) {
+    if (!societyIds.has(group.societyId)) {
+      issues.push({
+        path: `groups[${group.id}].societyId`,
+        message: `References unknown society "${group.societyId}".`,
+      });
+    }
+  }
   for (const competition of content.competitions) {
-    checkCompetition(competition, societyIds, issues);
+    checkCompetition(competition, societyIds, groupIds, issues);
   }
 
   // Sessions.
@@ -255,20 +316,6 @@ export function validateEventContent(content: EventContent): ContentIssue[] {
       issues.push({
         path: `sessions[${session.id}].speakers`,
         message: 'Speakers are marked confirmed but none are listed.',
-      });
-    }
-  }
-  for (const program of content.community) {
-    if (!societyIds.has(program.societyId)) {
-      issues.push({
-        path: `community[${program.id}].societyId`,
-        message: `References unknown society "${program.societyId}".`,
-      });
-    }
-    if (program.visible && !program.confirmed) {
-      issues.push({
-        path: `community[${program.id}].visible`,
-        message: 'Unconfirmed community programmes must stay hidden.',
       });
     }
   }
@@ -295,19 +342,19 @@ export function validateEventContent(content: EventContent): ContentIssue[] {
     }
   }
 
-  // Social ticket pricing.
+  // DJ Night ticket pricing.
   for (const affiliation of AFFILIATIONS) {
-    if (!isNonNegativeInteger(content.socialTicket.standalone[affiliation])) {
+    if (!isNonNegativeInteger(content.djNight.standalone[affiliation])) {
       issues.push({
-        path: `socialTicket.standalone.${affiliation}`,
-        message: 'Social ticket price must be a non-negative integer.',
+        path: `djNight.standalone.${affiliation}`,
+        message: 'DJ Night ticket price must be a non-negative integer.',
       });
     }
   }
-  if (!isNonNegativeInteger(content.socialTicket.bulcAddOn)) {
+  if (!isNonNegativeInteger(content.djNight.bulcAddOn)) {
     issues.push({
-      path: 'socialTicket.bulcAddOn',
-      message: 'Social add-on price must be a non-negative integer.',
+      path: 'djNight.bulcAddOn',
+      message: 'DJ Night add-on price must be a non-negative integer.',
     });
   }
 
@@ -315,6 +362,12 @@ export function validateEventContent(content: EventContent): ContentIssue[] {
   const { date } = content.event;
   if (date.proposedDate !== null && !/^\d{4}-\d{2}-\d{2}$/.test(date.proposedDate)) {
     issues.push({ path: 'event.date.proposedDate', message: 'Proposed date must be YYYY-MM-DD.' });
+  }
+  if (date.confirmed && date.proposedDate === null && date.startsAt === null) {
+    issues.push({
+      path: 'event.date',
+      message: 'A confirmed date needs a calendar date or a start time.',
+    });
   }
   for (const key of ['startsAt', 'endsAt'] as const) {
     if (date[key] !== null && !parseTimestamp(date[key])) {
@@ -359,6 +412,28 @@ export function validateEventContent(content: EventContent): ContentIssue[] {
       message: 'Live registration cannot be enabled without approved payment methods.',
     });
   }
+  const { pitchDeck, productVisuals } = registration.uploads;
+  for (const [key, rule] of [
+    ['pitchDeck', pitchDeck],
+    ['productVisuals', productVisuals],
+  ] as const) {
+    const path = `registration.uploads.${key}`;
+    if (!isPositiveInteger(rule.maxFileBytes)) {
+      issues.push({ path, message: 'Maximum file size must be positive.' });
+    }
+    if (rule.allowedExtensions.length === 0 || rule.allowedMimeTypes.length === 0) {
+      issues.push({ path, message: 'At least one file type must be allowed.' });
+    }
+    if (rule.allowedExtensions.some((ext) => !/^\.[a-z0-9]+$/.test(ext))) {
+      issues.push({ path, message: 'Extensions must be lower case and start with a dot.' });
+    }
+  }
+  if (!isPositiveInteger(productVisuals.maxFiles)) {
+    issues.push({
+      path: 'registration.uploads.productVisuals.maxFiles',
+      message: 'Maximum number of visuals must be positive.',
+    });
+  }
   if (!isPositiveInteger(payment.evidence.maxFileBytes)) {
     issues.push({
       path: 'payment.evidence.maxFileBytes',
@@ -382,6 +457,23 @@ export function validateEventContent(content: EventContent): ContentIssue[] {
       });
     }
   });
+
+  // General rules: unique IDs and fully resolvable tokens.
+  if (content.event.invitation.length === 0 || content.event.invitation.some((p) => !p.trim())) {
+    issues.push({ path: 'event.invitation', message: 'Invitation paragraphs must not be empty.' });
+  }
+
+  for (const duplicate of findDuplicates(content.generalRules.map((rule) => rule.id))) {
+    issues.push({ path: 'generalRules', message: `Duplicate rule ID "${duplicate}".` });
+  }
+  for (const rule of content.generalRules) {
+    if (/\{\{.*?\}\}/.test(resolveContentTokens(rule.text, content))) {
+      issues.push({
+        path: `generalRules[${rule.id}].text`,
+        message: 'Rule contains an unknown {{token}}.',
+      });
+    }
+  }
 
   // FAQs: unique IDs and fully resolvable tokens.
   for (const duplicate of findDuplicates(content.faqs.map((faq) => faq.id))) {

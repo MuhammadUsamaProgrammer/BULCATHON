@@ -1,26 +1,25 @@
 import { expect, test } from '@playwright/test';
 import {
   applyScenario,
+  axeViolations,
   clientNavigate,
   continueStep,
   expectStep,
   payAndSubmit,
+  PDF,
   startRegistration,
   totalDue,
 } from './helpers';
 
 test.describe('registration scenarios', () => {
-  test('standalone social ticket for a student from another university', async ({ page }) => {
-    await page.goto('/register?mode=social');
-    await startRegistration(page, /Social ticket only/, {
-      socialAffiliation: /No, another university/,
-    });
-    await expectStep(page, 'Social ticket');
-    await expect(page.getByText('Competition (not needed)')).toBeVisible();
-    await continueStep(page);
+  test('DJ Night ticket only for a student from another university', async ({ page }) => {
+    await page.goto('/register?mode=dj-night');
+    await expect(page.getByRole('radio', { name: /DJ Night ticket only/ })).toBeChecked();
+    await startRegistration(page, /^Student from another university/);
+    // Competition and add-on steps are skipped.
     expect(await totalDue(page)).toBe('Rs 1,000');
     await payAndSubmit(page);
-    await expect(page.getByText('Social ticket only')).toBeVisible();
+    await expect(page.getByText('DJ Night ticket only')).toBeVisible();
   });
 
   test('Launchpad Live team of 1 (BULC) costs Rs 1,000', async ({ page }) => {
@@ -29,10 +28,13 @@ test.describe('registration scenarios', () => {
     await expectStep(page, 'Competition');
     await expect(page.getByText('1 member', { exact: true })).toBeVisible();
     await page.getByLabel('Team name').fill('Solo Founders');
-    await page.getByLabel('Startup or idea name').fill('Demo Idea');
-    await page.getByLabel('Short description').fill('A synthetic pitch.');
+    await page.getByLabel('Short startup description').fill('A synthetic pitch.');
     await continueStep(page);
-    await expect(page.getByText('Team social ticket policy TBC')).toBeVisible();
+    await expect(page.getByText('Pitch deck is required.')).toBeVisible();
+    await page.setInputFiles('input[name="pitch.deck"]', PDF);
+    await expect(page.getByText('demo-deck.pdf')).toBeVisible();
+    await continueStep(page);
+    await expect(page.getByText('Team DJ Night ticket policy TBC')).toBeVisible();
     await continueStep(page);
     expect(await totalDue(page)).toBe('Rs 1,000');
     await payAndSubmit(page);
@@ -54,9 +56,11 @@ test.describe('registration scenarios', () => {
       await page.getByLabel(`Member ${n} email`).fill(`member${n}.e2e@example.com`);
       await page.getByLabel(`Member ${n} WhatsApp number`).fill(`0300 55500${n}${n}`);
       await page.getByLabel(`Member ${n} university`).fill('Demo University of Technology');
+      await page.getByLabel(`Member ${n} CNIC number`).fill(`00000-0000000-${n}`);
     }
     await page.getByLabel('Startup or idea name').fill('Demo Idea');
-    await page.getByLabel('Short description').fill('A synthetic pitch.');
+    await page.getByLabel('Short startup description').fill('A synthetic pitch.');
+    await page.setInputFiles('input[name="pitch.deck"]', PDF);
     await continueStep(page);
     await continueStep(page);
     expect(await totalDue(page)).toBe('Rs 2,500');
@@ -64,47 +68,82 @@ test.describe('registration scenarios', () => {
     await payAndSubmit(page);
   });
 
-  test('PUBG Mobile requires exactly four players and charges one flat fee', async ({ page }) => {
+  test('PUBG Mobile: four players led by the captain, one flat fee', async ({ page }) => {
     await page.goto('/register?competition=pubg-mobile');
     await startRegistration(page, /^BULC student/);
     await expectStep(page, 'Competition');
-    await page.getByLabel('Squad name').fill('Demo Squad');
+    await expect(page.getByLabel(/Squad name/)).toHaveCount(0);
     await continueStep(page);
-    await expect(page.getByLabel('Your in-game name / ID')).toBeFocused();
-    await page.getByLabel('Your in-game name / ID').fill('Cap1');
+    await expect(page.getByLabel('Member 2 name')).toBeFocused();
     for (const n of [2, 3, 4]) {
       await page.getByLabel(`Member ${n} name`).fill(`Player ${n}`);
       await page.getByLabel(`Member ${n} WhatsApp number`).fill(`0300 77700${n}${n}`);
-      await page.getByLabel(`Member ${n} in-game name / ID`).fill(`P${n}`);
     }
+    // In-game names are optional.
+    await page.getByLabel('Member 2 in-game name / ID').fill('P2');
     await continueStep(page);
     await continueStep(page);
     expect(await totalDue(page)).toBe('Rs 1,000');
     await payAndSubmit(page);
   });
 
-  test('MUN delegate (BULC) has the social ticket included at Rs 1,000', async ({ page }) => {
+  test('MUN delegate (BULC) has the DJ Night ticket included at Rs 1,000', async ({ page }) => {
     await page.goto('/register?competition=mun');
     await startRegistration(page, /^BULC student/);
     await expectStep(page, 'Competition');
     await expect(page.getByLabel(/Prior MUN experience/)).toBeVisible();
     await continueStep(page);
-    await expect(page.getByText('Social ticket included', { exact: true })).toBeVisible();
+    await expect(page.getByText('DJ Night ticket included', { exact: true })).toBeVisible();
     await continueStep(page);
     expect(await totalDue(page)).toBe('Rs 1,000');
     await payAndSubmit(page);
   });
 
-  test('outsider individual entry (Graphic Designing) is Rs 1,000 with social included', async ({
+  test('outsider individual entry (Graphic Designing) is Rs 1,000 with DJ Night included', async ({
     page,
   }) => {
     await page.goto('/register?competition=graphic-design');
     await startRegistration(page, /^Student from another university/);
     await continueStep(page);
-    await expect(page.getByText('Social ticket included', { exact: true })).toBeVisible();
+    await expect(page.getByText('DJ Night ticket included', { exact: true })).toBeVisible();
     await continueStep(page);
     expect(await totalDue(page)).toBe('Rs 1,000');
     await payAndSubmit(page);
+  });
+
+  test('synthetic discount codes: invalid, zero-payable and applied', async ({ page }) => {
+    await page.goto('/register?competition=vibe-coding');
+    // No codes exist until the demo control adds the synthetic ones.
+    await applyScenario(page, 'Add synthetic test coupons');
+    await startRegistration(page, /^BULC student/);
+    await expectStep(page, 'Competition');
+    await continueStep(page);
+    await expectStep(page, 'DJ Night ticket');
+    await continueStep(page);
+    await expectStep(page, 'Fee summary');
+    expect(await totalDue(page)).toBe('Rs 300');
+
+    const code = page.getByRole('textbox', { name: /Discount code/ });
+    await code.fill('DEMO-OFF');
+    await code.press('Enter');
+    await expect(page.getByText('This discount code is no longer active.')).toBeVisible();
+    expect(await totalDue(page)).toBe('Rs 300');
+    expect(await axeViolations(page)).toEqual([]);
+
+    await code.fill('DEMO-FULL');
+    await page.getByRole('button', { name: 'Apply', exact: true }).click();
+    // D14: a code can never make a paid registration free.
+    await expect(page.getByText(/can’t reduce your total to zero/)).toBeVisible();
+    expect(await totalDue(page)).toBe('Rs 300');
+    expect(await axeViolations(page)).toEqual([]);
+
+    await page.getByRole('textbox', { name: /Discount code/ }).fill('demo-fixed100');
+    await page.getByRole('button', { name: 'Apply', exact: true }).click();
+    await expect(page.getByText('Discount code DEMO-FIXED100 applied.')).toBeVisible();
+    expect(await totalDue(page)).toBe('Rs 200');
+    expect(await axeViolations(page)).toEqual([]);
+    await payAndSubmit(page);
+    await expect(page.getByText('Rs 200').first()).toBeVisible();
   });
 
   test('sold-out CTF is closed in the wizard and on its page', async ({ page }) => {
@@ -114,7 +153,10 @@ test.describe('registration scenarios', () => {
     await expectStep(page, 'Competition');
     await expect(page.getByRole('radio', { name: /Capture the Flag/ })).toBeDisabled();
     await clientNavigate(page, '/competitions/ctf');
-    await expect(page.getByText('All 25 seats taken').first()).toBeVisible();
+    await expect(
+      page.getByText('Registration for this competition is closed.').first(),
+    ).toBeVisible();
+    await expect(page.getByText(/seats? taken|sold out/i)).toHaveCount(0);
     await expect(
       page.getByRole('button', { name: 'Registration unavailable' }).first(),
     ).toBeDisabled();

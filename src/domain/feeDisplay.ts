@@ -1,6 +1,6 @@
 import { FEE_BASIS_LABELS } from './content';
 import { formatPKR } from './money';
-import type { Affiliation, AffiliationFee, Competition, SocialTicketPricing } from './types';
+import type { Affiliation, AffiliationFee, Competition, DjNightContent } from './types';
 
 export const AFFILIATION_LABELS: Record<Affiliation, string> = {
   bulc: 'BULC students',
@@ -11,7 +11,7 @@ export interface FeeLine {
   affiliation: Affiliation;
   label: string;
   amount: string;
-  /** Social ticket note, e.g. "Social ticket included". */
+  /** DJ Night ticket note, e.g. "DJ Night ticket included". */
   socialNote: string;
   /** `true` when the note reflects a policy organizers still need to confirm. */
   pendingPolicy: boolean;
@@ -24,23 +24,20 @@ export interface FeeDescription {
 
 function socialNote(
   fee: AffiliationFee,
-  social: SocialTicketPricing,
+  social: DjNightContent,
 ): { text: string; pending: boolean } {
   if (fee.social === 'included') {
     return fee.socialCoverage === 'registrant'
-      ? { text: 'Social ticket included', pending: false }
-      : { text: 'Social ticket included · member coverage TBC', pending: true };
+      ? { text: 'DJ Night ticket included', pending: false }
+      : { text: 'DJ Night ticket included · member coverage TBC', pending: true };
   }
   return fee.socialCoverage === 'registrant'
-    ? { text: `Optional social ticket +${formatPKR(social.bulcAddOn)}`, pending: false }
-    : { text: 'Team social ticket policy TBC', pending: true };
+    ? { text: `Optional DJ Night ticket +${formatPKR(social.bulcAddOn)}`, pending: false }
+    : { text: 'Team DJ Night ticket policy TBC', pending: true };
 }
 
 /** Public fee lines for a competition, derived from canonical config. */
-export function describeFees(
-  competition: Competition,
-  social: SocialTicketPricing,
-): FeeDescription {
+export function describeFees(competition: Competition, social: DjNightContent): FeeDescription {
   return {
     basis: FEE_BASIS_LABELS[competition.fee.basis],
     lines: (['bulc', 'outsider'] as const).map((affiliation) => {
@@ -78,7 +75,7 @@ export function describePrizes(competition: Competition): PrizeDescription {
   const lines: PrizeLine[] = [
     {
       label: winner.label,
-      value: `${cash(winner.amount)}${opportunityPackage ? ` + ${opportunityPackage.title}` : ''}`,
+      value: `${cash(winner.amount)}${opportunityPackage ? ` + ${opportunityPackage.shortLabel}` : ''}`,
     },
     { label: runnerUp.label, value: cash(runnerUp.amount) },
     ...additional.map((award) => ({ label: award.label, value: cash(award.amount, award.note) })),

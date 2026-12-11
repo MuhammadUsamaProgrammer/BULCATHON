@@ -14,19 +14,32 @@ function keyFacts() {
 }
 
 describe('Competition detail template', () => {
-  it('shows "Details coming soon" for every section without content', async () => {
+  it('follows the brief template and omits sections the organizers did not supply', async () => {
     await openDetail('data-hackathon');
-    for (const title of [
-      'Overview',
-      'Format and rounds',
-      'Judging criteria',
-      'Rules',
-      'What to bring',
-    ]) {
+    for (const title of ['Overview', 'Rules', 'Submission']) {
       expect(screen.getByRole('heading', { level: 2, name: title })).toBeInTheDocument();
     }
-    expect(screen.getAllByText('Details coming soon')).toHaveLength(5);
-    expect(within(keyFacts()).getByText('Duration to be announced')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { level: 2, name: 'Judging and scoring' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText('Details coming soon')).not.toBeInTheDocument();
+    expect(screen.getByText(/submission\.csv/)).toBeInTheDocument();
+    // No invented durations or timings.
+    expect(within(keyFacts()).queryByText(/Duration/)).not.toBeInTheDocument();
+  });
+
+  it('keeps an overview placeholder when a competition has no content yet', async () => {
+    const content = contentWith((c) => {
+      competitionIn(c, 'chess').sections = {
+        overview: null,
+        rules: null,
+        submission: null,
+        judging: null,
+      };
+    });
+    await openDetail('chess', servicesWith(content));
+    expect(screen.getByRole('heading', { level: 2, name: 'Overview' })).toBeInTheDocument();
+    expect(screen.getAllByText('Details coming soon')).toHaveLength(1);
   });
 
   it('renders Vibe Coding content, tagline and judging weights', async () => {
@@ -40,24 +53,21 @@ describe('Competition detail template', () => {
 
   it('shows Cloud Quest rounds and requirements', async () => {
     await openDetail('cloud-quest');
-    expect(
-      screen.getByRole('heading', { level: 3, name: 'Round 1 — Practical' }),
-    ).toBeInTheDocument();
-    expect(screen.getByText('Build a Secure Google Cloud Network')).toBeInTheDocument();
-    expect(screen.getByText('A stable internet connection is needed')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'Evidence' })).toBeInTheDocument();
+    expect(screen.getByText('Google Cloud Console')).toBeInTheDocument();
+    expect(screen.getByText(/one Word document named FullName_Cloud/)).toBeInTheDocument();
   });
 
-  it('shows CTF seats and fees in the key facts', async () => {
+  it('shows CTF fees in the key facts without any public seat count (F06)', async () => {
     await openDetail('ctf', servicesWith(contentWith(), { ctf: { pending: 1, confirmed: 23 } }));
     const facts = keyFacts();
-    expect(await within(facts).findByText('1 of 25 seats left')).toBeInTheDocument();
-    expect(within(facts).getByText('Demo count')).toBeInTheDocument();
-    expect(within(facts).getByText('Optional social ticket +Rs 500')).toBeInTheDocument();
-    expect(within(facts).getByText('Social ticket included')).toBeInTheDocument();
-    expect(screen.getByText('Students from other universities: CNIC')).toBeInTheDocument();
+    expect(await within(facts).findByText('Optional DJ Night ticket +Rs 500')).toBeInTheDocument();
+    expect(screen.queryByText(/seats? left|seats? taken|Demo count/i)).not.toBeInTheDocument();
+    expect(within(facts).getByText('DJ Night ticket included')).toBeInTheDocument();
+    expect(screen.getByText('Hack smart. Hack fair. Stay in scope.')).toBeInTheDocument();
   });
 
-  it('disables registration and explains why when CTF is sold out', async () => {
+  it('disables registration with a neutral reason when the CTF cap is reached', async () => {
     await openDetail('ctf', servicesWith(contentWith(), { ctf: { pending: 5, confirmed: 20 } }));
     await screen.findAllByRole('button', { name: 'Registration unavailable' });
     expect(
@@ -67,8 +77,9 @@ describe('Competition detail template', () => {
     expect(buttons).toHaveLength(2);
     for (const button of buttons) {
       expect(button).toBeDisabled();
-      expect(button).toHaveAccessibleDescription('All seats for this competition have been taken.');
+      expect(button).toHaveAccessibleDescription('Registration for this competition is closed.');
     }
+    expect(screen.queryByText(/seat|sold out/i)).not.toBeInTheDocument();
   });
 
   it('disables registration when the competition or global switch is closed', async () => {
@@ -90,14 +101,14 @@ describe('Competition detail template', () => {
     await openDetail('launchpad-live');
     const facts = keyFacts();
     expect(within(facts).getByText('1–4 members, including the captain')).toBeInTheDocument();
-    expect(within(facts).getByText('Rs 5,000 + RIZQ opportunity package')).toBeInTheDocument();
+    expect(within(facts).getByText('Rs 5,000 + RIZQ mentorship')).toBeInTheDocument();
     expect(within(facts).getByText('Prizes are awarded per team.')).toBeInTheDocument();
     expect(within(facts).getAllByText(/policy TBC|coverage TBC/)).toHaveLength(2);
     expect(
-      screen.getByRole('heading', { level: 2, name: 'RIZQ opportunity package' }),
+      screen.getByRole('heading', { level: 2, name: 'Winning team opportunity' }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/not a guarantee of registration or funding/)).toBeInTheDocument();
-    expect(screen.getByText('Judges to be announced.')).toBeInTheDocument();
+    expect(screen.getByText(/subject to mentor availability and eligibility/)).toBeInTheDocument();
+    expect(screen.getByText('Social impact and relevance')).toBeInTheDocument();
   });
 
   it('shows PUBG squad rules and links to the other Gaming Arena games', async () => {
@@ -128,7 +139,7 @@ describe('Competition detail template', () => {
   it('credits Canva as "Powered by" on Graphic Designing', async () => {
     await openDetail('graphic-design');
     expect(screen.getByText(/Powered by/)).toHaveTextContent(
-      'Powered by Canva Student Chapter BULC',
+      'Powered by Canva Student Community BULC',
     );
   });
 });

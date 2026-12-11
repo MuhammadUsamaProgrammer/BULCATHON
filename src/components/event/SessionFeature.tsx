@@ -3,7 +3,6 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { Session, Society } from '@/domain/types';
 import { cn } from '@/lib/cn';
-import { SPEAKERS_TBA } from './SessionCard';
 
 export type SessionFeatureTone = 'ink' | 'amber';
 
@@ -73,7 +72,7 @@ export function SessionFeature({
       <div className="flex items-start justify-between gap-4">
         <p
           className={cn(
-            'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold',
+            'inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold whitespace-nowrap',
             onAmber ? 'bg-brand-ink text-white' : 'bg-white text-brand-ink',
           )}
         >
@@ -81,7 +80,12 @@ export function SessionFeature({
           Free Entry
         </p>
         {society && (
-          <p className={cn('text-sm', onAmber ? 'text-brand-ink/80' : 'text-ink-secondary')}>
+          <p
+            className={cn(
+              'text-right text-sm',
+              onAmber ? 'text-brand-ink/80' : 'text-ink-secondary',
+            )}
+          >
             Hosted by {society.shortName}
           </p>
         )}
@@ -105,9 +109,11 @@ export function SessionFeature({
       >
         {session.summary}
       </p>
-      <p className={cn('mt-3 text-sm font-medium', onAmber ? 'text-brand-ink' : 'text-ink')}>
-        {session.speakersConfirmed ? `${session.speakers.length} speakers confirmed` : SPEAKERS_TBA}
-      </p>
+      {session.speakersConfirmed && session.speakers.length > 0 && (
+        <p className={cn('mt-3 text-sm font-medium', onAmber ? 'text-brand-ink' : 'text-ink')}>
+          {session.speakers.length} speakers confirmed
+        </p>
+      )}
       <div className="mt-auto pt-7">
         <Link
           to={`/sessions#${session.slug}`}

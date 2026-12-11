@@ -15,19 +15,21 @@ export function RegisterPage() {
   const [searchParams] = useSearchParams();
   // Query values are validated; unknown values fall back to no preselection.
   const preselected = findCompetitionBySlug(content, searchParams.get('competition'));
-  const preselectSocial = searchParams.get('mode') === 'social';
+  // `mode=dj-night` opens a DJ Night ticket; `mode=social` is kept as an alias for old links.
+  const mode = searchParams.get('mode');
+  const preselectSocial = mode === 'dj-night' || mode === 'social';
   const wizardKey = `${preselected?.id ?? ''}|${preselectSocial}`;
 
   return (
     <>
       <PageMeta
         title="Register"
-        description="Register for a BULCATHON 2026 competition or the social."
+        description="Register for a BULCATHON 2026 competition or buy a DJ Night ticket."
       />
       <PageHeader
         eyebrow="Registration"
         title="Register"
-        description="One registration covers one competition (with its social ticket where applicable) or a standalone social ticket."
+        description="One registration covers one competition (plus the DJ Night ticket where it applies) or a DJ Night ticket on its own."
         className="print:hidden"
       />
       <Container className="space-y-8 py-10">

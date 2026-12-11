@@ -1,3 +1,4 @@
+import type { Coupon } from '@/domain/registration/coupons';
 import type { RegistrationRecord } from '@/domain/registration/types';
 import type { CompetitionId, EventContent } from '@/domain/types';
 import type { Services } from '../contracts';
@@ -14,6 +15,8 @@ export interface MockServicesOptions {
   };
   /** Initial synthetic registrations (defaults to none). */
   registrations?: RegistrationRecord[];
+  /** Initial discount coupons (defaults to none). */
+  coupons?: Coupon[];
   submitLatencyMs?: number;
   now?: () => Date;
 }
@@ -29,6 +32,7 @@ export function createMockServices(options: MockServicesOptions = {}): MockServi
     content: options.content?.content,
     holds: options.content?.holds,
     registrations: options.registrations,
+    coupons: options.coupons,
     now: options.now,
   });
   return {

@@ -1,6 +1,14 @@
 import type { Affiliation, AmountPKR, CompetitionId } from '../types';
+import type { AppliedDiscount } from './coupons';
 
+/**
+ * Registration intent: a competition entry or a DJ Night ticket on its own.
+ * The stored value `social_only` is kept so saved records stay readable; it is
+ * shown as "DJ Night ticket only" everywhere. The participant fee tier
+ * (`Affiliation`: BULC or outsider) is a separate choice.
+ */
 export type RegistrationMode = 'competition' | 'social_only';
+export type RegistrationIntent = RegistrationMode;
 
 export type RegistrationStatusValue = 'pending_verification' | 'confirmed' | 'rejected';
 
@@ -26,6 +34,11 @@ export interface ParticipantDetails {
   semester: string;
   /** BULC students only. */
   enrollmentNumber: string;
+  /**
+   * Outsiders only (replaces the student ID card): 13 digits once normalized.
+   * A format check only, not identity verification.
+   */
+  cnic: string;
 }
 
 export interface TeamMemberInput {
@@ -34,8 +47,10 @@ export interface TeamMemberInput {
   phone: string;
   university: string;
   affiliation: Affiliation;
-  /** PUBG Mobile only. */
+  /** PUBG Mobile only, optional. */
   inGameId: string;
+  /** Members from other universities only: 13 digits once normalized. */
+  cnic: string;
 }
 
 export interface TeamInput {
@@ -47,6 +62,27 @@ export interface TeamInput {
   /** Launchpad Live only. */
   startupName: string;
   startupDescription: string;
+  /** Launchpad Live only, optional: an http(s) link to a prototype or demo. */
+  prototypeLink: string;
+}
+
+/** Launchpad Live uploads. Phase 1 keeps file metadata only. */
+export interface PitchFiles {
+  deck: FileMeta;
+  /** Optional product visuals. */
+  visuals: FileMeta[];
+}
+
+/**
+ * Payment details (decision D10, 12 Dec 2026, replacing the F12 sender
+ * account fields): sender name, transaction ID and amount paid. No bank
+ * account number, passwords, PINs, OTPs or card numbers are collected.
+ */
+export interface SenderAccountDetails {
+  senderName: string;
+  transactionId: string;
+  /** Whole PKR as typed; compared with the payable total during review. */
+  paidAmount: string;
 }
 
 export interface IndividualExtras {
@@ -63,7 +99,8 @@ export interface IndividualExtras {
 export type SocialEntitlement =
   'none' | 'included' | 'included_coverage_unresolved' | 'addon' | 'standalone';
 
-export type QuoteLineKind = 'entry' | 'social_addon' | 'social_included' | 'social_standalone';
+export type QuoteLineKind =
+  'entry' | 'social_addon' | 'social_included' | 'social_standalone' | 'discount';
 
 export interface QuoteLine {
   kind: QuoteLineKind;
@@ -85,6 +122,8 @@ export interface Quote {
    * Allowed in the Phase 1 demo; blocks live checkout.
    */
   requiresPolicyApproval: boolean;
+  /** Applied discount code, if any (absent on quotes made before coupons). */
+  discount?: AppliedDiscount | null;
 }
 
 export interface QuoteInput {
@@ -94,6 +133,8 @@ export interface QuoteInput {
   socialAddOn: boolean;
   /** Affiliations of team members other than the captain. */
   memberAffiliations?: Affiliation[];
+  /** Optional discount code to preview or apply. */
+  couponCode?: string | null;
 }
 
 /** The cleaned request a registration service receives. */
@@ -102,11 +143,14 @@ export interface RegistrationRequest {
   affiliation: Affiliation;
   competitionId: CompetitionId | null;
   participant: ParticipantDetails;
-  studentIdFile: FileMeta | null;
   team: TeamInput | null;
+  /** Launchpad Live only. */
+  pitch: PitchFiles | null;
   extras: Partial<IndividualExtras>;
   socialAddOn: boolean;
-  payment: { transactionId: string; screenshot: FileMeta };
+  payment: { sender: SenderAccountDetails; screenshot: FileMeta };
+  /** The discount code applied at the fee summary, if any. */
+  couponCode: string | null;
   /** The total and config version the registrant reviewed. */
   acknowledgedQuote: { total: AmountPKR; configVersion: number };
 }
@@ -138,15 +182,23 @@ export interface RegistrationRecord {
   affiliation: Affiliation;
   competitionId: CompetitionId | null;
   participant: ParticipantDetails;
+  /** Legacy records only: outsiders now give a CNIC instead of a student ID card. */
   studentIdFile: FileMeta | null;
   team: TeamInput | null;
+  pitch: PitchFiles | null;
   extras: Partial<IndividualExtras>;
   socialEntitlement: SocialEntitlement;
   /** Immutable fee snapshot taken at submission. */
   quote: Quote;
-  payment: { transactionId: string; screenshot: FileMeta };
+  payment: {
+    /** `null` only on legacy records, which carry a transaction ID instead. */
+    sender: SenderAccountDetails | null;
+    /** Legacy records only. */
+    transactionId: string | null;
+    screenshot: FileMeta;
+  };
   status: RegistrationStatusValue;
   history: StatusHistoryEntry[];
-  /** `true` for every Phase 1 record. */
-  isDemo: true;
+  /** `true` for demo records; `false` for real registrations. */
+  isDemo: boolean;
 }

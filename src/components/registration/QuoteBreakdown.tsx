@@ -21,18 +21,38 @@ export function QuoteBreakdown({ quote }: { quote: Quote }) {
           {quote.lines.map((line) => (
             <tr key={`${line.kind}-${line.label}`}>
               <td className="px-4 py-3 text-fg-muted">{line.label}</td>
-              <td className="px-4 py-3 text-right font-medium text-fg">
-                {line.kind === 'social_included' ? 'Included' : formatPKR(line.amount)}
+              <td
+                className={
+                  line.kind === 'discount'
+                    ? 'px-4 py-3 text-right font-medium whitespace-nowrap text-success'
+                    : 'px-4 py-3 text-right font-medium whitespace-nowrap text-fg'
+                }
+              >
+                {line.kind === 'social_included'
+                  ? 'Included'
+                  : line.kind === 'discount'
+                    ? `−${formatPKR(-line.amount)}`
+                    : formatPKR(line.amount)}
               </td>
             </tr>
           ))}
         </tbody>
         <tfoot className="border-t border-line-strong bg-surface-2/60">
+          {quote.discount && (
+            <tr>
+              <th scope="row" className="px-4 pt-3 text-left font-medium text-fg-muted">
+                Subtotal before discount
+              </th>
+              <td className="px-4 pt-3 text-right whitespace-nowrap text-fg-muted">
+                {formatPKR(quote.discount.subtotal)}
+              </td>
+            </tr>
+          )}
           <tr>
             <th scope="row" className="px-4 py-3 text-left font-semibold text-fg">
               Total due
             </th>
-            <td className="px-4 py-3 text-right font-display text-xl font-bold text-fg">
+            <td className="px-4 py-3 text-right font-display text-xl font-bold whitespace-nowrap text-fg">
               {formatPKR(quote.total)}
             </td>
           </tr>
