@@ -39,7 +39,7 @@ Phase 2 begins only after explicit owner approval of Phase 1.
 | Checkpoint | Title                                                        | Status      |
 | ---------- | ------------------------------------------------------------ | ----------- |
 | U0         | Audit, scope, conflicts and missing organizer inputs         | COMPLETE    |
-| U1         | Dec 10 content catalog, organizers, date, fees, rules        | NOT STARTED |
+| U1         | Dec 10 content catalog, organizers, date, fees, rules        | COMPLETE    |
 | U2         | Logos, home hero/stats, Startup + MUN features, DJ banner    | NOT STARTED |
 | U3         | DJ Night, organizers, fees, rules, sessions, FAQ; navigation | NOT STARTED |
 | U4         | Registration intent/tier, DJ-only, CNIC, deck, sender info   | NOT STARTED |
@@ -53,15 +53,15 @@ Phase 2 begins only after explicit owner approval of Phase 1.
 | ID  | Request                                          | Checkpoint | Status      |
 | --- | ------------------------------------------------ | ---------- | ----------- |
 | F01 | Society logos                                    | U1, U2, U3 | NOT STARTED |
-| F02 | Date 16 December                                 | U1, U2     | NOT STARTED |
+| F02 | Date 16 December                                 | U1, U2     | IN PROGRESS |
 | F03 | Remove "Who: Students from all universities"     | U2         | NOT STARTED |
 | F04 | Highlight DJ Night; separate DJ ticket purchase  | U2, U3, U4 | NOT STARTED |
-| F05 | Cards show Rs 8,000 prize pool                   | U1, U2, U3 | NOT STARTED |
+| F05 | Cards show Rs 8,000 prize pool                   | U1, U2, U3 | IN PROGRESS |
 | F06 | Remove public seat counts                        | U2, U3, U4 | NOT STARTED |
 | F07 | Bigger Startup card with benefits                | U2, U3     | NOT STARTED |
 | F08 | Bigger MUN card                                  | U2, U3     | NOT STARTED |
-| F09 | Social links for all societies                   | U1, U3     | NOT STARTED |
-| F10 | Separate social page (DJ Night)                  | U3         | NOT STARTED |
+| F09 | Social links for all societies                   | U1, U3     | IN PROGRESS |
+| F10 | Separate social page (DJ Night)                  | U3         | IN PROGRESS |
 | F11 | Discount coupon in registration and admin        | U5, U6     | NOT STARTED |
 | F12 | Sender account details instead of transaction ID | U4, U6     | NOT STARTED |
 | F13 | Outsiders give CNIC, not student ID              | U4, U6     | NOT STARTED |
@@ -675,5 +675,90 @@ formats · whether non-student outsiders may buy DJ-only tickets · higher-
 resolution university and clean OWASP artwork. Each is tracked as an open
 question in `DECISIONS.md` (V-series).
 
+**Commit:** `1112179` (`docs(review): record official revision scope`), pushed to
+`origin/feat/official-review-dec10`; CI run 48748092383 passed both jobs.
+
 **Next checkpoint:** U1 — Dec 10 content catalog, organizers, date, fees and
 rules.
+
+### U1 — Dec 10 content catalog, organizers, date, fees and rules
+
+- **Status:** COMPLETE
+- **Date:** 2026-12-11
+- **Branch:** `feat/official-review-dec10` (from U0 `1112179`)
+
+#### Implemented
+
+- **Model** (`src/domain/types.ts`): divisions `tech`, `creative`, `startup`,
+  `debate`, `gaming` (legacy `business` accepted from URLs); six societies with
+  `organizer` / `co-organizer` roles; verified-link shape with an accessible
+  label; competition groups (Gaming Arena); DJ Night content; general rules;
+  About and Invitation copy; competition sections that mirror the brief's
+  template (overview, rules, submission, judging) with tables for scoring;
+  `RIZQ Little Stars` and the community programme type removed.
+- **Content** (`src/data/eventContent.ts`), migrated in full from the 10 Dec
+  brief: confirmed date 16 Dec 2026 (no start time), official About and
+  Invitation (F03/F06 wording overrides applied), GDGoC BULC as organizer and
+  TEDx, OWASP, RIZQ, Debating Society and Canva as co-organizers with official
+  names; TEDTalk credited to TEDx; full rules, submission and judging for all
+  11 competitions (Cloud Quest Word document and MCQ form, Data Hackathon CSV
+  and source, Vibe Coding AI tools and weights, CTF scope, Graphic Design AI
+  ban and editable link, Launchpad criteria and registration requirements, MUN
+  seven proceedings and awards, Chess, Tekken 7, EA Sports FC 25 and the PUBG
+  scoring table); the Launchpad "Winning team opportunity" with its conditions;
+  DJ Night copy and prices; ten general rules; the eight official FAQs plus
+  payment-verification (sender details, no transaction ID) and refund policy
+  (still unpublished). Old timings, lab names, pitch lengths, the CTF "25
+  seats" rule and the 5-hour window copy were removed.
+- **Fees and prizes:** unchanged amounts confirmed against the brief; per-card
+  pool `getCompetitionPrizePool` = Rs 8,000 for every competition; stats add
+  `divisionCount` (5) and count 6 societies; total Rs 88,000 (55,000 + 33,000).
+- **Date** (`src/domain/eventDate.ts`): a confirmed date without a start time
+  counts down to 00:00 PKT on the event day (`precision: 'day'`, labelled
+  "Countdown to event day"), shows a neutral "It's event day" state during the
+  day and "ended" afterwards, never a negative value. Supersedes D8.
+- **Validation:** checks group references, social link https + label,
+  general-rule tokens, and that a confirmed date has a calendar day.
+- **Wording:** every visible "social ticket" label (public pages, wizard,
+  admin, export header, conflict messages) now says DJ Night; internal
+  identifiers (`social_only`, `socialAddOn`) are kept until U4 reworks
+  registration intent so stored demo records stay readable.
+- **Detail template:** sections the organizers did not supply are omitted (the
+  overview keeps a placeholder); the duration fact is gone; the RIZQ context
+  line is shown with the opportunity package; scoring tables render
+  accessibly and fit at 320 px.
+- README event description and token example updated.
+
+#### Verification (2026-12-11)
+
+| Check                                               | Result                                                                   |
+| --------------------------------------------------- | ------------------------------------------------------------------------ |
+| `npm run check` (format, lint, types, tests, build) | Pass — 25 files, 315 tests (301 → 315)                                   |
+| `npx playwright test`                               | Pass — 33 tests, incl. axe A/AA and overflow at 320–1440 px on 21 routes |
+
+New or rewritten tests: canonical content (six societies and roles, session
+and Gaming Arena assignments, Rs 8,000 per competition, 55,000 / 33,000 split,
+full-rule markers for every competition, official AI policies, ten general
+rules, invitation overrides, a stale-content list), date (day countdown target
+2026-12-15T19:00Z, event-day and ended boundaries in PKT, invalid calendar
+fallback), category alias, validator rules, detail template omission and
+placeholder, home countdown variants.
+
+#### Old-content audit
+
+Searched `src`, `e2e`, `index.html`, `README.md`, `docs` and `public` for the
+30 Nov date, "Date to be announced", five societies / collaborators, Business,
+Little Stars, social-ticket branding, old society names, "Gaming Arena:"
+prefixes, seat counts, "register your seat", transaction ID and student ID.
+
+- Fixed in U1: all content, visible labels, tests and README description.
+- Remaining by design: internal identifiers and comments (`social_only`,
+  `socialAddOn`, `SocialTicketStep`), synthetic instants in generic date tests,
+  and the `unconfirmedLabel` fallback.
+- Scheduled: public seat counts and sold-out labels (U2 home cards, U3 detail
+  and listing, U4 wizard); "Speakers to be announced" (U3); transaction ID and
+  outsider student ID in the wizard, admin, export and README (U4, U6); PUBG
+  squad name and mandatory in-game IDs (U4); footer eligibility line (U2).
+
+**Next checkpoint:** U2 — logos, home hero and stats, Startup and MUN features,
+DJ Night banner; then stop for visual approval.
