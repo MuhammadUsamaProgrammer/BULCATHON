@@ -338,7 +338,9 @@ export function RegistrationWizard({
 
     setBusy('submitting');
     setSubmitError(null);
-    const result = await services.registration.submitRegistration(request, attempt.current.key);
+    const result = await services.registration.submitRegistration(request, attempt.current.key, {
+      screenshot,
+    });
     setBusy('idle');
 
     if (result.ok) {

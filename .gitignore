@@ -76,3 +76,4 @@ desktop.ini
 
 # Playwright
 /e2e-results/
+firestore-debug.log

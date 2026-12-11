@@ -91,7 +91,8 @@ export function ConfirmationStep({
         </h3>
         <ol className="mt-3 list-decimal space-y-2 pl-5 text-fg-muted">
           <li>
-            An organizer matches your sender account details and payment screenshot to the payment.
+            An organizer matches your transaction ID, amount paid and payment screenshot to the
+            payment received.
           </li>
           <li>
             Your status changes from Pending verification to Confirmed once the payment is verified.
@@ -100,12 +101,17 @@ export function ConfirmationStep({
         </ol>
       </section>
 
-      <Notice tone="info" title="Email simulation">
+      <Notice
+        tone="info"
+        title={receipt.emailDelivery === 'simulated' ? 'Email simulation' : 'What happens next'}
+      >
         <span className="flex items-start gap-1.5 [overflow-wrap:anywhere] break-words">
           <Mail aria-hidden className="size-4" />
           {receipt.emailDelivery === 'simulated'
             ? `In the live system a confirmation email would be sent to ${receipt.emailTo}. This demo does not send email.`
-            : `A confirmation email is on its way to ${receipt.emailTo}.`}
+            : receipt.emailDelivery === 'manual'
+              ? `Keep your registration ID. The organizers will contact you at ${receipt.emailTo} or on WhatsApp once your payment has been verified.`
+              : `A confirmation email is on its way to ${receipt.emailTo}.`}
         </span>
       </Notice>
 

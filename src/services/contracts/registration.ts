@@ -27,7 +27,7 @@ export interface SubmissionReceipt {
   status: RegistrationStatusValue;
   /** Address the confirmation email is (or, in Phase 1, would be) sent to. */
   emailTo: string;
-  emailDelivery: 'simulated' | 'queued';
+  emailDelivery: 'simulated' | 'queued' | 'manual';
   isDemo: boolean;
 }
 
@@ -53,5 +53,7 @@ export interface RegistrationService {
   submitRegistration(
     request: RegistrationRequest,
     idempotencyKey: string,
+    /** The selected files; the live service uploads the payment screenshot. */
+    files?: { screenshot: File | null },
   ): Promise<Result<SubmissionReceipt>>;
 }

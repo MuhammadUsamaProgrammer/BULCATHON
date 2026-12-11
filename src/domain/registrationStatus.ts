@@ -55,6 +55,8 @@ export function getCompetitionRegistrationStatus(
   const global = getGlobalRegistrationStatus(content, now);
   if (!global.open) return global;
   if (!competition.registrationOpen) return blocked('competition_closed');
+  const deadline = parseTimestamp(competition.registrationDeadline ?? null);
+  if (deadline && now >= deadline) return blocked('deadline_passed');
   if (typeof remaining === 'number' && remaining <= 0) return blocked('sold_out');
   return OPEN;
 }

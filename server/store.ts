@@ -1,0 +1,212 @@
+import { createHash } from 'node:crypto';
+import type { Firestore, Transaction } from 'firebase-admin/firestore';
+import { eventContent } from '@/data/eventContent';
+import { applySettingsUpdate, type RegistrationSettingsUpdate } from '@/domain/admin/settings';
+import { isActiveStatus } from '@/domain/registration/conflicts';
+import type { RegistrationRecord, RegistrationRequest } from '@/domain/registration/types';
+import type { EventContent } from '@/domain/types';
+import { httpError } from './http';
+import {
+  buildRecord,
+  evaluateSubmission,
+  identityKeys,
+  LIVE_UNSUPPORTED_COMPETITIONS,
+  newRegistrationId,
+  transactionKey,
+} from './submission';
+
+/**
+ * Firestore layout (all access is server-side; security rules deny clients):
+ * - `config/registration`  { liveEnabled, settings, updatedAt, updatedBy }
+ * - `registrations/{id}`   RegistrationRecord + identityKeys, screenshotFileId
+ * - `transactions/{hash}`  one per transaction ID ever submitted
+ * - `locks/{hash}`         touched by every transaction for an identity or cap
+ * - `idempotency/{key}`    { fingerprint, registrationId }
+ */
+export interface LiveConfig {
+  liveEnabled: boolean;
+  settings: RegistrationSettingsUpdate | null;
+}
+
+export const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
+
+export async function readLiveConfig(db: Firestore, tx?: Transaction): Promise<LiveConfig> {
+  const ref = db.doc('config/registration');
+  const data = (tx ? await tx.get(ref) : await ref.get()).data() ?? {};
+  return {
+    liveEnabled: data.liveEnabled === true,
+    settings: (data.settings as RegistrationSettingsUpdate | undefined) ?? null,
+  };
+}
+
+/** Canonical content with the organizers' live settings applied. */
+export function liveContent(config: LiveConfig): EventContent {
+  const base = config.settings ? applySettingsUpdate(eventContent, config.settings) : eventContent;
+  return {
+    ...base,
+    registration: { ...base.registration, liveRegistrationEnabled: config.liveEnabled },
+    competitions: base.competitions.map((competition) =>
+      LIVE_UNSUPPORTED_COMPETITIONS.includes(competition.id)
+        ? { ...competition, registrationOpen: false }
+        : competition,
+    ),
+  };
+}
+
+type StoredRegistration = RegistrationRecord & {
+  identityKeys?: string[];
+  screenshotFileId?: string;
+  transactionKey?: string;
+};
+
+/** The record as the app sees it, without server-only fields. */
+export function toRecord(data: StoredRegistration): RegistrationRecord {
+  const { identityKeys: _keys, screenshotFileId: _file, transactionKey: _txn, ...record } = data;
+  return record;
+}
+
+export interface SubmissionResult {
+  record: RegistrationRecord;
+  /** `true` when an earlier attempt with the same key already saved it. */
+  replayed: boolean;
+}
+
+interface Loaded {
+  related: RegistrationRecord[];
+  activeHolds: number;
+  transactionUsed: boolean;
+}
+
+async function loadState(
+  db: Firestore,
+  request: RegistrationRequest,
+  tx?: Transaction,
+): Promise<Loaded> {
+  const keys = identityKeys(request).slice(0, 30);
+  const get = <T>(query: FirebaseFirestore.Query<T>) => (tx ? tx.get(query) : query.get());
+  const related = keys.length
+    ? (
+        await get(db.collection('registrations').where('identityKeys', 'array-contains-any', keys))
+      ).docs.map((doc) => toRecord(doc.data() as StoredRegistration))
+    : [];
+  let activeHolds = 0;
+  if (request.mode === 'competition' && request.competitionId) {
+    const snapshot = await get(
+      db.collection('registrations').where('competitionId', '==', request.competitionId),
+    );
+    activeHolds = snapshot.docs.filter((doc) =>
+      isActiveStatus((doc.data() as StoredRegistration).status),
+    ).length;
+  }
+  const txnRef = db.doc(
+    `transactions/${sha256(transactionKey(request.payment.sender.transactionId))}`,
+  );
+  const transactionUsed = (tx ? await tx.get(txnRef) : await txnRef.get()).exists;
+  return { related, activeHolds, transactionUsed };
+}
+
+/** Finds an earlier submission with the same idempotency key. */
+export async function findReplay(
+  db: Firestore,
+  idempotencyKey: string,
+  fingerprint: string,
+): Promise<RegistrationRecord | null> {
+  const previous = (await db.doc(`idempotency/${idempotencyKey}`).get()).data();
+  if (!previous) return null;
+  if (previous.fingerprint !== fingerprint) {
+    throw httpError(
+      'conflict',
+      'This submission was already used with different details. Please start again.',
+    );
+  }
+  const record = await db.doc(`registrations/${previous.registrationId as string}`).get();
+  return record.exists ? toRecord(record.data() as StoredRegistration) : null;
+}
+
+/** Checks without writing, so a doomed submission never uploads its screenshot. */
+export async function precheckSubmission(
+  db: Firestore,
+  request: RegistrationRequest,
+  now: Date,
+): Promise<void> {
+  const content = liveContent(await readLiveConfig(db));
+  evaluateSubmission(request, { content, now, ...(await loadState(db, request)) });
+}
+
+/**
+ * Saves a registration atomically: settings, capacity, duplicates, clashes,
+ * transaction-ID reuse and idempotency are checked again inside one
+ * Firestore transaction, so concurrent submissions cannot oversell a cap or
+ * reuse a transaction ID. Lock documents make transactions touching the same
+ * person or capped competition contend, so they run one after the other.
+ */
+export async function saveSubmission(
+  db: Firestore,
+  request: RegistrationRequest,
+  options: {
+    idempotencyKey: string;
+    fingerprint: string;
+    screenshotFileId: string;
+    now: () => Date;
+  },
+): Promise<SubmissionResult> {
+  const keys = identityKeys(request);
+  const lockIds = [
+    ...keys.map((key) => sha256(key)),
+    ...(request.competitionId ? [sha256(`cap:${request.competitionId}`)] : []),
+  ];
+  const txnKey = transactionKey(request.payment.sender.transactionId);
+
+  return db.runTransaction(async (tx) => {
+    const idemRef = db.doc(`idempotency/${options.idempotencyKey}`);
+    const idem = await tx.get(idemRef);
+    if (idem.exists) {
+      const data = idem.data() ?? {};
+      if (data.fingerprint !== options.fingerprint) {
+        throw httpError(
+          'conflict',
+          'This submission was already used with different details. Please start again.',
+        );
+      }
+      const saved = await tx.get(db.doc(`registrations/${data.registrationId as string}`));
+      if (saved.exists)
+        return { record: toRecord(saved.data() as StoredRegistration), replayed: true };
+    }
+    const lockRefs = lockIds.map((id) => db.doc(`locks/${id}`));
+    await tx.getAll(...lockRefs);
+    const config = await readLiveConfig(db, tx);
+    const loaded = await loadState(db, request, tx);
+    const now = options.now();
+    const quote = evaluateSubmission(request, { content: liveContent(config), now, ...loaded });
+
+    let id = newRegistrationId();
+    while ((await tx.get(db.doc(`registrations/${id}`))).exists) id = newRegistrationId();
+    const at = now.toISOString();
+    const record = buildRecord(id, request, quote, at);
+
+    tx.create(db.doc(`registrations/${id}`), {
+      ...record,
+      identityKeys: keys,
+      transactionKey: txnKey,
+      screenshotFileId: options.screenshotFileId,
+    });
+    tx.create(db.doc(`transactions/${sha256(txnKey)}`), { registrationId: id, at });
+    tx.set(idemRef, { fingerprint: options.fingerprint, registrationId: id, at });
+    for (const ref of lockRefs) tx.set(ref, { at });
+    return { record, replayed: false };
+  });
+}
+
+export async function listRegistrations(db: Firestore): Promise<RegistrationRecord[]> {
+  const snapshot = await db.collection('registrations').get();
+  return snapshot.docs
+    .map((doc) => toRecord(doc.data() as StoredRegistration))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
+export async function screenshotFileId(db: Firestore, id: string): Promise<string | null> {
+  const doc = await db.doc(`registrations/${id}`).get();
+  return (
+    ((doc.data() as StoredRegistration | undefined)?.screenshotFileId as string | undefined) ?? null
+  );
+}

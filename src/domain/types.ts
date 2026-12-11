@@ -270,6 +270,8 @@ export interface Competition {
   extraFields: ExtraFieldConfig[];
   /** Per-competition registration switch. */
   registrationOpen: boolean;
+  /** This competition's own deadline (ISO-8601 with offset, PKT); `null`/absent = none (D13). */
+  registrationDeadline?: string | null;
   visible: boolean;
 }
 

@@ -21,6 +21,47 @@ import { useAdminQuery } from '@/hooks/useAdminQuery';
 import { useEventContent } from '@/hooks/useEventContent';
 import { useServices } from '@/hooks/useServices';
 
+/** Loads the private screenshot through the server, for the signed-in organizer only. */
+function PaymentScreenshot({ id }: { id: string }) {
+  const { admin } = useServices();
+  const [state, setState] = useState<
+    | { status: 'idle' }
+    | { status: 'loading' }
+    | { status: 'ready'; url: string }
+    | { status: 'error'; message: string }
+  >({ status: 'idle' });
+  const fetchScreenshot = admin.getPaymentScreenshot?.bind(admin);
+  if (!fetchScreenshot) return null;
+  const load = async () => {
+    setState({ status: 'loading' });
+    const result = await fetchScreenshot(id);
+    setState(
+      result.ok
+        ? { status: 'ready', url: URL.createObjectURL(result.data) }
+        : { status: 'error', message: result.error.message },
+    );
+  };
+  if (state.status === 'ready') {
+    return (
+      <a href={state.url} target="_blank" rel="noreferrer" className="mt-2 block">
+        <img
+          src={state.url}
+          alt={`Payment screenshot for ${id}`}
+          className="max-h-[32rem] w-auto rounded-lg border border-line"
+        />
+      </a>
+    );
+  }
+  return (
+    <div className="mt-2 space-y-1">
+      <Button variant="secondary" disabled={state.status === 'loading'} onClick={() => void load()}>
+        {state.status === 'loading' ? 'Loading screenshot…' : 'View payment screenshot'}
+      </Button>
+      {state.status === 'error' && <p className="text-danger">{state.message}</p>}
+    </div>
+  );
+}
+
 const EMAIL_LABELS = {
   registration_received: 'Registration received',
   registration_confirmed: 'Registration confirmed',
@@ -251,10 +292,14 @@ export function AdminRegistrationPage() {
               <p className="text-fg-subtle">
                 {formatBytes(record.payment.screenshot.size)} · {record.payment.screenshot.type}
               </p>
-              <p className="mt-1 text-fg-muted">
-                Demo preview: screenshots never leave the registrant’s browser in Phase 1. Phase 2
-                shows the private image to authorized organizers only.
-              </p>
+              {record.isDemo ? (
+                <p className="mt-1 text-fg-muted">
+                  Demo preview: screenshots never leave the registrant’s browser in Phase 1. Phase 2
+                  shows the private image to authorized organizers only.
+                </p>
+              ) : (
+                <PaymentScreenshot id={record.id} />
+              )}
             </div>
           </div>
         </Section>

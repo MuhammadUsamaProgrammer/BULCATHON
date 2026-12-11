@@ -416,16 +416,64 @@ function RegistrationList() {
   );
 }
 
+/** Live mode: checks the production connections without exposing any credential. */
+function ConnectionCheck() {
+  const { admin } = useServices();
+  const [report, setReport] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const check = admin.checkHealth?.bind(admin);
+  if (!check) return null;
+  return (
+    <Card className="space-y-3 p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-semibold text-fg">System check</h2>
+        <Button
+          variant="secondary"
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            void check().then((result) => {
+              setBusy(false);
+              setReport(
+                result.ok
+                  ? [
+                      ...Object.entries(result.data.checks).map(
+                        ([name, value]) => `${name}: ${value}`,
+                      ),
+                      `production deployment: ${result.data.production ? 'yes' : 'no'}`,
+                      `accepting registrations: ${result.data.liveEnabled ? 'yes' : 'no'}`,
+                    ].join('\n')
+                  : result.error.message,
+              );
+            });
+          }}
+        >
+          {busy ? 'Checking…' : 'Check connections'}
+        </Button>
+      </div>
+      <div role="status" aria-live="polite">
+        {report && <pre className="text-sm whitespace-pre-wrap text-fg-muted">{report}</pre>}
+      </div>
+    </Card>
+  );
+}
+
 export function AdminDashboardPage() {
+  const { admin } = useServices();
+  const live = Boolean(admin.checkHealth);
   return (
     <div className="space-y-10">
       <PageMeta title="Admin dashboard" />
       <div className="space-y-3">
         <h1 className="text-3xl font-bold">Dashboard</h1>
-        <Notice tone="demo" title="Demo data only">
-          Synthetic registrations plus any you submit in this tab. Nothing is stored on a server,
-          and a page reload restores the demo data.
-        </Notice>
+        {live ? (
+          <ConnectionCheck />
+        ) : (
+          <Notice tone="demo" title="Demo data only">
+            Synthetic registrations plus any you submit in this tab. Nothing is stored on a server,
+            and a page reload restores the demo data.
+          </Notice>
+        )}
       </div>
       <SummaryCards />
       <RegistrationList />

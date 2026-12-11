@@ -51,17 +51,17 @@ Phase 2 begins only after explicit owner approval of Phase 1.
 
 ### Phase 2 — production backend (branch `feat/phase2-backend`)
 
-| Checkpoint | Title                                                 | Status                       |
-| ---------- | ----------------------------------------------------- | ---------------------------- |
-| Plan       | Architecture, schema, APIs, security, limits (STOP)   | COMPLETE — awaiting approval |
-| P0         | Foundations and function bundling spike               | NOT STARTED                  |
-| P1         | Server core: repositories, auth, rate limits, logging | NOT STARTED                  |
-| P2         | Google Drive storage                                  | NOT STARTED                  |
-| P3         | Registration backend and transactions                 | NOT STARTED                  |
-| P4         | Live public services in the frontend                  | NOT STARTED                  |
-| P5         | Live admin                                            | NOT STARTED                  |
-| P6         | Hardening and staging QA                              | NOT STARTED                  |
-| P7         | Go-live gate (STOP)                                   | NOT STARTED                  |
+| Checkpoint | Title                                                 | Status                               |
+| ---------- | ----------------------------------------------------- | ------------------------------------ |
+| Plan       | Architecture, schema, APIs, security, limits (STOP)   | COMPLETE — awaiting approval         |
+| P0         | Foundations and function bundling spike               | DONE (MVP)                           |
+| P1         | Server core: repositories, auth, rate limits, logging | DONE (MVP)                           |
+| P2         | Google Drive storage                                  | DONE (screenshots)                   |
+| P3         | Registration backend and transactions                 | DONE (MVP; coupons pending)          |
+| P4         | Live public services in the frontend                  | DONE (MVP)                           |
+| P5         | Live admin                                            | DONE (MVP; coupons pending)          |
+| P6         | Hardening and staging QA                              | EMULATOR QA DONE; prod check pending |
+| P7         | Go-live gate (STOP)                                   | WAITING FOR OWNER                    |
 
 #### Reviewer instruction tracker (F01–F13)
 
@@ -1271,3 +1271,23 @@ input are listed in U8.
   emulator suite; the Vercel CLI is not installed and is not needed, because
   the handlers run in a local dev server.
 - **Stop:** implementation waits for the owner's approval of the plan.
+
+### MVP implementation (urgent launch override)
+
+- **Date:** 2026-12-12. **Branch:** `feat/phase2-backend` (U10 merged in).
+- **Server:** `server/` → `api/index.js`. Public: `GET /api/public/config`,
+  `POST /api/registrations` (multipart, 4 MB screenshot, signature check,
+  idempotency key), `POST /api/registrations/check`. Admin (Firebase ID token,
+  `ADMIN_UID`, revocation checked): session, health, registrations list,
+  verify, screenshot stream, settings with per-competition PKT deadlines (D13).
+- **Browser:** `src/services/live/` behind `VITE_DATA_MODE=live`; Firebase Auth
+  loads only on the organizer pages; the demo build is unchanged.
+- **Tests:** `npm run check` (461 unit tests) and 57 Playwright tests pass;
+  `npm run test:server` runs 25 server tests, 13 of them against the
+  Firestore and Auth emulators with a fake Drive (live gate, concurrency on caps
+  and transaction IDs, retries, fake images, upload failure, rate limit, admin
+  authorization, settings, cross-origin refusal). A live-mode build with
+  sentinel values for every server variable contained none of them.
+- **Not done:** coupons (P1), Launchpad Live deck upload, free sessions (not
+  defined), production credential check (needs the deployed site).
+- **Runbook:** [docs/LAUNCH.md](docs/LAUNCH.md).

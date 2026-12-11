@@ -34,6 +34,12 @@ export interface RegistrationDetail {
 
 export type VerificationDecision = { decision: 'approve' } | { decision: 'reject'; reason: string };
 
+export interface HealthReport {
+  checks: Record<string, string>;
+  production: boolean;
+  liveEnabled: boolean;
+}
+
 export interface RegistrationExport {
   fileName: string;
   csv: string;
@@ -68,5 +74,9 @@ export interface AdminService {
   /** Archives instead of deleting, so redeemed codes stay in history. */
   archiveCoupon(code: string): Promise<Result<CouponSummary>>;
   /** Notifies when registrations, coupons or settings change. */
+  /** Live mode: whether Firestore and Google Drive are reachable with the production credentials. */
+  checkHealth?(): Promise<Result<HealthReport>>;
+  /** Live mode: the payment screenshot, for authorized organizers only. */
+  getPaymentScreenshot?(id: string): Promise<Result<Blob>>;
   subscribe(listener: () => void): () => void;
 }

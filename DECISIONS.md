@@ -241,6 +241,23 @@ backend deployment and legal approval are not authorized. Full plan:
 | P-11 | Organizer sign-in lasts for the browser session (session persistence), suited to shared computers.                                                                                                                            | Proposed |
 | P-12 | Each submission and each verification decision is one Firestore transaction covering capacity, coupon uses, conflict locks, counters and idempotency.                                                                         | Proposed |
 
+### Phase 2 MVP as implemented (urgent launch override, 12 Dec 2026)
+
+The owner authorized immediate essential implementation; real registrations
+stay off until the launch gates in [docs/LAUNCH.md](docs/LAUNCH.md) pass. Where
+the MVP differs from the proposals above:
+
+| #    | Implemented decision                                                                                                                                                                                                                                                                                                                                      |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P-13 | One Vercel function (`api/index.js`, bundled from `server/` by rolldown and committed; CI fails if it is stale) serves `/api/*`. Server code reuses the domain modules unchanged.                                                                                                                                                                         |
+| P-14 | The server accepts submissions only when `config/registration.liveEnabled` is true; it is set by hand in the Firebase console and no API or admin screen can change it (replaces the payment-method part of P-03).                                                                                                                                        |
+| P-15 | No new secrets (replaces P-08 and B5): CNICs are stored as entered, protected by deny-all rules and admin-only, server-verified API access, and masked in the admin UI. Duplicate checks query normalized emails and phones; rate-limit keys are a keyed hash of the IP.                                                                                  |
+| P-16 | Concurrency: every submission runs in one Firestore transaction that re-reads settings, active holds for the competition, related registrations and the transaction-ID record, and touches lock documents per identity and per capped competition. Emulator tests prove no overselling and single use of a transaction ID under 5 concurrent submissions. |
+| P-17 | The screenshot is uploaded to Drive only after a pre-check passes; if the transaction then fails, the file is deleted. Idempotent retries return the original registration.                                                                                                                                                                               |
+| P-18 | Discount codes are refused by the live server until server-side coupon storage exists (P1). Launchpad Live is closed in live mode until a direct pitch-deck upload exists; the requirement itself is unchanged.                                                                                                                                           |
+| P-19 | Pre-payment conflict checks stay in live mode (a rate-limited endpoint) so nobody pays for a registration that would be refused; the server checks again at submission (supersedes P-07).                                                                                                                                                                 |
+| P-20 | Organizer sign-in persists in the browser (IndexedDB) and is verified against `ADMIN_UID` on every request (supersedes P-11). Status changes are recorded with the organizer's email; notifications stay manual (D08).                                                                                                                                    |
+
 ### Phase 2 blockers
 
 | #   | Needed                                                                                                              | Blocks                                 |

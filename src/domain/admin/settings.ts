@@ -22,6 +22,8 @@ export function isoToKarachiLocal(iso: string | null): string {
 export interface CompetitionSettings {
   registrationOpen: boolean;
   cap: number | null;
+  /** Per-competition deadline, ISO-8601 in PKT; `null` = none (D13). */
+  deadline?: string | null;
 }
 
 export interface RegistrationSettingsUpdate {
@@ -37,7 +39,11 @@ export function settingsFromContent(content: EventContent): RegistrationSettings
     competitions: Object.fromEntries(
       content.competitions.map((competition) => [
         competition.id,
-        { registrationOpen: competition.registrationOpen, cap: competition.capacity.cap },
+        {
+          registrationOpen: competition.registrationOpen,
+          cap: competition.capacity.cap,
+          deadline: competition.registrationDeadline ?? null,
+        },
       ]),
     ),
   };
@@ -58,6 +64,9 @@ export function validateSettingsUpdate(
   }
   for (const competition of content.competitions) {
     const settings = update.competitions[competition.id];
+    if (settings?.deadline && !parseTimestamp(settings.deadline)) {
+      errors[`deadline.${competition.id}`] = 'Enter a valid date and time.';
+    }
     if (!settings || settings.cap === null) continue;
     if (!Number.isInteger(settings.cap) || settings.cap < 1) {
       errors[`cap.${competition.id}`] =
@@ -94,6 +103,7 @@ export function applySettingsUpdate(
       return {
         ...competition,
         registrationOpen: settings.registrationOpen,
+        registrationDeadline: settings.deadline ?? null,
         capacity: { ...competition.capacity, cap: settings.cap },
       };
     }),

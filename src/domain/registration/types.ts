@@ -199,6 +199,6 @@ export interface RegistrationRecord {
   };
   status: RegistrationStatusValue;
   history: StatusHistoryEntry[];
-  /** `true` for every Phase 1 record. */
-  isDemo: true;
+  /** `true` for demo records; `false` for real registrations. */
+  isDemo: boolean;
 }
