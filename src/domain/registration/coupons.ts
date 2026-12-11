@@ -25,7 +25,7 @@ export interface Coupon {
   /** Normalized: upper case letters, digits and hyphens. */
   code: string;
   type: CouponType;
-  /** Whole PKR for `fixed`; a whole percentage 1–100 for `percentage`. */
+  /** Whole PKR for `fixed`; a whole percentage 1–99 for `percentage` (D14). */
   value: number;
   /** `all`, or an explicit list of eligible formats. */
   formats: 'all' | CouponFormat[];
@@ -76,7 +76,9 @@ export type CouponRejection =
   | 'exhausted'
   | 'wrong_format'
   | 'wrong_tier'
-  | 'nothing_to_discount';
+  | 'nothing_to_discount'
+  /** D14: a code may never reduce a paid registration to zero. */
+  | 'would_be_free';
 
 export type CouponEvaluation =
   { ok: true; discount: AppliedDiscount } | { ok: false; reason: CouponRejection; message: string };
@@ -99,6 +101,7 @@ const MESSAGES: Record<CouponRejection, string> = {
   wrong_format: 'This discount code doesn’t apply to your selection.',
   wrong_tier: 'This discount code doesn’t apply to your participant type.',
   nothing_to_discount: 'This discount code doesn’t apply to anything you are paying for.',
+  would_be_free: 'This discount code can’t reduce your total to zero, so it can’t be used here.',
 };
 
 const reject = (reason: CouponRejection): CouponEvaluation => ({
@@ -164,6 +167,7 @@ export function evaluateCoupon(
   const eligibleSubtotal = eligibleAmount(quote.lines, coupon.components);
   const discount = discountAmount(coupon.type, coupon.value, eligibleSubtotal);
   if (discount <= 0) return reject('nothing_to_discount');
+  if (subtotal > 0 && discount >= subtotal) return reject('would_be_free');
 
   return {
     ok: true,
@@ -225,8 +229,8 @@ export function validateCoupon(
   }
   if (!Number.isInteger(coupon.value) || coupon.value <= 0) {
     errors.value = 'Enter a whole number above 0.';
-  } else if (coupon.type === 'percentage' && coupon.value > 100) {
-    errors.value = 'A percentage can be at most 100.';
+  } else if (coupon.type === 'percentage' && coupon.value > 99) {
+    errors.value = 'A percentage can be at most 99; 100% codes are not allowed.';
   } else if (coupon.type === 'fixed' && coupon.value > 100_000) {
     errors.value = 'A fixed discount can be at most Rs 100,000.';
   }

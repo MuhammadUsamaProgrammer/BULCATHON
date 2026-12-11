@@ -33,9 +33,9 @@ export const DEMO_COUPONS: Coupon[] = [
   {
     ...base,
     code: 'DEMO-FULL',
-    type: 'percentage',
-    value: 100,
-    note: 'Synthetic: shows that zero-payable checkout is blocked.',
+    type: 'fixed',
+    value: 5000,
+    note: 'Synthetic: shows that a code can’t reduce a total to zero (D14).',
   },
   {
     ...base,

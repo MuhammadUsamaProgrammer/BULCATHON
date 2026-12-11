@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addDays,
   formatLegalDate,
   legalDocumentProblems,
-  listPendingDecisions,
+  listPendingItems,
+  visibleSections,
   type LegalDocument,
 } from './legal';
 
@@ -11,49 +13,48 @@ function doc(overrides: Partial<LegalDocument> = {}): LegalDocument {
     id: 'privacy',
     title: 'Privacy Policy',
     summary: 'Summary',
-    status: 'draft',
-    preparedOn: '2026-12-12',
+    status: 'confirmed',
+    lastUpdated: '2026-12-12',
     effectiveDate: null,
     sections: [
       { id: 'about', title: 'About', blocks: [{ kind: 'paragraph', text: 'Text.' }] },
       {
-        id: 'retention',
-        title: 'Retention',
-        blocks: [{ kind: 'pending', decision: 'L3', text: 'Retention periods.' }],
+        id: 'preview',
+        title: 'Preview',
+        scope: 'preview',
+        blocks: [{ kind: 'paragraph', text: 'Demo.' }],
       },
       {
-        id: 'contact',
-        title: 'Contact',
-        blocks: [{ kind: 'contact', decision: 'L2', pendingText: 'Privacy contact.' }],
+        id: 'refunds',
+        title: 'Refunds',
+        scope: 'live',
+        blocks: [{ kind: 'pending', item: 'L17', text: 'Refund procedure.' }],
       },
     ],
     ...overrides,
   };
 }
 
-const noEmail = { contactEmail: null };
-
 describe('legal documents', () => {
-  it('lists pending blocks, and the contact block until an email is published', () => {
-    expect(listPendingDecisions(doc(), noEmail)).toEqual([
-      { sectionId: 'retention', decision: 'L3', text: 'Retention periods.' },
-      { sectionId: 'contact', decision: 'L2', text: 'Privacy contact.' },
+  it('lists pending blocks with their open item', () => {
+    expect(listPendingItems(doc())).toEqual([
+      { sectionId: 'refunds', item: 'L17', text: 'Refund procedure.' },
     ]);
-    expect(
-      listPendingDecisions(doc(), { contactEmail: 'privacy@example.com' }).map(
-        (item) => item.decision,
-      ),
-    ).toEqual(['L3']);
   });
 
-  it('accepts a draft with open decisions', () => {
-    expect(legalDocumentProblems(doc(), noEmail)).toEqual([]);
+  it('hides preview-only sections once the site is live', () => {
+    expect(visibleSections(doc(), false).map((s) => s.id)).toEqual(['about', 'preview', 'refunds']);
+    expect(visibleSections(doc(), true).map((s) => s.id)).toEqual(['about', 'refunds']);
   });
 
-  it('refuses to approve a document with open decisions or no effective date', () => {
-    const problems = legalDocumentProblems(doc({ status: 'approved' }), noEmail);
+  it('accepts a confirmed document with open items', () => {
+    expect(legalDocumentProblems(doc())).toEqual([]);
+  });
+
+  it('refuses to approve a document with open items or no effective date', () => {
+    const problems = legalDocumentProblems(doc({ status: 'approved' }));
     expect(problems).toContain('An approved document needs an effective date.');
-    expect(problems).toContain('An approved document cannot contain open decisions (L3, L2).');
+    expect(problems).toContain('An approved document cannot contain open items (L17).');
   });
 
   it('approves a complete document', () => {
@@ -62,13 +63,13 @@ describe('legal documents', () => {
       effectiveDate: '2026-12-15',
       sections: [{ id: 'about', title: 'About', blocks: [{ kind: 'paragraph', text: 'Text.' }] }],
     });
-    expect(legalDocumentProblems(complete, noEmail)).toEqual([]);
+    expect(legalDocumentProblems(complete)).toEqual([]);
   });
 
   it('reports invalid dates, anchors, repeated and empty sections', () => {
     const problems = legalDocumentProblems(
       doc({
-        preparedOn: '12/12/2026',
+        lastUpdated: '12/12/2026',
         effectiveDate: 'soon',
         sections: [
           { id: 'About Us', title: 'About', blocks: [{ kind: 'paragraph', text: 'x' }] },
@@ -76,10 +77,9 @@ describe('legal documents', () => {
           { id: 'faq', title: 'Two', blocks: [] },
         ],
       }),
-      noEmail,
     );
     expect(problems).toEqual([
-      'preparedOn must be YYYY-MM-DD.',
+      'lastUpdated must be YYYY-MM-DD.',
       'effectiveDate must be YYYY-MM-DD.',
       'Section id "About Us" is not a valid anchor.',
       'Section id "faq" is repeated.',
@@ -87,8 +87,9 @@ describe('legal documents', () => {
     ]);
   });
 
-  it('formats dates the same in every time zone', () => {
+  it('formats and adds dates the same in every time zone', () => {
     expect(formatLegalDate('2026-12-12')).toBe('12 December 2026');
     expect(formatLegalDate('2027-01-01')).toBe('1 January 2027');
+    expect(addDays('2026-12-16', 30)).toBe('2027-01-15');
   });
 });

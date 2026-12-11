@@ -20,10 +20,11 @@ const sourceFiles = readdirSync(join(root, 'src'), { recursive: true, encoding: 
 const VERIFICATION_FILE = 'google70049ef99562599d.html';
 
 describe('production safety', () => {
-  it('reads no environment variables in browser code except the build mode', () => {
+  it('reads no environment variables in browser code except the build mode and data mode', () => {
     expect(sourceFiles.length).toBeGreaterThan(50);
     for (const { file, text } of sourceFiles) {
-      expect(text, file).not.toMatch(/import\.meta\.env(?!\.DEV\b)/);
+      const allowed = file.replace(/\\/g, '/') === 'app/dataMode.ts' ? 'DEV|VITE_DATA_MODE' : 'DEV';
+      expect(text, file).not.toMatch(new RegExp(`import\\.meta\\.env(?!\\.(${allowed})\\b)`));
       expect(text, file).not.toMatch(/\bprocess\.env\b/);
     }
   });
@@ -43,7 +44,10 @@ describe('production safety', () => {
 
   it('keeps live registration off, so the site stays a demo', () => {
     expect(eventContent.registration.liveRegistrationEnabled).toBe(false);
-    expect(eventContent.payment.methods).toEqual([]);
+    // Only the account confirmed by the organizers on 12 Dec 2026.
+    expect(eventContent.payment.methods.map((method) => method.accountNumber)).toEqual([
+      '02200010137592730015',
+    ]);
     expect(read('src/app/App.tsx')).toMatch(/createMockServices\(/);
   });
 

@@ -9,6 +9,7 @@ import {
   validateImageFile,
   validateOptionalLink,
   validateParticipant,
+  normalizeTransactionId,
   validatePayment,
   validatePitchFiles,
   validateTeam,
@@ -308,28 +309,35 @@ describe('validateExtras', () => {
 
 describe('payment evidence', () => {
   const png = { name: 'proof.png', size: 200_000, type: 'image/png' };
-  const sender = { accountHolder: 'Demo Holder', provider: 'Demo Bank', accountLast4: '1234' };
+  const sender = { senderName: 'Demo Holder', transactionId: 'DEMO-TXN-1234', paidAmount: '1000' };
 
-  it('requires sender account details and a screenshot instead of a transaction ID', () => {
+  it('requires sender name, transaction ID, amount paid and a screenshot (D10)', () => {
     expect(
       Object.keys(
-        validatePayment({ accountHolder: '', provider: '', accountLast4: '' }, null, evidence),
+        validatePayment({ senderName: '', transactionId: '', paidAmount: '' }, null, evidence),
       ).sort(),
     ).toEqual([
       'payment.screenshot',
-      'payment.sender.accountHolder',
-      'payment.sender.accountLast4',
-      'payment.sender.provider',
+      'payment.sender.paidAmount',
+      'payment.sender.senderName',
+      'payment.sender.transactionId',
     ]);
     expect(validatePayment(sender, png, evidence)).toEqual({});
   });
 
-  it('accepts exactly four digits of the paying account', () => {
-    for (const bad of ['123', '12345', '12a4', '1234567890123456']) {
-      expect(validatePayment({ ...sender, accountLast4: bad }, png, evidence)).toHaveProperty(
-        'payment.sender.accountLast4',
+  it('checks the transaction ID and amount formats', () => {
+    for (const bad of ['ab', '#12345', 'x'.repeat(41)]) {
+      expect(validatePayment({ ...sender, transactionId: bad }, png, evidence)).toHaveProperty(
+        'payment.sender.transactionId',
       );
     }
+    for (const bad of ['0', '12.5', '-100', 'abc']) {
+      expect(validatePayment({ ...sender, paidAmount: bad }, png, evidence)).toHaveProperty(
+        'payment.sender.paidAmount',
+      );
+    }
+    expect(validatePayment({ ...sender, paidAmount: '1,000' }, png, evidence)).toEqual({});
+    expect(normalizeTransactionId(' ft-2026/12 34 ')).toBe('FT20261234');
   });
 
   it('rejects disallowed types, oversized and empty files', () => {
@@ -338,7 +346,7 @@ describe('payment evidence', () => {
     ).toMatch(/JPEG, PNG or WebP/);
     expect(
       validateImageFile({ ...png, size: 5 * 1024 * 1024 + 1 }, evidence, 'Screenshot', true),
-    ).toMatch(/5 MB or smaller/);
+    ).toMatch(/4 MB or smaller/);
     expect(validateImageFile({ ...png, size: 0 }, evidence, 'Screenshot', true)).toMatch(/empty/);
     expect(validateImageFile(null, evidence, 'Screenshot', false)).toBeNull();
   });

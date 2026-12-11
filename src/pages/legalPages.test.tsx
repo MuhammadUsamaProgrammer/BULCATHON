@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { PRIVACY_POLICY, TERMS_AND_CONDITIONS } from '@/data/legalContent';
-import { contentWith, servicesWith } from '@/tests/contentFixtures';
+import { listPendingItems } from '@/domain/legal';
 import { renderApp } from '@/tests/renderApp';
 
 /** The page section with this heading (the footer has headings of its own). */
@@ -22,9 +22,8 @@ describe('legal pages', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: document.title }),
     ).toBeInTheDocument();
-    expect(screen.getByText('Draft for organizer approval')).toBeInTheDocument();
-    expect(screen.getByText('Prepared 12 December 2026')).toBeInTheDocument();
-    expect(screen.getByText('Draft, not yet approved by the organizers')).toBeInTheDocument();
+    expect(screen.getByText('Last updated 12 December 2026')).toBeInTheDocument();
+    expect(screen.queryByText(/Draft/)).not.toBeInTheDocument();
 
     const main = within(screen.getByRole('main'));
     const contents = screen.getByRole('navigation', { name: 'On this page' });
@@ -37,9 +36,16 @@ describe('legal pages', () => {
         within(contents).getByRole('link', { name: new RegExp(section.title) }),
       ).toHaveAttribute('href', `#${section.id}`);
     }
-    expect(screen.getAllByText('Applies now').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('When registration opens').length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/To be confirmed by the organizers:/).length).toBeGreaterThan(0);
+    const scopes = document.sections.map((section) => section.scope);
+    expect(screen.queryAllByText('Applies now')).toHaveLength(
+      scopes.filter((scope) => scope === 'preview').length,
+    );
+    expect(screen.queryAllByText('When registration opens')).toHaveLength(
+      scopes.filter((scope) => scope === 'live').length,
+    );
+    expect(screen.queryAllByText(/To be confirmed by the organizers:/)).toHaveLength(
+      listPendingItems(document).length,
+    );
   });
 
   it('privacy policy explains the Google Drive scope and links the Limited Use policy', async () => {
@@ -62,25 +68,18 @@ describe('legal pages', () => {
     const section = await sectionTitled('DJ Night tickets');
     expect(section).toHaveTextContent('add a DJ Night ticket for Rs 500');
     expect(section).toHaveTextContent('Rs 500 for BULC students and Rs 1,000 for participants');
-    expect(screen.getByText(/refund policy is being finalized/)).toBeInTheDocument();
+    expect(section).toHaveTextContent('DJ Night passes are non-transferable.');
   });
 
-  it('shows the contact as pending until an event email is published', async () => {
-    const view = renderApp('/privacy');
+  it('shows the confirmed privacy contact and deletion date', async () => {
+    renderApp('/privacy');
     const contact = await sectionTitled('Contact');
-    expect(contact).toHaveTextContent(/To be confirmed by the organizers: A contact email/);
-    view.unmount();
-
-    const content = contentWith((draft) => {
-      draft.event.contact.email = 'privacy@example.com';
-    });
-    renderApp('/privacy', servicesWith(content));
-    const published = await sectionTitled('Contact');
-    expect(within(published).getByRole('link', { name: 'privacy@example.com' })).toHaveAttribute(
-      'href',
-      'mailto:privacy@example.com',
+    expect(
+      within(contact).getByRole('link', { name: 'usama.flutterdev@gmail.com' }),
+    ).toHaveAttribute('href', 'mailto:usama.flutterdev@gmail.com');
+    expect(await sectionTitled('Retention and deletion')).toHaveTextContent(
+      'within 30 days after the event, by 15 January 2027',
     );
-    expect(published).not.toHaveTextContent('To be confirmed');
   });
 
   it('links each document to the other', async () => {

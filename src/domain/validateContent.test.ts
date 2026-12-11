@@ -129,6 +129,7 @@ describe('validateEventContent', () => {
   it('blocks live registration without approved payment methods', () => {
     const content = cloneContent();
     content.registration.liveRegistrationEnabled = true;
+    content.payment.methods = [];
     expect(messagesFor(content)).toContainEqual(
       expect.stringContaining('Live registration cannot be enabled'),
     );

@@ -73,7 +73,11 @@ export function record(overrides: Partial<RegistrationRecord> = {}): Registratio
       requiresPolicyApproval: false,
     },
     payment: {
-      sender: { accountHolder: 'Test Participant', provider: 'Demo Bank', accountLast4: '1234' },
+      sender: {
+        senderName: 'Test Participant',
+        transactionId: 'DEMO-TXN-1234',
+        paidAmount: '1000',
+      },
       transactionId: null,
       screenshot: { name: 'p.png', size: 1000, type: 'image/png' },
     },

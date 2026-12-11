@@ -146,7 +146,7 @@ export function exportColumns(competition: Competition | null): CsvColumn<Regist
     { header: 'Discount code', value: (r) => r.quote.discount?.code ?? '' },
     { header: 'Discount (PKR)', value: (r) => r.quote.discount?.discount ?? 0 },
     { header: 'Amount (PKR)', value: (r) => r.quote.total },
-    // Sender details only, with the account masked; CNICs are never exported.
+    // Sender name, transaction ID and amount paid (admin-only export); never CNICs.
     { header: 'Paid from', value: (r) => paymentReference(r.payment) },
   );
   return columns;

@@ -28,7 +28,7 @@ async function fillPersonal(user: UserEvent) {
 
 async function pay(user: UserEvent) {
   await heading('Payment');
-  await user.click(screen.getByRole('button', { name: 'Use synthetic sender details' }));
+  await user.click(screen.getByRole('button', { name: 'Use synthetic payment details' }));
   await user.upload(screen.getByLabelText('Payment screenshot'), png());
   await user.click(screen.getByRole('button', { name: 'Submit registration' }));
 }
@@ -108,7 +108,7 @@ describe('registration wizard', { timeout: 20_000 }, () => {
     expect(ticket?.participant).toMatchObject({ department: '', semester: '' });
     expect(ticket?.participant.cnic).toMatch(/^00000\d{8}$/);
     expect(ticket?.payment).toMatchObject({
-      sender: { provider: 'Demo Bank' },
+      sender: { senderName: expect.any(String) as string, paidAmount: '1000' },
       transactionId: null,
     });
   });
@@ -202,14 +202,11 @@ describe('registration wizard', { timeout: 20_000 }, () => {
     await heading('Payment');
 
     await user.click(screen.getByRole('button', { name: 'Submit registration' }));
-    expect(await screen.findByText('Account holder name is required.')).toBeInTheDocument();
-    expect(
-      screen.getByText('Last 4 digits of the paying account are required.'),
-    ).toBeInTheDocument();
-    expect(screen.queryByLabelText(/Transaction ID/)).not.toBeInTheDocument();
+    expect(await screen.findByText('Sender name is required.')).toBeInTheDocument();
+    expect(screen.getByText('Transaction ID is required.')).toBeInTheDocument();
     expect(screen.getByText('Payment screenshot is required.')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Use synthetic sender details' }));
+    await user.click(screen.getByRole('button', { name: 'Use synthetic payment details' }));
     await user.upload(screen.getByLabelText('Payment screenshot'), png());
     expect(screen.getByText('payment.png')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Submit registration' }));
@@ -229,12 +226,12 @@ describe('registration wizard', { timeout: 20_000 }, () => {
     await next(user);
     await next(user, /Continue to payment/);
     await heading('Payment');
-    await user.click(screen.getByRole('button', { name: 'Use synthetic sender details' }));
-    const big = new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'big.png', { type: 'image/png' });
+    await user.click(screen.getByRole('button', { name: 'Use synthetic payment details' }));
+    const big = new File([new Uint8Array(4 * 1024 * 1024 + 1)], 'big.png', { type: 'image/png' });
     await user.upload(screen.getByLabelText('Payment screenshot'), big);
     await user.click(screen.getByRole('button', { name: 'Submit registration' }));
     expect(
-      await screen.findByText('Payment screenshot must be 5 MB or smaller.'),
+      await screen.findByText('Payment screenshot must be 4 MB or smaller.'),
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Remove payment screenshot' }));
     expect(screen.getByRole('button', { name: 'Choose payment screenshot' })).toBeInTheDocument();
@@ -249,7 +246,7 @@ describe('registration wizard', { timeout: 20_000 }, () => {
     await next(user);
     await next(user, /Continue to payment/);
     await heading('Payment');
-    await user.click(screen.getByRole('button', { name: 'Use synthetic sender details' }));
+    await user.click(screen.getByRole('button', { name: 'Use synthetic payment details' }));
     await user.upload(screen.getByLabelText('Payment screenshot'), png());
     const submit = screen.getByRole('button', { name: 'Submit registration' });
     await user.click(submit);
@@ -271,7 +268,7 @@ describe('registration wizard', { timeout: 20_000 }, () => {
     await heading('Payment');
 
     services.demo?.applyScenario('fee-change');
-    await user.click(screen.getByRole('button', { name: 'Use synthetic sender details' }));
+    await user.click(screen.getByRole('button', { name: 'Use synthetic payment details' }));
     await user.upload(screen.getByLabelText('Payment screenshot'), png());
     await user.click(screen.getByRole('button', { name: 'Submit registration' }));
 
@@ -488,13 +485,12 @@ describe('discount codes', { timeout: 20_000 }, () => {
     expect(screen.getByRole('button', { name: /Continue to payment/ })).toBeEnabled();
   });
 
-  it('blocks checkout when a code leaves nothing to pay', async () => {
+  it('refuses a code that would leave nothing to pay (D14)', async () => {
     const { user } = setup('/register?competition=vibe-coding', servicesWithCoupons());
     await toSummary(user);
     await applyCode(user, 'DEMO-FULL');
-    expect(await screen.findByText('Nothing to pay')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Continue to payment/ })).toBeDisabled();
-    await user.click(screen.getByRole('button', { name: 'Remove code' }));
+    expect(await screen.findByText(/can’t reduce your total to zero/)).toBeInTheDocument();
+    expect(screen.queryByText('Nothing to pay')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Continue to payment/ })).toBeEnabled();
   });
 });

@@ -15,7 +15,7 @@ import { AFFILIATION_LABELS } from '@/domain/feeDisplay';
 import { formatPKR } from '@/domain/money';
 import { maskCnic } from '@/domain/registration/cnic';
 import { describeCouponValue } from '@/domain/registration/coupons';
-import { describeSender, maskAccountLast4 } from '@/domain/registration/sender';
+import { paidAmountMismatch } from '@/domain/registration/sender';
 import { REGISTRATION_STATUS_LABELS } from '@/domain/registration/types';
 import { useAdminQuery } from '@/hooks/useAdminQuery';
 import { useEventContent } from '@/hooks/useEventContent';
@@ -156,8 +156,8 @@ export function AdminRegistrationPage() {
       {pending && (
         <Card className="flex flex-col gap-3 border-warning/40 p-5 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-fg-muted">
-            Match the sender details and screenshot to the received payment, then record your
-            decision.
+            Match the transaction ID, amount and screenshot to the received payment, then record
+            your decision.
           </p>
           <div className="flex flex-wrap gap-3">
             <Button
@@ -214,14 +214,17 @@ export function AdminRegistrationPage() {
           <dl className="grid gap-4 sm:grid-cols-2">
             {record.payment.sender ? (
               <>
-                <Field label="Account holder" value={record.payment.sender.accountHolder} />
-                <Field label="Bank or wallet" value={record.payment.sender.provider} />
+                <Field label="Sender name" value={record.payment.sender.senderName} />
                 <Field
-                  label="Paying account"
+                  label="Transaction ID"
+                  value={<span className="font-mono">{record.payment.sender.transactionId}</span>}
+                />
+                <Field
+                  label="Amount paid"
                   value={
-                    <span className="font-mono">
-                      {maskAccountLast4(record.payment.sender.accountLast4)}
-                    </span>
+                    record.payment.sender.paidAmount
+                      ? formatPKR(Number(record.payment.sender.paidAmount))
+                      : '—'
                   }
                 />
               </>
@@ -232,11 +235,13 @@ export function AdminRegistrationPage() {
               />
             )}
           </dl>
-          {record.payment.sender && (
-            <p className="mt-2 text-xs text-fg-subtle">
-              Sender: {describeSender(record.payment.sender)}. Only the last 4 digits are collected.
-            </p>
-          )}
+          {record.payment.sender &&
+            paidAmountMismatch(record.payment.sender, record.quote.total) && (
+              <p className="mt-2 text-sm font-medium text-warning">
+                The amount paid differs from the {formatPKR(record.quote.total)} due. Review it
+                manually and contact the participant if needed.
+              </p>
+            )}
           <div className="mt-4 flex items-center gap-4 rounded-xl border border-dashed border-line-strong p-4">
             <span className="inline-flex size-16 shrink-0 items-center justify-center rounded-lg bg-surface-3 text-fg-subtle">
               <ImageOff aria-hidden className="size-7" />
@@ -449,7 +454,7 @@ export function AdminRegistrationPage() {
           value={reason}
           onValueChange={setReason}
           error={reasonError}
-          hint="For example: no payment from this sender account in the statement."
+          hint="For example: no payment with this transaction ID in the statement."
         />
       </Dialog>
     </div>

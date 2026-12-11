@@ -29,7 +29,11 @@ function draft(overrides: Partial<RegistrationDraft>): RegistrationDraft {
       munExperience: 'Two conferences',
       munPortfolioPreference: 'Pakistan',
     },
-    sender: { accountHolder: ' Demo Holder ', provider: ' Demo Bank ', accountLast4: ' 1234 ' },
+    sender: {
+      senderName: ' Demo Holder ',
+      transactionId: ' DEMO-TXN-1234 ',
+      paidAmount: ' 1,000 ',
+    },
     ...overrides,
   };
 }
@@ -47,9 +51,9 @@ describe('buildRegistrationRequest', () => {
     expect(request.extras).toEqual({ gamingHandle: 'knight99' });
     expect(request.participant.cnic).toBe('');
     expect(request.payment.sender).toEqual({
-      accountHolder: 'Demo Holder',
-      provider: 'Demo Bank',
-      accountLast4: '1234',
+      senderName: 'Demo Holder',
+      transactionId: 'DEMO-TXN-1234',
+      paidAmount: '1000',
     });
   });
 

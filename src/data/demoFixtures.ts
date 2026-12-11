@@ -10,12 +10,12 @@ import type { Quote, RegistrationRecord } from '@/domain/registration/types';
 
 const screenshot = { name: 'demo-payment.png', size: 184_320, type: 'image/png' };
 
-/** Synthetic sender details; account digits are placeholders. */
+/** Synthetic payment details; transaction IDs are placeholders. */
 function sender(n: number) {
   return {
-    accountHolder: `Demo Participant ${String(n).padStart(2, '0')}`,
-    provider: 'Demo Bank',
-    accountLast4: `00${String(n).padStart(2, '0')}`,
+    senderName: `Demo Participant ${String(n).padStart(2, '0')}`,
+    transactionId: `DEMO-TXN-2000${String(n).padStart(2, '0')}`,
+    paidAmount: '',
   };
 }
 

@@ -103,9 +103,9 @@ function clashRecord(at: string): RegistrationRecord {
     },
     payment: {
       sender: {
-        accountHolder: 'Demo Clash Participant',
-        provider: 'Demo Bank',
-        accountLast4: '0099',
+        senderName: 'Demo Clash Participant',
+        transactionId: 'DEMO-TXN-0099',
+        paidAmount: '1000',
       },
       transactionId: null,
       screenshot: { name: 'demo-payment.png', size: 120_000, type: 'image/png' },

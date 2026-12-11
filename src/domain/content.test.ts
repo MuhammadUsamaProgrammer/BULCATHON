@@ -43,7 +43,8 @@ describe('resolveContentTokens', () => {
   });
 
   it('falls back to a TBC sentence while no refund policy is published', () => {
-    expect(resolveContentTokens('{{payment.refundPolicy}}', eventContent)).toBe(
+    const content = { ...eventContent, payment: { ...eventContent.payment, refundPolicy: null } };
+    expect(resolveContentTokens('{{payment.refundPolicy}}', content)).toBe(
       'The refund policy is being finalized and will be published here.',
     );
   });
