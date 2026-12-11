@@ -45,7 +45,7 @@ Phase 2 begins only after explicit owner approval of Phase 1.
 | U4         | Registration intent/tier, DJ-only, CNIC, deck, sender info   | COMPLETE    |
 | U5         | Coupon domain, fee summary apply/remove, service adapters    | COMPLETE    |
 | U6         | Admin coupons, revised registration review, DJ filter/export | COMPLETE    |
-| U7         | Integration, regression, accessibility, privacy review       | NOT STARTED |
+| U7         | Integration, regression, accessibility, privacy review       | COMPLETE    |
 | U8         | Preview, changelog, organizer checklist (STOP for approval)  | NOT STARTED |
 
 #### Reviewer instruction tracker (F01–F13)
@@ -1036,7 +1036,8 @@ review, DJ Night filter and exports.
 
 ### U6 — Admin coupons, revised registration review, DJ Night filter and exports
 
-- **Status:** COMPLETE — feature commit `e81ffc4`
+- **Status:** COMPLETE — feature commit `e81ffc4`, docs `e4caa31`; pushed; CI run
+  48845820060 green on both jobs
 - **Date:** 2026-12-11
 
 #### Implemented
@@ -1087,3 +1088,55 @@ broke at their hyphen.
 
 **Next checkpoint:** U7 — integration, regression, accessibility and privacy
 review.
+
+### U7 — Integration, regression, accessibility and privacy review
+
+- **Status:** COMPLETE — commit `4c1f7b5`
+- **Date:** 2026-12-11
+
+#### Checked against the acceptance checklist (specification section 8)
+
+| Area                                              | How it was verified                                                                                                        | Result |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------ |
+| Date before, on and after 16 Dec; no start time   | `eventDate.test.ts`, `publicPages.test.tsx` (countdown to event day, event-day and ended states)                           | Pass   |
+| No seat counts, "Who:", "register your seat", TBA | New `e2e/release.spec.ts` scans the text of all public pages and 11 competition pages                                      | Pass   |
+| 16 Dec, Rs 88,000, six organizers                 | `release.spec.ts` key facts                                                                                                | Pass   |
+| Links                                             | `release.spec.ts` follows every internal link from the public pages; none 404, none `#` or empty                           | Pass   |
+| Direct loads and legacy paths                     | `/competitions/launchpad-live`, `/social`, `/societies`, `?category=business` load directly (Vercel rewrite in place)      | Pass   |
+| 11 preselection paths and the DJ-only path        | `release.spec.ts` clicks each competition's register link and the DJ Night ticket link                                     | Pass   |
+| Widths 1440, 1024, 768, 390, 375, 320             | `responsive.spec.ts` (390 added): one H1 and no horizontal overflow on every route                                         | Pass   |
+| Accessibility                                     | axe (WCAG 2.1 A/AA) on public pages, wizard error and coupon states, admin screens, coupon form and dialog; keyboard tests | Pass   |
+| Registration, coupons, admin                      | Unit and component suites (419 tests) and the Playwright scenarios from U4–U6                                              | Pass   |
+| Organizer screens and codes not public            | `/admin`, `/admin/coupons`, `/admin/settings` redirect to sign-in and show no codes                                        | Pass   |
+
+#### Privacy and repository review
+
+- No private tool files, specification files, secrets or environment files are
+  tracked. All 13 commits on the branch use the owner's identity with no
+  co-author or tool trailers.
+- No Firebase SDK or configuration: "Firebase" appears only in comments and
+  the sign-in page copy about Phase 2.
+- No logging of form data (`console.log` / `info` / `debug` absent from `src`).
+- CNICs in fixtures and tests are synthetic. Test values that used a real
+  district prefix (`35202-…`) now use an unissued `9…` prefix; the demo
+  accepts only `00000-…`. The UI format hint `12345-1234567-1` is a pattern,
+  not a person's number. All emails are on `example.com`.
+- CNICs, payment screenshots and uploaded files are never exported; CNICs and
+  paying accounts are masked on screen.
+- The synthetic `DEMO-` coupon definitions ship in the client bundle because
+  the Phase 1 demo runs entirely in the browser. They are clearly synthetic
+  and inactive until the demo control adds them; real codes must live on the
+  server in Phase 2.
+
+#### Verification (2026-12-11)
+
+| Check                                               | Result                                   |
+| --------------------------------------------------- | ---------------------------------------- |
+| `npm run check` (format, lint, types, tests, build) | Pass — 27 files, 419 tests               |
+| `npx playwright test`                               | Pass — 46 tests (38 → 46: release + 390) |
+
+No blockers found for the preview. Release blockers that need organizer
+input are listed in U8.
+
+**Next checkpoint:** U8 — preview, changelog and organizer decision checklist
+(stop for approval).
