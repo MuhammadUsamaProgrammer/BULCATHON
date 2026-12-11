@@ -3,6 +3,7 @@ import { PublicLayout } from '@/components/layout/PublicLayout';
 import { LoadingState } from '@/components/ui/feedback';
 import { CompetitionDetailPage } from '@/pages/CompetitionDetailPage';
 import { CompetitionsPage } from '@/pages/CompetitionsPage';
+import { DjNightPage } from '@/pages/DjNightPage';
 import { FAQContactPage } from '@/pages/FAQContactPage';
 import { HomePage } from '@/pages/HomePage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
@@ -29,6 +30,7 @@ export const routes: RouteObject[] = [
           { path: 'competitions', element: <CompetitionsPage /> },
           { path: 'competitions/:slug', element: <CompetitionDetailPage /> },
           { path: 'sessions', element: <SessionsPage /> },
+          { path: 'dj-night', element: <DjNightPage /> },
           { path: 'societies', element: <SocietiesPage /> },
           {
             // The wizard is split out so public pages load without it.

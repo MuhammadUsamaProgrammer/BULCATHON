@@ -2,6 +2,7 @@ import { AtSign, Mail, MapPin, MessageCircle, CalendarClock } from 'lucide-react
 import { Link } from 'react-router';
 import { PRIMARY_NAV, REGISTER_PATH } from '@/app/navigation';
 import { Tagline } from '@/components/brand/Tagline';
+import { LogoTile } from '@/components/event/SocietyLogo';
 import { ButtonLink } from '@/components/ui/Button';
 import { Container } from '@/components/ui/Container';
 import { getCoOrganizers, getOrganizer } from '@/domain/content';
@@ -140,7 +141,10 @@ export function Footer() {
           <p>
             {event.name} {event.edition} is organized by {organizer?.name ?? 'GDGoC BULC'}.
           </p>
-          <p>{event.eligibility}</p>
+          <p className="flex items-center gap-2.5">
+            {event.venue.logo && <LogoTile logo={event.venue.logo} alt="" size="xs" />}
+            Hosted at {event.venue.name}
+          </p>
         </Container>
       </div>
     </footer>

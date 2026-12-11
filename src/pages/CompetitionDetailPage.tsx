@@ -6,7 +6,6 @@ import { ContentSectionView } from '@/components/event/ContentSectionView';
 import { FeeTable } from '@/components/event/FeeTable';
 import { EVENT_ICONS } from '@/components/event/icons';
 import { RegistrationStatusBadge } from '@/components/event/RegistrationStatusBadge';
-import { SeatIndicator } from '@/components/event/SeatIndicator';
 import { SocietyLogo } from '@/components/event/SocietyLogo';
 import { PageMeta } from '@/components/layout/PageMeta';
 import { Badge } from '@/components/ui/Badge';
@@ -45,7 +44,7 @@ export function CompetitionDetailPage() {
     return <NotFoundPage />;
   }
 
-  const { competition, society, availability, status } = entry;
+  const { competition, society, status } = entry;
   const Icon = EVENT_ICONS[competition.icon];
   const prizes = describePrizes(competition);
   const teamSize = teamSizeLabel(competition);
@@ -209,13 +208,6 @@ export function CompetitionDetailPage() {
                 </dd>
               </div>
             </dl>
-
-            {availability && availability.cap !== null && (
-              <div>
-                <h3 className="mb-2 text-sm font-semibold text-fg">Seats</h3>
-                <SeatIndicator availability={availability} />
-              </div>
-            )}
 
             <div>
               <h3 className="mb-2 text-sm font-semibold text-fg">Registration fee</h3>

@@ -126,7 +126,7 @@ describe('validateStep', () => {
       competitionId: 'ctf' as const,
     };
     expect(validateStep('competition', context(draft, 0))).toEqual({
-      competitionId: 'All seats for this competition have been taken.',
+      competitionId: 'Registration for this competition is closed.',
     });
     expect(validateStep('competition', context(draft, 3))).toEqual({});
   });

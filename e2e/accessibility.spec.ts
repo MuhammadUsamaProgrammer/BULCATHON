@@ -7,6 +7,7 @@ const PUBLIC_ROUTES = [
   '/competitions/vibe-coding',
   '/competitions/launchpad-live',
   '/sessions',
+  '/dj-night',
   '/societies',
   '/faq',
   '/register',

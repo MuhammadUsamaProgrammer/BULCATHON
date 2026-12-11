@@ -42,11 +42,10 @@ export function Hero({ content, now }: { content: EventContent; now?: Date }) {
     <section aria-labelledby="hero-heading" className="relative isolate on-ink">
       <Container className="grid gap-12 pt-10 pb-14 sm:pt-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-14 lg:pt-12 lg:pb-0 xl:gap-20">
         <div className="lg:pb-8">
-          {organizer && (
-            <p className="animate-rise text-[0.9375rem] font-medium text-ink-secondary">
-              {organizer.shortName} presents
-            </p>
-          )}
+          <p className="animate-rise text-[0.9375rem] font-medium text-ink-secondary">
+            {organizer ? `${organizer.shortName} presents the ` : 'The '}
+            {event.editionLabel.toLowerCase()}
+          </p>
           <h1
             id="hero-heading"
             style={delay(60)}
@@ -65,18 +64,23 @@ export function Hero({ content, now }: { content: EventContent; now?: Date }) {
             style={delay(180)}
             className="mt-6 max-w-[34rem] animate-rise text-lg leading-relaxed text-ink-secondary sm:text-[1.1875rem]"
           >
-            One day, {stats.competitionCount} competitions, {stats.freeSessionCount} free sessions
-            and a social — across {joinList(categories)}.
+            One day, {stats.competitionCount} competitions in {joinList(categories)},{' '}
+            {stats.freeSessionCount} free sessions and a {content.djNight.name} to close it.
           </p>
 
           {timing.state === 'upcoming' && (
             <div className="mt-8">
               {timing.precision === 'day' ? (
-                <Countdown
-                  target={timing.startsAt}
-                  label={`event day, ${timing.label}`}
-                  doneLabel="It's event day"
-                />
+                <>
+                  <p className="mb-3 text-sm font-semibold text-ink-secondary">
+                    Countdown to event day
+                  </p>
+                  <Countdown
+                    target={timing.startsAt}
+                    label={`event day, ${timing.label}`}
+                    doneLabel="It's event day"
+                  />
+                </>
               ) : (
                 <Countdown target={timing.startsAt} label={`${event.name} ${event.edition}`} />
               )}
@@ -115,12 +119,11 @@ export function Hero({ content, now }: { content: EventContent; now?: Date }) {
             </ButtonLink>
           </div>
 
-          <dl className="mt-10 grid gap-x-6 gap-y-4 border-t border-border pt-5 sm:grid-cols-[auto_auto_auto] sm:justify-start">
+          <dl className="mt-10 grid gap-x-6 gap-y-4 border-t border-border pt-5 sm:grid-cols-[auto_auto] sm:justify-start">
             <HeroFact label="When">{timing.label}</HeroFact>
             <HeroFact label="Where">
               {event.venue.name}, {event.venue.city}
             </HeroFact>
-            <HeroFact label="Who">Students from all universities</HeroFact>
           </dl>
         </div>
 

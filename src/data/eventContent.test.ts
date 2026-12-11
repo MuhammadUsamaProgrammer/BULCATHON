@@ -350,7 +350,16 @@ describe('canonical event content', () => {
     expect(eventContent.registration.liveRegistrationEnabled).toBe(false);
     for (const society of eventContent.societies) {
       expect(society.links).toEqual([]);
-      expect(society.logo).toBeNull();
     }
+  });
+
+  it('uses the supplied logo for every society and the venue (F01)', () => {
+    for (const society of eventContent.societies) {
+      expect(society.logo?.src).toMatch(/^\/assets\/societies\/[a-z-]+\.webp$/);
+      expect(society.logo?.width).toBe(society.logo?.height);
+    }
+    expect(eventContent.event.venue.logo?.src).toBe('/assets/societies/bahria-university.webp');
+    // The 200px university mark is never declared larger than its source.
+    expect(eventContent.event.venue.logo?.width).toBe(200);
   });
 });

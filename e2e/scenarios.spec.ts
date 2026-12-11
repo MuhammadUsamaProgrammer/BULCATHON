@@ -114,7 +114,10 @@ test.describe('registration scenarios', () => {
     await expectStep(page, 'Competition');
     await expect(page.getByRole('radio', { name: /Capture the Flag/ })).toBeDisabled();
     await clientNavigate(page, '/competitions/ctf');
-    await expect(page.getByText('All 25 seats taken').first()).toBeVisible();
+    await expect(
+      page.getByText('Registration for this competition is closed.').first(),
+    ).toBeVisible();
+    await expect(page.getByText(/seats? taken|sold out/i)).toHaveCount(0);
     await expect(
       page.getByRole('button', { name: 'Registration unavailable' }).first(),
     ).toBeDisabled();

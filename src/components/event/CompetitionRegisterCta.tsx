@@ -6,8 +6,8 @@ import type { RegistrationStatus } from '@/domain/registrationStatus';
 import type { Competition } from '@/domain/types';
 
 /**
- * "Register for this competition" action. When registration is closed or
- * sold out the action is disabled and the reason is shown next to it.
+ * "Register for this competition" action. When registration is unavailable
+ * the action is disabled and a neutral reason is shown next to it.
  */
 export function CompetitionRegisterCta({
   competition,

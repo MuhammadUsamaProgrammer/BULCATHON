@@ -26,10 +26,10 @@ test('participant registers for CTF and an organizer approves the payment', asyn
     page.getByRole('list', { name: 'Competition results' }).getByRole('listitem'),
   ).toHaveCount(4);
 
-  // Detail page with demo seat count → preselected registration.
+  // Detail page (no public seat count, F06) → preselected registration.
   await page.getByRole('link', { name: 'View details for Capture the Flag' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Capture the Flag' })).toBeVisible();
-  await expect(page.getByText('23 of 25 seats left').first()).toBeVisible();
+  await expect(page.getByText(/seats? left/i)).toHaveCount(0);
   await page.getByRole('link', { name: 'Register for this competition' }).first().click();
   await expect(page).toHaveURL(/\/register\?competition=ctf$/);
   await expect(page.getByText('Registering for Capture the Flag')).toBeVisible();
@@ -64,7 +64,7 @@ test('participant registers for CTF and an organizer approves the payment', asyn
   await expect(page.getByText(/Payment approved/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Approve payment' })).toHaveCount(0);
 
-  // Status and seats update.
+  // Status updates; capacity stays internal.
   await page.getByRole('link', { name: 'Back to dashboard' }).click();
   await page.getByLabel('Search ID, name, email or phone').fill(id);
   await expect(
@@ -72,7 +72,7 @@ test('participant registers for CTF and an organizer approves the payment', asyn
   ).toBeVisible();
   await clientNavigate(page, '/competitions/ctf');
   await expect(page.getByRole('heading', { level: 1, name: 'Capture the Flag' })).toBeVisible();
-  await expect(page.getByText('22 of 25 seats left').first()).toBeVisible();
+  await expect(page.getByText(/seats? left/i)).toHaveCount(0);
 
   expect(consoleErrors).toEqual([]);
 });

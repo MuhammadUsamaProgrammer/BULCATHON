@@ -86,31 +86,30 @@ describe('Competitions page', () => {
     expect(await results()).toHaveLength(11);
   });
 
-  it('shows card fees, prizes and a demo-labelled CTF seat indicator', async () => {
+  it('shows card fees and the Rs 8,000 prize pool, never seat counts (F05, F06)', async () => {
     renderApp(
       '/competitions?category=tech',
       servicesWith(contentWith(), { ctf: { pending: 2, confirmed: 5 } }),
     );
     const items = await results();
     const ctf = items.find((item) => item.textContent?.includes('Capture the Flag')) as HTMLElement;
-    expect(await within(ctf).findByText('18 of 25 seats left')).toBeInTheDocument();
-    expect(within(ctf).getByText('Demo count')).toBeInTheDocument();
     expect(within(ctf).getByText('Rs 300')).toBeInTheDocument();
     expect(within(ctf).getByText('Rs 1,000')).toBeInTheDocument();
-    expect(within(ctf).getByText('Rs 5,000')).toBeInTheDocument();
+    expect(within(ctf).getByText('Prize pool')).toBeInTheDocument();
+    expect(within(ctf).getByText('Rs 8,000')).toBeInTheDocument();
+    expect(within(ctf).queryByText('Rs 5,000')).not.toBeInTheDocument();
     expect(within(ctf).getByText('Fee basis: Per person')).toBeInTheDocument();
     expect(
       within(ctf).getByRole('link', { name: /View details for Capture the Flag/ }),
     ).toHaveAttribute('href', '/competitions/ctf');
 
-    // Only capped competitions show a seat indicator.
-    const others = items.filter((item) => item !== ctf);
-    for (const item of others) {
-      expect(within(item).queryByText(/seats left/)).not.toBeInTheDocument();
+    for (const item of items) {
+      expect(within(item).getByText('Rs 8,000')).toBeInTheDocument();
+      expect(within(item).queryByText(/seat|Demo count/i)).not.toBeInTheDocument();
     }
   });
 
-  it('labels closed and sold-out competitions', async () => {
+  it('labels closed and capped competitions with the same neutral state', async () => {
     const content = contentWith((c) => {
       competitionIn(c, 'chess').registrationOpen = false;
     });
@@ -119,7 +118,7 @@ describe('Competitions page', () => {
     const chess = items.find((item) => item.textContent?.includes('Chess')) as HTMLElement;
     const ctf = items.find((item) => item.textContent?.includes('Capture the Flag')) as HTMLElement;
     expect(within(chess).getByText('Registration closed')).toBeInTheDocument();
-    expect(await within(ctf).findByText('Sold out')).toBeInTheDocument();
-    expect(within(ctf).getByText('All 25 seats taken')).toBeInTheDocument();
+    expect(await within(ctf).findByText('Registration closed')).toBeInTheDocument();
+    expect(within(ctf).queryByText(/sold out|seats/i)).not.toBeInTheDocument();
   });
 });

@@ -21,6 +21,7 @@ const ROUTES = [
   '/competitions?category=gaming',
   ...SLUGS.map((slug) => `/competitions/${slug}`),
   '/sessions',
+  '/dj-night',
   '/societies',
   '/faq',
   '/register',

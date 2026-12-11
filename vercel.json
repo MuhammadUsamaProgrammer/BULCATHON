@@ -41,7 +41,7 @@
       ]
     },
     {
-      "source": "/assets/:file((?!brand/).*)",
+      "source": "/assets/:file((?!brand/|societies/).*)",
       "headers": [
         {
           "key": "Cache-Control",
@@ -50,7 +50,7 @@
       ]
     },
     {
-      "source": "/assets/brand/(.*)",
+      "source": "/assets/(brand|societies)/(.*)",
       "headers": [
         {
           "key": "Cache-Control",

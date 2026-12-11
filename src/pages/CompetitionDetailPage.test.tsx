@@ -58,17 +58,16 @@ describe('Competition detail template', () => {
     expect(screen.getByText(/one Word document named FullName_Cloud/)).toBeInTheDocument();
   });
 
-  it('shows CTF seats and fees in the key facts', async () => {
+  it('shows CTF fees in the key facts without any public seat count (F06)', async () => {
     await openDetail('ctf', servicesWith(contentWith(), { ctf: { pending: 1, confirmed: 23 } }));
     const facts = keyFacts();
-    expect(await within(facts).findByText('1 of 25 seats left')).toBeInTheDocument();
-    expect(within(facts).getByText('Demo count')).toBeInTheDocument();
-    expect(within(facts).getByText('Optional DJ Night ticket +Rs 500')).toBeInTheDocument();
+    expect(await within(facts).findByText('Optional DJ Night ticket +Rs 500')).toBeInTheDocument();
+    expect(screen.queryByText(/seats? left|seats? taken|Demo count/i)).not.toBeInTheDocument();
     expect(within(facts).getByText('DJ Night ticket included')).toBeInTheDocument();
     expect(screen.getByText('Hack smart. Hack fair. Stay in scope.')).toBeInTheDocument();
   });
 
-  it('disables registration and explains why when CTF is sold out', async () => {
+  it('disables registration with a neutral reason when the CTF cap is reached', async () => {
     await openDetail('ctf', servicesWith(contentWith(), { ctf: { pending: 5, confirmed: 20 } }));
     await screen.findAllByRole('button', { name: 'Registration unavailable' });
     expect(
@@ -78,8 +77,9 @@ describe('Competition detail template', () => {
     expect(buttons).toHaveLength(2);
     for (const button of buttons) {
       expect(button).toBeDisabled();
-      expect(button).toHaveAccessibleDescription('All seats for this competition have been taken.');
+      expect(button).toHaveAccessibleDescription('Registration for this competition is closed.');
     }
+    expect(screen.queryByText(/seat|sold out/i)).not.toBeInTheDocument();
   });
 
   it('disables registration when the competition or global switch is closed', async () => {

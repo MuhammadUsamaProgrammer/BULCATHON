@@ -73,7 +73,7 @@ export function SessionFeature({
       <div className="flex items-start justify-between gap-4">
         <p
           className={cn(
-            'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold',
+            'inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold whitespace-nowrap',
             onAmber ? 'bg-brand-ink text-white' : 'bg-white text-brand-ink',
           )}
         >
@@ -81,7 +81,12 @@ export function SessionFeature({
           Free Entry
         </p>
         {society && (
-          <p className={cn('text-sm', onAmber ? 'text-brand-ink/80' : 'text-ink-secondary')}>
+          <p
+            className={cn(
+              'text-right text-sm',
+              onAmber ? 'text-brand-ink/80' : 'text-ink-secondary',
+            )}
+          >
             Hosted by {society.shortName}
           </p>
         )}

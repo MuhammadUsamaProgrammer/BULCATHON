@@ -10,6 +10,7 @@ const PUBLIC_ROUTES = [
   '/competitions',
   '/competitions/launchpad-live',
   '/sessions',
+  '/dj-night',
   '/societies',
   '/register',
   '/faq',
@@ -17,42 +18,146 @@ const PUBLIC_ROUTES = [
 ];
 
 describe('Home page', () => {
-  it('renders all sections from canonical data', async () => {
+  it('renders the hero and stats without the removed "Who" claim (F02, F03)', async () => {
     renderApp('/');
-    const competitions = await screen.findByRole('list', { name: 'All competitions' });
-    expect(within(competitions).getAllByRole('listitem')).toHaveLength(11);
+    const hero = (await screen.findByRole('heading', { level: 1 })).closest(
+      'section',
+    ) as HTMLElement;
+    expect(hero).toHaveTextContent('Wednesday, 16 December 2026');
+    expect(hero).toHaveTextContent('Bahria University Lahore Campus');
+    expect(within(hero).getByRole('link', { name: 'Register Now' })).toBeInTheDocument();
+    expect(within(hero).queryByText('Who')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Students from all universities/i)).not.toBeInTheDocument();
 
-    expect(screen.getByRole('heading', { level: 2, name: '2 free sessions' })).toBeInTheDocument();
-    expect(screen.getAllByText('Free Entry')).toHaveLength(2);
+    const stats = screen.getByRole('region', { name: 'Event highlights' });
+    expect(stats).toHaveTextContent('Rs 88,000');
+    for (const [value, label] of [
+      ['11', 'Competitions'],
+      ['5', 'Divisions'],
+      ['6', 'Societies'],
+    ]) {
+      expect(stats).toHaveTextContent(`${label}${value}`);
+    }
+    expect(stats).not.toHaveTextContent(/open/i);
+  });
 
-    const societies = screen
-      .getByRole('heading', { level: 2, name: /Organized by students/ })
-      .closest('section') as HTMLElement;
-    expect(within(societies).getByText('Organizer')).toBeInTheDocument();
-    expect(within(societies).getAllByText('Co-organizer')).toHaveLength(5);
+  it('shows the official about and invitation copy', async () => {
+    renderApp('/');
+    const about = (
+      await screen.findByRole('heading', { level: 2, name: /About BULCATHON/ })
+    ).closest('section') as HTMLElement;
+    expect(about).toHaveTextContent(/first edition of a one-day inter-university festival/);
+    expect(about).toHaveTextContent(/Pick your format, register, and come ready/);
+    expect(about).not.toHaveTextContent(/register your seat|every other university are welcome/);
+  });
 
-    const social = screen
-      .getByRole('heading', { level: 2, name: 'DJ Night' })
-      .closest('section') as HTMLElement;
-    expect(social).toHaveTextContent('Rs 500');
-    expect(social).toHaveTextContent('Rs 1,000');
-    expect(within(social).getByRole('link', { name: /Buy DJ Night Ticket/ })).toHaveAttribute(
+  it('shows every division with its competitions linked and a Rs 8,000 pool (F05)', async () => {
+    renderApp('/');
+    const section = (
+      await screen.findByRole('heading', { level: 2, name: '11 competitions in 5 divisions' })
+    ).closest('section') as HTMLElement;
+    for (const division of ['Tech', 'Creative', 'Gaming']) {
+      expect(
+        within(section).getByRole('heading', { level: 3, name: division }),
+      ).toBeInTheDocument();
+    }
+    for (const slug of [
+      'cloud-quest',
+      'data-hackathon',
+      'vibe-coding',
+      'ctf',
+      'graphic-design',
+      'chess',
+      'tekken',
+      'fifa',
+      'pubg-mobile',
+    ]) {
+      expect(
+        within(section)
+          .getAllByRole('link')
+          .some((link) => link.getAttribute('href') === `/competitions/${slug}`),
+      ).toBe(true);
+    }
+    expect(within(section).getAllByText('Rs 8,000')).toHaveLength(11);
+    expect(within(section).queryByText(/seats?/i)).not.toBeInTheDocument();
+  });
+
+  it('features Launchpad Live and MUN in larger cards (F07, F08)', async () => {
+    renderApp('/');
+    const launchpad = (
+      await screen.findByRole('heading', { level: 3, name: /^Launchpad Live/ })
+    ).closest('article') as HTMLElement;
+    expect(within(launchpad).getByText('Startup division')).toBeInTheDocument();
+    expect(within(launchpad).getByText('Team of 1–4')).toBeInTheDocument();
+    expect(
+      within(launchpad).getByRole('heading', { level: 4, name: 'Winning team opportunity' }),
+    ).toBeInTheDocument();
+    expect(launchpad).toHaveTextContent(/Musa Aamir/);
+    expect(launchpad).toHaveTextContent(/3 Zero Club/);
+    expect(launchpad).toHaveTextContent(/subject to mentor availability and eligibility/);
+    expect(
+      within(launchpad).getByRole('link', { name: /Register for Launchpad Live/ }),
+    ).toHaveAttribute('href', '/register?competition=launchpad-live');
+
+    const mun = screen
+      .getByRole('heading', { level: 3, name: 'One Day MUN Committee' })
+      .closest('article') as HTMLElement;
+    expect(mun).toHaveTextContent('Rs 1,000 BULC');
+    expect(mun).toHaveTextContent('Rs 1,500 outsiders');
+    expect(mun).toHaveTextContent('Rs 8,000');
+    expect(within(mun).getByText('DJ Night included')).toBeInTheDocument();
+    expect(within(mun).getByText('Honourable Mentions')).toBeInTheDocument();
+    expect(
+      within(mun).getByRole('link', { name: 'Full details and rules for One Day MUN Committee' }),
+    ).toHaveAttribute('href', '/competitions/mun');
+  });
+
+  it('features DJ Night with separate ticket actions (F04)', async () => {
+    renderApp('/');
+    const dj = (await screen.findByRole('heading', { level: 2, name: 'DJ Night' })).closest(
+      'section',
+    ) as HTMLElement;
+    expect(dj).toHaveTextContent(/closes with a DJ Night/);
+    expect(dj).toHaveTextContent('Rs 500');
+    expect(dj).toHaveTextContent('Rs 1,000');
+    expect(within(dj).getAllByText('Included')).toHaveLength(2);
+    expect(within(dj).getByRole('link', { name: /Buy DJ Night Ticket/ })).toHaveAttribute(
       'href',
       '/register?mode=social',
     );
+    expect(within(dj).getByRole('link', { name: /Explore DJ Night/ })).toHaveAttribute(
+      'href',
+      '/dj-night',
+    );
   });
 
-  it('links category chips to filtered listings', async () => {
+  it('shows the organizer, five co-organizers and the host venue with logos (F01)', async () => {
     renderApp('/');
-    const nav = await screen.findByRole('navigation', { name: 'Competition categories' });
-    expect(within(nav).getByRole('link', { name: /Tech\s*4/ })).toHaveAttribute(
-      'href',
-      '/competitions?category=tech',
-    );
-    expect(within(nav).getByRole('link', { name: /Gaming\s*4/ })).toHaveAttribute(
-      'href',
-      '/competitions?category=gaming',
-    );
+    const organizers = (
+      await screen.findByRole('heading', { level: 2, name: 'Six societies, one festival' })
+    ).closest('section') as HTMLElement;
+    expect(within(organizers).getByText('Organizer')).toBeInTheDocument();
+    expect(
+      within(organizers).getByRole('heading', { level: 3, name: /Google Developer Groups/ }),
+    ).toBeInTheDocument();
+    for (const name of [
+      'TEDx Bahria University',
+      'OWASP BULC Chapter',
+      'RIZQ BULC Chapter',
+      'Debating Society, Bahria University',
+      'Canva Student Community BULC',
+    ]) {
+      expect(within(organizers).getByText(name)).toBeInTheDocument();
+    }
+    const logos = organizers.querySelectorAll('img');
+    expect(logos).toHaveLength(7);
+    for (const logo of logos) {
+      expect(logo.getAttribute('src')).toMatch(/^\/assets\/societies\//);
+      expect(logo).toHaveAttribute('width');
+      expect(logo).toHaveAttribute('height');
+    }
+    expect(organizers).toHaveTextContent('Hosted at Bahria University Lahore Campus');
+    expect(screen.getByRole('heading', { level: 2, name: '2 free sessions' })).toBeInTheDocument();
   });
 
   it('hides the countdown while the date is unconfirmed', async () => {
@@ -86,6 +191,22 @@ describe('Home page', () => {
       await screen.findByRole('timer', { name: /Countdown to BULCATHON 2026/ }),
     ).toBeInTheDocument();
     expect(screen.queryByText('Date to be announced')).not.toBeInTheDocument();
+  });
+});
+
+describe('DJ Night page', () => {
+  it('shows the official copy, prices and a direct ticket link', async () => {
+    renderApp('/dj-night');
+    expect(await screen.findByRole('heading', { level: 1, name: 'DJ Night' })).toBeInTheDocument();
+    expect(document.title).toBe('DJ Night · BULCATHON 2026');
+    expect(screen.getByText(/every participant and ticket holder/i)).toBeInTheDocument();
+    expect(screen.getByText('DJ Night only, outsiders').closest('li')).toHaveTextContent(
+      'Rs 1,000',
+    );
+    expect(screen.getByRole('link', { name: /Buy DJ Night Ticket/ })).toHaveAttribute(
+      'href',
+      '/register?mode=social',
+    );
   });
 });
 

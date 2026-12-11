@@ -103,7 +103,7 @@ describe('admin demo', () => {
     });
   });
 
-  it('requires a reason to reject and then releases the CTF seat publicly', SLOW, async () => {
+  it('requires a reason to reject and then releases the CTF seat', SLOW, async () => {
     const user = userEvent.setup();
     const services = await signedInServices();
     const id = await submitCtf(services);
@@ -121,8 +121,15 @@ describe('admin demo', () => {
     expect(screen.getByText('Reason: Transaction not found')).toBeInTheDocument();
     unmount();
 
+    // Capacity stays an internal rule (F06): the seat is released in the
+    // availability service, and nothing about seats is shown publicly.
+    const availability = await services.content.getCompetitionAvailability('ctf');
+    expect(availability.ok && availability.data).toMatchObject({ remaining: 23 });
     renderApp('/competitions/ctf', services);
-    expect(await screen.findAllByText('23 of 25 seats left')).not.toHaveLength(0);
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /Capture the Flag/ }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/seats? left/i)).not.toBeInTheDocument();
   });
 
   it('filters by status and competition and paginates', SLOW, async () => {

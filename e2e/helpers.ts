@@ -83,8 +83,16 @@ export async function expectNoHorizontalOverflow(page: Page) {
 /** WCAG 2.1 A/AA automated checks; returns violations for reporting. */
 export async function axeViolations(page: Page) {
   // Measure the settled page, not a frame from an entrance animation.
+  // Looping ambient motion (the DJ Night equalizer) never settles, so only
+  // finite animations are awaited.
   await page.waitForFunction(() =>
-    document.getAnimations().every((animation) => animation.playState !== 'running'),
+    document
+      .getAnimations()
+      .every(
+        (animation) =>
+          animation.playState !== 'running' ||
+          animation.effect?.getTiming().iterations === Infinity,
+      ),
   );
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])

@@ -1,6 +1,6 @@
 import { resolveContentTokens } from './content';
 import { parseTimestamp } from './eventDate';
-import type { AffiliationFee, Competition, EventContent, SocialLink } from './types';
+import type { AffiliationFee, Competition, EventContent, LogoAsset, SocialLink } from './types';
 import { AFFILIATIONS, COMPETITION_CATEGORIES } from './types';
 
 export interface ContentIssue {
@@ -51,6 +51,24 @@ function checkLinks(links: SocialLink[], path: string, issues: ContentIssue[]) {
       issues.push({ path: `${path}[${index}].label`, message: 'Links need an accessible label.' });
     }
   });
+}
+
+const HEX_COLOUR = /^#[0-9a-f]{6}$/i;
+
+function checkLogo(logo: LogoAsset | null, path: string, issues: ContentIssue[]) {
+  if (!logo) return;
+  if (!logo.src.startsWith('/assets/') || logo.src.includes('..')) {
+    issues.push({
+      path: `${path}.src`,
+      message: 'Logos must be same-origin files under /assets/.',
+    });
+  }
+  if (!isPositiveInteger(logo.width) || !isPositiveInteger(logo.height)) {
+    issues.push({ path, message: 'Logos need explicit pixel dimensions.' });
+  }
+  if (!HEX_COLOUR.test(logo.background)) {
+    issues.push({ path: `${path}.background`, message: 'Logo background must be a hex colour.' });
+  }
 }
 
 function checkFee(fee: AffiliationFee, path: string, issues: ContentIssue[]) {
@@ -239,7 +257,9 @@ export function validateEventContent(content: EventContent): ContentIssue[] {
   }
   content.societies.forEach((society) => {
     checkLinks(society.links, `societies[${society.id}].links`, issues);
+    checkLogo(society.logo, `societies[${society.id}].logo`, issues);
   });
+  checkLogo(content.event.venue.logo, 'event.venue.logo', issues);
 
   // Competitions.
   for (const duplicate of findDuplicates(

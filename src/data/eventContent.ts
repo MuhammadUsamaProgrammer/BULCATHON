@@ -1,5 +1,6 @@
 import type {
   AffiliationFee,
+  LogoAsset,
   Competition,
   CompetitionFee,
   CompetitionPrizes,
@@ -59,6 +60,19 @@ const optionalGamingHandle: ExtraFieldConfig = {
   pendingConfirmation: true,
   helpText: 'Optional. Helps organizers prepare brackets.',
 };
+
+// ---------------------------------------------------------------------------
+// Supplied logos (10 Dec 2026), prepared in public/assets/societies/ without
+// recolouring or stretching. The OWASP mark is a clean circular crop of the
+// supplied file; the university mark is the supplied 200 px original.
+// ---------------------------------------------------------------------------
+
+const logo = (file: string, background: string, size = 480): LogoAsset => ({
+  src: `/assets/societies/${file}.webp`,
+  width: size,
+  height: size,
+  background,
+});
 
 // ---------------------------------------------------------------------------
 // Competitions (11)
@@ -139,6 +153,7 @@ const competitions: Competition[] = [
         },
       ],
     },
+    featured: null,
     extraFields: [],
     registrationOpen: true,
     visible: true,
@@ -202,6 +217,7 @@ const competitions: Competition[] = [
       ],
       judging: null,
     },
+    featured: null,
     extraFields: [],
     registrationOpen: true,
     visible: true,
@@ -265,6 +281,7 @@ const competitions: Competition[] = [
         },
       ],
     },
+    featured: null,
     extraFields: [],
     registrationOpen: true,
     visible: true,
@@ -353,6 +370,7 @@ const competitions: Competition[] = [
         },
       ],
     },
+    featured: null,
     extraFields: [],
     registrationOpen: true,
     visible: true,
@@ -433,6 +451,7 @@ const competitions: Competition[] = [
         },
       ],
     },
+    featured: null,
     extraFields: [],
     registrationOpen: true,
     visible: true,
@@ -518,6 +537,14 @@ const competitions: Competition[] = [
             { label: 'Pitch and communication', percent: 15 },
           ],
         },
+      ],
+    },
+    featured: {
+      headline: 'Pitch a startup that solves a real-world problem.',
+      points: [
+        'Solo or teams of up to 4, from BULC and other universities.',
+        "A pitch followed by judges' Q&A; a prototype or working-model demo may be included.",
+        'At registration: a short startup description and a pitch deck. Prototype links or product visuals are welcome.',
       ],
     },
     extraFields: [
@@ -609,6 +636,14 @@ const competitions: Competition[] = [
         },
       ],
     },
+    featured: {
+      headline: 'Argue a crisis as it unfolds.',
+      points: [
+        'A single Crisis Committee with individual delegate registrations, open to students of all universities.',
+        'A Dais moderates proceedings; a Crisis Directorate introduces developments through the day.',
+        'Agenda and allotments are revealed on social media and emailed to registered delegates before the event day.',
+      ],
+    },
     extraFields: [
       {
         key: 'munExperience',
@@ -668,6 +703,7 @@ const competitions: Competition[] = [
       submission: null,
       judging: null,
     },
+    featured: null,
     extraFields: [optionalGamingHandle],
     registrationOpen: true,
     visible: true,
@@ -710,6 +746,7 @@ const competitions: Competition[] = [
       submission: null,
       judging: null,
     },
+    featured: null,
     extraFields: [optionalGamingHandle],
     registrationOpen: true,
     visible: true,
@@ -764,6 +801,7 @@ const competitions: Competition[] = [
       submission: null,
       judging: null,
     },
+    featured: null,
     extraFields: [optionalGamingHandle],
     registrationOpen: true,
     visible: true,
@@ -832,6 +870,7 @@ const competitions: Competition[] = [
     },
     // Squad name and in-game IDs are revised in U4 (squads are identified by the
     // captain's name in the 10 Dec brief).
+    featured: null,
     extraFields: [
       { key: 'teamName', label: 'Squad name', required: true, pendingConfirmation: false },
       {
@@ -876,6 +915,7 @@ export const eventContent: EventContent = {
       name: 'Bahria University Lahore Campus',
       shortName: 'BULC',
       city: 'Lahore',
+      logo: logo('bahria-university', '#ffffff', 200),
     },
     organizerId: 'gdgoc-bulc',
     eligibility: 'Open to BULC students and students of all universities.',
@@ -888,7 +928,7 @@ export const eventContent: EventContent = {
       shortName: 'GDGoC BULC',
       role: 'organizer',
       description: null,
-      logo: null,
+      logo: logo('gdg-on-campus-bulc', '#000000'),
       links: [],
       activitySummary:
         "Runs Cloud Quest, the Data Hackathon, the Vibe Coding Web Dev Competition and The Professors' Panel",
@@ -899,7 +939,7 @@ export const eventContent: EventContent = {
       shortName: 'TEDx Bahria University',
       role: 'co-organizer',
       description: null,
-      logo: null,
+      logo: logo('tedx-bahria', '#000000'),
       links: [],
       activitySummary: 'Runs the TEDTalk Session',
     },
@@ -909,7 +949,7 @@ export const eventContent: EventContent = {
       shortName: 'OWASP BULC',
       role: 'co-organizer',
       description: null,
-      logo: null,
+      logo: logo('owasp-bulc', '#ffffff'),
       links: [],
       activitySummary: 'Runs Capture the Flag',
     },
@@ -919,7 +959,7 @@ export const eventContent: EventContent = {
       shortName: 'RIZQ BULC',
       role: 'co-organizer',
       description: null,
-      logo: null,
+      logo: logo('rizq-bulc', '#ffffff'),
       links: [],
       activitySummary:
         'Runs Launchpad Live: RIZQ Social Startup Challenge and the BULCATHON Gaming Arena',
@@ -930,7 +970,7 @@ export const eventContent: EventContent = {
       shortName: 'Debating Society',
       role: 'co-organizer',
       description: null,
-      logo: null,
+      logo: logo('debating-society-bulc', '#f7f7f7'),
       links: [],
       activitySummary: 'Runs the One Day MUN Committee',
     },
@@ -940,7 +980,7 @@ export const eventContent: EventContent = {
       shortName: 'Canva BULC',
       role: 'co-organizer',
       description: null,
-      logo: null,
+      logo: logo('canva-bulc', '#ffffff'),
       links: [],
       activitySummary: 'Powers the Graphic Designing Competition',
     },

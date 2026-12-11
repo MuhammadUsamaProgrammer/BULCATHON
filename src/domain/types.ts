@@ -221,6 +221,15 @@ export interface ExtraFieldConfig {
   helpText?: string;
 }
 
+/**
+ * Larger editorial presentation for headline formats (Launchpad Live and MUN,
+ * reviewer F07/F08). Copy is condensed from the official rules.
+ */
+export interface CompetitionFeature {
+  headline: string;
+  points: string[];
+}
+
 export interface Competition {
   id: CompetitionId;
   /** URL slug; equal to the id for every competition. */
@@ -243,6 +252,8 @@ export interface Competition {
   prizes: CompetitionPrizes;
   capacity: CompetitionCapacity;
   sections: CompetitionSections;
+  /** Featured presentation on the home and listing pages; `null` for standard cards. */
+  featured: CompetitionFeature | null;
   /** Extra registration fields collected for this competition. */
   extraFields: ExtraFieldConfig[];
   /** Per-competition registration switch. */
@@ -276,6 +287,20 @@ export interface SocialLink {
 
 export type SocietyRole = 'organizer' | 'co-organizer';
 
+/**
+ * A supplied logo, prepared without recolouring or stretching. `background`
+ * is the colour the artwork sits on, so tiles match it exactly (the TEDx and
+ * GDGoC marks are white lettering on black).
+ */
+export interface LogoAsset {
+  /** Same-origin path under `/assets/`. */
+  src: string;
+  width: number;
+  height: number;
+  /** Hex colour of the artwork's own background. */
+  background: string;
+}
+
 export interface Society {
   id: SocietyId;
   name: string;
@@ -283,8 +308,8 @@ export interface Society {
   role: SocietyRole;
   /** One-line description; `null` until supplied by the society. */
   description: string | null;
-  /** Path to an approved logo asset; `null` renders a neutral placeholder. */
-  logo: string | null;
+  /** Supplied logo; `null` renders a neutral placeholder. */
+  logo: LogoAsset | null;
   /** Approved social links only; empty until supplied. */
   links: SocialLink[];
   /** Short public credit for what the society runs. */
@@ -432,7 +457,8 @@ export interface EventInfo {
   /** Official invitation copy, with the reviewers' wording overrides applied. */
   invitation: string;
   date: EventDate;
-  venue: { name: string; shortName: string; city: string };
+  /** Host venue. Its logo is shown separately from the societies. */
+  venue: { name: string; shortName: string; city: string; logo: LogoAsset | null };
   organizerId: SocietyId;
   eligibility: string;
   contact: ContactDetails;
