@@ -99,6 +99,8 @@ test.describe('keyboard and focus', () => {
 
   test('focus is visible on interactive elements', async ({ page }) => {
     await page.goto('/');
+    // Tab only once the page has rendered, not while content is loading.
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await page.keyboard.press('Tab');
     await page.keyboard.press('Tab');
     const outline = await page.evaluate(() => {
