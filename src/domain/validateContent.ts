@@ -14,6 +14,7 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Sanity ceiling for a single fee; anything above is almost certainly a typo. */
 const MAX_REASONABLE_FEE = 100_000;
 const MAX_TEAM_SIZE = 10;
+const MAX_FEATURE_TAG_LENGTH = 40;
 const TEAM_FEE_BASES: Competition['fee']['basis'][] = ['per_team', 'per_squad'];
 
 function isNonNegativeInteger(value: unknown): value is number {
@@ -231,6 +232,26 @@ function checkCompetition(
       message: `Duplicate extra fields: ${duplicateFields.join(', ')}.`,
     });
   }
+
+  // Featured cards stay scannable: short tags, titled highlights.
+  if (competition.featured) {
+    const { headline, tags, highlights } = competition.featured;
+    if (!headline.trim()) {
+      issues.push({ path: `${base}.featured.headline`, message: 'Featured headline is required.' });
+    }
+    if (tags.some((tag) => !tag.trim() || tag.length > MAX_FEATURE_TAG_LENGTH)) {
+      issues.push({
+        path: `${base}.featured.tags`,
+        message: `Feature tags must be 1–${MAX_FEATURE_TAG_LENGTH} characters.`,
+      });
+    }
+    if (highlights.some((item) => !item.title.trim() || !item.detail.trim())) {
+      issues.push({
+        path: `${base}.featured.highlights`,
+        message: 'Feature highlights need a title and detail.',
+      });
+    }
+  }
 }
 
 /**
@@ -416,6 +437,10 @@ export function validateEventContent(content: EventContent): ContentIssue[] {
   });
 
   // General rules: unique IDs and fully resolvable tokens.
+  if (content.event.invitation.length === 0 || content.event.invitation.some((p) => !p.trim())) {
+    issues.push({ path: 'event.invitation', message: 'Invitation paragraphs must not be empty.' });
+  }
+
   for (const duplicate of findDuplicates(content.generalRules.map((rule) => rule.id))) {
     issues.push({ path: 'generalRules', message: `Duplicate rule ID "${duplicate}".` });
   }

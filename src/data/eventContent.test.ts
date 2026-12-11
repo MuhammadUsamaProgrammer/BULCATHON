@@ -295,8 +295,12 @@ describe('canonical event content', () => {
   });
 
   it('applies the reviewer wording overrides to the invitation (F03, F06)', () => {
-    expect(eventContent.event.invitation).toContain('16 December 2026');
-    expect(eventContent.event.invitation).not.toMatch(/every other university|your seat/);
+    const invitation = eventContent.event.invitation.join(' ');
+    expect(invitation).toContain('16 December 2026');
+    expect(invitation).toContain(
+      'Pick your format, register, and come ready to Think. Build. Lead.',
+    );
+    expect(invitation).not.toMatch(/every other university|your seat/);
     expect(eventContent.event.about).toContain('closes with a DJ Night');
   });
 

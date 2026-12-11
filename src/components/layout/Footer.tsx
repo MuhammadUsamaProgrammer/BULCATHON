@@ -1,6 +1,6 @@
 import { AtSign, Mail, MapPin, MessageCircle, CalendarClock } from 'lucide-react';
 import { Link } from 'react-router';
-import { PRIMARY_NAV, REGISTER_PATH } from '@/app/navigation';
+import { ORGANIZERS_PATH, PRIMARY_NAV, REGISTER_PATH } from '@/app/navigation';
 import { Tagline } from '@/components/brand/Tagline';
 import { LogoTile } from '@/components/event/SocietyLogo';
 import { ButtonLink } from '@/components/ui/Button';
@@ -8,13 +8,14 @@ import { Container } from '@/components/ui/Container';
 import { getCoOrganizers, getOrganizer } from '@/domain/content';
 import { getEventTiming } from '@/domain/eventDate';
 import { useEventContent } from '@/hooks/useEventContent';
+import { cn } from '@/lib/cn';
 import { Wordmark } from './Wordmark';
 
 const footerLinkClass =
   'inline-flex min-h-10 items-center text-sm text-ink-secondary transition-colors hover:text-ink';
 const groupHeadingClass = 'text-sm font-semibold text-ink';
 
-export function Footer() {
+export function Footer({ flush = false }: { flush?: boolean }) {
   const { content } = useEventContent();
   const { event } = content;
   const organizer = getOrganizer(content);
@@ -24,7 +25,12 @@ export function Footer() {
   const hasContact = Boolean(email || whatsapp || instagram);
 
   return (
-    <footer className="relative mt-20 on-ink sm:mt-24 print:hidden">
+    <footer
+      className={cn(
+        'relative on-ink print:hidden',
+        flush ? 'border-t border-border' : 'mt-20 sm:mt-24',
+      )}
+    >
       <Container className="grid gap-10 border-b border-border py-14 lg:grid-cols-[1.3fr_1fr] lg:items-end">
         <div>
           <Wordmark
@@ -74,11 +80,11 @@ export function Footer() {
         </nav>
 
         <div>
-          <h2 className={groupHeadingClass}>Societies</h2>
+          <h2 className={groupHeadingClass}>Organizers</h2>
           <ul className="mt-3">
             {organizer && (
               <li>
-                <Link to="/societies" className={footerLinkClass}>
+                <Link to={ORGANIZERS_PATH} className={footerLinkClass}>
                   {organizer.shortName}
                   <span className="ml-2 text-xs font-semibold text-accent-mark">Organizer</span>
                 </Link>
@@ -86,7 +92,7 @@ export function Footer() {
             )}
             {coOrganizers.map((society) => (
               <li key={society.id}>
-                <Link to="/societies" className={footerLinkClass}>
+                <Link to={ORGANIZERS_PATH} className={footerLinkClass}>
                   {society.name}
                 </Link>
               </li>

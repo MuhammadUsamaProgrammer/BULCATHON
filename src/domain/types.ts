@@ -225,9 +225,18 @@ export interface ExtraFieldConfig {
  * Larger editorial presentation for headline formats (Launchpad Live and MUN,
  * reviewer F07/F08). Copy is condensed from the official rules.
  */
+export interface FeatureHighlight {
+  title: string;
+  detail: string;
+}
+
+/** Larger editorial presentation for a headline competition (F07, F08). */
 export interface CompetitionFeature {
   headline: string;
-  points: string[];
+  /** Short scannable format facts, a few words each. */
+  tags: string[];
+  /** Benefit tiles; empty when the card derives them (e.g. awards). */
+  highlights: FeatureHighlight[];
 }
 
 export interface Competition {
@@ -454,8 +463,11 @@ export interface EventInfo {
   slogan: string;
   /** Official About copy. */
   about: string;
-  /** Official invitation copy, with the reviewers' wording overrides applied. */
-  invitation: string;
+  /**
+   * Official invitation copy as paragraphs (the text is unchanged apart from
+   * the reviewers' wording overrides).
+   */
+  invitation: string[];
   date: EventDate;
   /** Host venue. Its logo is shown separately from the societies. */
   venue: { name: string; shortName: string; city: string; logo: LogoAsset | null };

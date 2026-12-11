@@ -1,21 +1,11 @@
 import { ArrowRight, Ticket } from 'lucide-react';
-import type { CSSProperties } from 'react';
 import { DJ_NIGHT_PATH, DJ_TICKET_PATH } from '@/app/navigation';
+import { Equalizer } from '@/components/dj/StageArt';
 import { ButtonLink } from '@/components/ui/Button';
 import { Container } from '@/components/ui/Container';
-import { getVisibleCompetitions } from '@/domain/content';
+import { getDjTicketRules } from '@/domain/djNight';
 import { formatPKR } from '@/domain/money';
 import type { EventContent } from '@/domain/types';
-import { cn } from '@/lib/cn';
-
-/**
- * Equalizer bar heights (percent) and timings. Fixed values, so the band is
- * identical on every render; under reduced motion the bars stand still.
- */
-const BARS = [
-  38, 62, 46, 80, 54, 92, 66, 44, 72, 58, 86, 50, 68, 40, 76, 60, 94, 52, 70, 42, 84, 56, 64, 48,
-  78, 36, 88, 58, 66, 44, 74, 52,
-];
 
 /**
  * Stage-inspired backdrop: flat, low-opacity light beams from a rig, ring
@@ -58,28 +48,7 @@ function StageArt() {
         </g>
       </svg>
 
-      <div className="absolute inset-x-0 bottom-0 flex h-16 items-end gap-1.5 px-4 opacity-30 sm:h-24 sm:gap-2.5">
-        {BARS.map((height, index) => (
-          <span
-            key={index}
-            style={
-              {
-                height: `${height}%`,
-                animationDelay: `${(index % 7) * -180}ms`,
-                animationDuration: `${1300 + (index % 5) * 220}ms`,
-              } as CSSProperties
-            }
-            className={cn(
-              'block flex-1 origin-bottom animate-eq rounded-t-sm',
-              index % 6 === 0
-                ? 'bg-brand-cyan'
-                : index % 9 === 0
-                  ? 'bg-brand-magenta'
-                  : 'bg-white/70',
-            )}
-          />
-        ))}
-      </div>
+      <Equalizer className="absolute inset-x-0 bottom-0 h-16 px-4 opacity-30 sm:h-24" />
     </div>
   );
 }
@@ -98,19 +67,10 @@ function PriceRow({ label, note, price }: { label: string; note?: string; price:
   );
 }
 
-/**
- * Who already has a DJ Night ticket and what a ticket costs otherwise. The
- * inclusions are derived from each competition's fee configuration.
- */
+/** Who already has a DJ Night ticket and what a ticket costs otherwise. */
 export function DjNightTickets({ content }: { content: EventContent }) {
   const { djNight } = content;
-  const competitions = getVisibleCompetitions(content);
-  const outsidersIncluded =
-    competitions.length > 0 &&
-    competitions.every((competition) => competition.fee.outsider.social === 'included');
-  const includedForBulc = competitions
-    .filter((competition) => competition.fee.bulc.social === 'included')
-    .map((competition) => competition.shortName);
+  const { included, options } = getDjTicketRules(content);
 
   return (
     <div className="relative rounded-[var(--radius-feature)] bg-surface p-6 ring-1 ring-white/10 sm:p-8">
@@ -121,20 +81,9 @@ export function DjNightTickets({ content }: { content: EventContent }) {
 
       <p className="mt-5 text-sm font-semibold text-brand-cyan">Already included</p>
       <ul className="mt-1 divide-y divide-border">
-        {outsidersIncluded && (
-          <PriceRow
-            label="Outsiders"
-            note="With every paid competition registration"
-            price="Included"
-          />
-        )}
-        {includedForBulc.length > 0 && (
-          <PriceRow
-            label={`${includedForBulc.join(', ')} delegates`}
-            note="In the delegate fee, BULC and outsiders"
-            price="Included"
-          />
-        )}
+        {included.map((rule) => (
+          <PriceRow key={rule.id} label={rule.label} note={rule.note} price="Included" />
+        ))}
       </ul>
 
       {/* Ticket-stub perforation */}
@@ -146,21 +95,16 @@ export function DjNightTickets({ content }: { content: EventContent }) {
 
       <p className="text-sm font-semibold text-brand-cyan">Buy a ticket</p>
       <ul className="mt-1 divide-y divide-border">
-        <PriceRow
-          label="BULC students in other competitions"
-          note="Added to your registration"
-          price={formatPKR(djNight.bulcAddOn)}
-        />
-        <PriceRow
-          label="DJ Night only, BULC students"
-          note="No competition needed"
-          price={formatPKR(djNight.standalone.bulc)}
-        />
-        <PriceRow
-          label="DJ Night only, outsiders"
-          note="No competition needed"
-          price={formatPKR(djNight.standalone.outsider)}
-        />
+        {options.map((option) => (
+          <PriceRow
+            key={option.id}
+            label={
+              option.kind === 'standalone' ? `DJ Night only, ${option.audience}` : option.audience
+            }
+            note={option.note}
+            price={formatPKR(option.amount)}
+          />
+        ))}
       </ul>
     </div>
   );

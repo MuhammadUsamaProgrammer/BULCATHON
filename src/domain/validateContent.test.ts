@@ -161,6 +161,19 @@ describe('validateEventContent', () => {
     );
   });
 
+  it('keeps featured cards scannable and the invitation non-empty', () => {
+    const content = cloneContent();
+    const launchpad = content.competitions.find((c) => c.id === 'launchpad-live');
+    if (!launchpad?.featured) throw new Error('expected a featured Launchpad card');
+    launchpad.featured.tags.push('A tag that is far too long to scan at a glance on a card');
+    launchpad.featured.highlights.push({ title: 'Mentorship', detail: ' ' });
+    content.event.invitation = [];
+    const messages = messagesFor(content);
+    expect(messages).toContainEqual(expect.stringContaining('Feature tags must be'));
+    expect(messages).toContainEqual(expect.stringContaining('need a title and detail'));
+    expect(messages).toContainEqual(expect.stringContaining('Invitation paragraphs'));
+  });
+
   it('flags unknown FAQ tokens', () => {
     const content = cloneContent();
     content.faqs[0]?.answer.push('Costs {{dj.vipPrice}}.');

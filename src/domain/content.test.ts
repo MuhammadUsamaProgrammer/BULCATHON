@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { eventContent } from '@/data/eventContent';
-import { findCompetitionBySlug, parseCategoryFilter, resolveContentTokens } from './content';
+import {
+  findCompetitionBySlug,
+  getPrizeSplit,
+  getVisibleCompetitions,
+  parseCategoryFilter,
+  resolveContentTokens,
+} from './content';
 import { formatPKR } from './money';
 
 describe('formatPKR', () => {
@@ -54,5 +60,15 @@ describe('parseCategoryFilter', () => {
     expect(parseCategoryFilter('gaming')).toBe('gaming');
     expect(parseCategoryFilter('unknown')).toBe('all');
     expect(parseCategoryFilter(null)).toBe('all');
+  });
+});
+
+describe('getPrizeSplit', () => {
+  it('splits the Rs 88,000 pool into winner and runner-up awards', () => {
+    expect(getPrizeSplit(getVisibleCompetitions(eventContent))).toEqual({
+      winners: 55_000,
+      runnersUp: 33_000,
+      total: 88_000,
+    });
   });
 });

@@ -4,9 +4,15 @@ import { describe, expect, it } from 'vitest';
 import { competitionIn, contentWith, servicesWith } from '@/tests/contentFixtures';
 import { renderApp } from '@/tests/renderApp';
 
+/** One element per competition, across the division groups. */
 async function results() {
-  const list = await screen.findByRole('list', { name: 'Competition results' });
-  return within(list).getAllByRole('listitem');
+  const region = await screen.findByRole('region', { name: 'Competition results' });
+  return Array.from(region.querySelectorAll<HTMLElement>('[data-competition-id]'));
+}
+
+/** A card's competition name: its first heading. */
+function titleOf(item: HTMLElement) {
+  return within(item).getAllByRole('heading')[0]?.textContent;
 }
 
 function filterButton(name: RegExp) {
@@ -31,7 +37,7 @@ describe('Competitions page', () => {
 
     const items = await results();
     expect(items).toHaveLength(expected);
-    const titles = items.map((item) => within(item).getByRole('heading').textContent);
+    const titles = items.map(titleOf);
     expect(new Set(titles).size).toBe(titles.length);
     expect(button).toHaveAttribute('aria-pressed', 'true');
     expect(button).toHaveFocus();
@@ -75,9 +81,7 @@ describe('Competitions page', () => {
     await user.type(search, 'owasp');
     const items = await results();
     expect(items).toHaveLength(1);
-    expect(within(items[0] as HTMLElement).getByRole('heading')).toHaveTextContent(
-      'Capture the Flag',
-    );
+    expect(titleOf(items[0] as HTMLElement)).toBe('Capture the Flag');
 
     await user.clear(search);
     await user.type(search, 'quidditch');
@@ -120,5 +124,20 @@ describe('Competitions page', () => {
     expect(within(chess).getByText('Registration closed')).toBeInTheDocument();
     expect(await within(ctf).findByText('Registration closed')).toBeInTheDocument();
     expect(within(ctf).queryByText(/sold out|seats/i)).not.toBeInTheDocument();
+  });
+
+  it('groups every competition by division and features Launchpad Live and MUN (F07, F08)', async () => {
+    renderApp('/competitions');
+    await results();
+    const region = screen.getByRole('region', { name: 'Competition results' });
+    const divisions = within(region)
+      .getAllByRole('heading', { level: 2 })
+      .map((heading) => heading.textContent?.replace(/\d+$/, ''));
+    expect(divisions).toEqual(['Tech', 'Creative', 'Startup', 'Debate', 'Gaming']);
+    for (const name of [/^Launchpad Live/, /^One Day MUN Committee$/]) {
+      const card = screen.getByRole('heading', { level: 3, name }).closest('article');
+      expect(card).toHaveTextContent('Featured');
+      expect(card).toHaveTextContent('Rs 8,000');
+    }
   });
 });

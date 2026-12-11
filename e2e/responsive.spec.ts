@@ -22,7 +22,9 @@ const ROUTES = [
   ...SLUGS.map((slug) => `/competitions/${slug}`),
   '/sessions',
   '/dj-night',
-  '/societies',
+  '/organizers',
+  '/fees-prizes',
+  '/rules',
   '/faq',
   '/register',
   '/admin/login',
@@ -30,6 +32,7 @@ const ROUTES = [
 ];
 const SCREENSHOT_ROUTES = new Set([
   '/',
+  '/dj-night',
   '/competitions',
   '/competitions/launchpad-live',
   '/register',

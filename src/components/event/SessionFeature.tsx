@@ -3,7 +3,6 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { Session, Society } from '@/domain/types';
 import { cn } from '@/lib/cn';
-import { SPEAKERS_TBA } from './SessionCard';
 
 export type SessionFeatureTone = 'ink' | 'amber';
 
@@ -110,9 +109,11 @@ export function SessionFeature({
       >
         {session.summary}
       </p>
-      <p className={cn('mt-3 text-sm font-medium', onAmber ? 'text-brand-ink' : 'text-ink')}>
-        {session.speakersConfirmed ? `${session.speakers.length} speakers confirmed` : SPEAKERS_TBA}
-      </p>
+      {session.speakersConfirmed && session.speakers.length > 0 && (
+        <p className={cn('mt-3 text-sm font-medium', onAmber ? 'text-brand-ink' : 'text-ink')}>
+          {session.speakers.length} speakers confirmed
+        </p>
+      )}
       <div className="mt-auto pt-7">
         <Link
           to={`/sessions#${session.slug}`}

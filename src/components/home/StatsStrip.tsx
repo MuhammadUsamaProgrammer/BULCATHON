@@ -17,7 +17,7 @@ export function StatsStrip({ content }: { content: EventContent }) {
   ];
 
   return (
-    <section aria-label="Event highlights" className="pt-14 sm:pt-16 lg:pt-28">
+    <section aria-label="Event highlights" className="pt-14 sm:pt-16 lg:pt-20">
       <Container>
         <dl className="grid grid-cols-3 border-y border-border lg:grid-cols-[1.7fr_1fr_1fr_1fr]">
           <div className="col-span-3 flex flex-col-reverse border-b border-border py-7 lg:col-span-1 lg:border-r lg:border-b-0 lg:py-9 lg:pr-8">

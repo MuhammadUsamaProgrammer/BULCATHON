@@ -53,7 +53,7 @@ function FormatRow({
     <li className={cn('@container relative py-5 first:pt-0 last:pb-0', wide && 'lg:py-0')}>
       <div className="grid gap-x-6 gap-y-3 @lg:grid-cols-[minmax(0,1fr)_auto]">
         <div className="flex min-w-0 gap-3.5">
-          {society && <SocietyLogo society={society} size="sm" className="mt-0.5" />}
+          {society && <SocietyLogo society={society} size="md" className="size-12" />}
           <div className="min-w-0">
             <h4 className="text-[1.1875rem] leading-snug font-bold tracking-[-0.015em] text-ink">
               <Link

@@ -30,7 +30,7 @@ export function OrganizersStrip({ content }: { content: EventContent }) {
             </h2>
           </div>
           <Link
-            to="/societies"
+            to="/organizers"
             className="inline-flex min-h-11 items-center gap-2 font-semibold text-link hover:text-ink"
           >
             Meet the organizers
@@ -42,7 +42,7 @@ export function OrganizersStrip({ content }: { content: EventContent }) {
           {organizer && (
             <div className="flex flex-col justify-between gap-8 rounded-[var(--radius-feature)] on-ink p-6 sm:p-8">
               <div className="flex items-center gap-5">
-                <SocietyLogo society={organizer} size="xl" />
+                <SocietyLogo society={organizer} size="2xl" />
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-brand-cyan">Organizer</p>
                   <h3 className="mt-1 text-[1.375rem] leading-tight font-bold tracking-[-0.02em] text-white">
@@ -65,7 +65,7 @@ export function OrganizersStrip({ content }: { content: EventContent }) {
             <ul className="mt-5 grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 lg:grid-cols-5">
               {coOrganizers.map((society) => (
                 <li key={society.id} className="flex flex-col items-center text-center">
-                  <SocietyLogo society={society} size="lg" className="sm:size-20" />
+                  <SocietyLogo society={society} size="xl" />
                   <span className="mt-3 text-sm leading-snug font-semibold text-ink">
                     {society.name}
                   </span>

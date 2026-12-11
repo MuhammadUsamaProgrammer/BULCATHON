@@ -94,6 +94,17 @@ export function getPrizePoolTotal(competitions: Competition[]): AmountPKR {
   );
 }
 
+/** Cash prize pool split into winner and runner-up awards. */
+export function getPrizeSplit(competitions: Competition[]): {
+  winners: AmountPKR;
+  runnersUp: AmountPKR;
+  total: AmountPKR;
+} {
+  const winners = competitions.reduce((sum, c) => sum + (c.prizes.winner.amount ?? 0), 0);
+  const runnersUp = competitions.reduce((sum, c) => sum + (c.prizes.runnerUp.amount ?? 0), 0);
+  return { winners, runnersUp, total: winners + runnersUp };
+}
+
 export interface EventStats {
   competitionCount: number;
   divisionCount: number;

@@ -39,9 +39,9 @@ export function Hero({ content, now }: { content: EventContent; now?: Date }) {
   );
 
   return (
-    <section aria-labelledby="hero-heading" className="relative isolate on-ink">
-      <Container className="grid gap-12 pt-10 pb-14 sm:pt-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-14 lg:pt-12 lg:pb-0 xl:gap-20">
-        <div className="lg:pb-8">
+    <section aria-labelledby="hero-heading" className="relative isolate overflow-hidden on-ink">
+      <Container className="grid gap-10 pt-10 pb-12 sm:pt-14 sm:pb-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-14 lg:pt-12 lg:pb-16 xl:gap-20">
+        <div>
           <p className="animate-rise text-[0.9375rem] font-medium text-ink-secondary">
             {organizer ? `${organizer.shortName} presents the ` : 'The '}
             {event.editionLabel.toLowerCase()}

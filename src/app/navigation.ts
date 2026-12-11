@@ -6,10 +6,18 @@ export interface NavItem {
 /** Primary public navigation, shared by header and footer. */
 export const PRIMARY_NAV: NavItem[] = [
   { label: 'Competitions', to: '/competitions' },
+  { label: 'DJ Night', to: '/dj-night' },
   { label: 'Sessions', to: '/sessions' },
-  { label: 'Societies', to: '/societies' },
+  { label: 'Organizers', to: '/organizers' },
+  { label: 'Fees & Prizes', to: '/fees-prizes' },
+  { label: 'Rules', to: '/rules' },
   { label: 'FAQ & Contact', to: '/faq' },
 ];
+
+/** Canonical organizers page; `/societies` redirects here. */
+export const ORGANIZERS_PATH = '/organizers';
+export const RULES_PATH = '/rules';
+export const FEES_PATH = '/fees-prizes';
 
 export const REGISTER_PATH = '/register';
 

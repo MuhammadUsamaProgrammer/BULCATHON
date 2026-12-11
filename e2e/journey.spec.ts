@@ -23,7 +23,7 @@ test('participant registers for CTF and an organizer approves the payment', asyn
     .getByRole('button', { name: /^Tech/ })
     .click();
   await expect(
-    page.getByRole('list', { name: 'Competition results' }).getByRole('listitem'),
+    page.getByRole('region', { name: 'Competition results' }).locator('[data-competition-id]'),
   ).toHaveCount(4);
 
   // Detail page (no public seat count, F06) → preselected registration.

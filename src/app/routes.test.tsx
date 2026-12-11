@@ -10,7 +10,10 @@ describe('application routes', () => {
     ['/competitions', /^Competitions$/],
     ['/competitions/ctf', /^Capture the Flag$/],
     ['/sessions', /^Sessions$/],
-    ['/societies', /^Societies$/],
+    ['/organizers', /^Organizers$/],
+    ['/dj-night', /^DJ Night$/],
+    ['/fees-prizes', /^Fees & Prizes$/],
+    ['/rules', /^Rules$/],
     ['/register', /^Register$/],
     ['/faq', /^FAQ & Contact$/],
   ])('renders %s with a single page heading inside the public shell', async (path, heading) => {

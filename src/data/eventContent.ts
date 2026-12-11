@@ -541,10 +541,13 @@ const competitions: Competition[] = [
     },
     featured: {
       headline: 'Pitch a startup that solves a real-world problem.',
-      points: [
-        'Solo or teams of up to 4, from BULC and other universities.',
-        "A pitch followed by judges' Q&A; a prototype or working-model demo may be included.",
-        'At registration: a short startup description and a pitch deck. Prototype links or product visuals are welcome.',
+      tags: ["Pitch and judges' Q&A", 'Pitch deck at registration', 'Prototype demo welcome'],
+      // Short labels for the winning-team opportunity above; its full text,
+      // context and conditions stay on the competition page and the card.
+      highlights: [
+        { title: 'Mentorship', detail: 'From Musa Aamir, Co-founder of RIZQ' },
+        { title: 'Social business model', detail: 'Refine the idea into a practical model' },
+        { title: 'Yunus Centre and 3 Zero Club', detail: 'Guidance towards the network' },
       ],
     },
     extraFields: [
@@ -638,11 +641,9 @@ const competitions: Competition[] = [
     },
     featured: {
       headline: 'Argue a crisis as it unfolds.',
-      points: [
-        'A single Crisis Committee with individual delegate registrations, open to students of all universities.',
-        'A Dais moderates proceedings; a Crisis Directorate introduces developments through the day.',
-        'Agenda and allotments are revealed on social media and emailed to registered delegates before the event day.',
-      ],
+      tags: ['Crisis Committee', 'Dais and Crisis Directorate', 'Allotments shared before the day'],
+      // Awards are drawn from the prize configuration.
+      highlights: [],
     },
     extraFields: [
       {
@@ -900,8 +901,11 @@ export const eventContent: EventContent = {
       'BULCATHON 2026 is the first edition of a one-day inter-university festival of tech, ideas, debate and gaming at Bahria University Lahore Campus. Organized by GDGoC BULC with five co-organizing societies, it brings 11 competitions and 2 open sessions under one roof, and closes with a DJ Night.',
     // Reviewer overrides (F03, F06): the standalone "every university is
     // welcome" line is removed and "register your seat" reads "register".
-    invitation:
-      'GDGoC BULC, together with TEDx Bahria University, OWASP BULC, RIZQ BULC, the Debating Society and Canva Student Community BULC, invites you to the first-ever BULCATHON at Bahria University Lahore Campus on 16 December 2026. Code against the clock, hunt flags, pitch a startup, argue a crisis at MUN, or take the gaming crown. Hear from professors and TEDx speakers between rounds. Then stay for the DJ Night that closes the day. Pick your format, register, and come ready to Think. Build. Lead.',
+    invitation: [
+      'GDGoC BULC, together with TEDx Bahria University, OWASP BULC, RIZQ BULC, the Debating Society and Canva Student Community BULC, invites you to the first-ever BULCATHON at Bahria University Lahore Campus on 16 December 2026.',
+      'Code against the clock, hunt flags, pitch a startup, argue a crisis at MUN, or take the gaming crown. Hear from professors and TEDx speakers between rounds. Then stay for the DJ Night that closes the day.',
+      'Pick your format, register, and come ready to Think. Build. Lead.',
+    ],
     date: {
       proposedDate: '2026-12-16',
       confirmed: true,
@@ -1148,6 +1152,7 @@ export const eventContent: EventContent = {
         'Yes for outsiders with any paid registration and for all MUN delegates. BULC students in other competitions can add it for {{dj.bulcAddOn}}.',
         'A DJ Night ticket on its own (no competition) costs {{dj.standalone.bulc}} for BULC students and {{dj.standalone.outsider}} for outsiders.',
       ],
+      link: { label: 'About DJ Night', to: '/dj-night' },
     },
     {
       id: 'free-sessions',
@@ -1166,6 +1171,7 @@ export const eventContent: EventContent = {
       id: 'rule-updates',
       question: 'Where will rule updates be posted?',
       answer: ['On this website, and shared with registered participants.'],
+      link: { label: 'Read the general rules', to: '/rules' },
     },
     {
       id: 'payment-verification',

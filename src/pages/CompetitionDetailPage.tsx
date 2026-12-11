@@ -1,5 +1,6 @@
-import { ChevronRight, Gift, Trophy, Users } from 'lucide-react';
+import { ArrowRight, ChevronRight, Gift, Trophy, Users } from 'lucide-react';
 import { Link, useParams } from 'react-router';
+import { RULES_PATH } from '@/app/navigation';
 import { CATEGORY_TONES } from '@/components/event/categories';
 import { CompetitionRegisterCta } from '@/components/event/CompetitionRegisterCta';
 import { ContentSectionView } from '@/components/event/ContentSectionView';
@@ -108,7 +109,7 @@ export function CompetitionDetailPage() {
               <span>
                 {competition.societyCredit === 'powered' ? 'Powered by' : 'Organized by'}{' '}
                 <Link
-                  to="/societies"
+                  to="/organizers"
                   className="font-semibold text-fg underline decoration-line-strong underline-offset-4 hover:text-cyan"
                 >
                   {society.name}
@@ -189,6 +190,38 @@ export function CompetitionDetailPage() {
               </ul>
             </section>
           )}
+
+          <section
+            aria-labelledby="section-general-rules"
+            className="rounded-[var(--radius-card)] border border-border bg-surface-muted p-6"
+          >
+            <h2 id="section-general-rules" className="text-xl font-bold text-ink">
+              General rules also apply
+            </h2>
+            <p className="mt-2 text-ink-secondary">
+              Eligibility, integrity, conduct and the other event-wide rules apply to every
+              competition. Where this competition&apos;s own rules differ, its own rules apply.
+            </p>
+            <ul className="mt-3 flex flex-wrap gap-x-5">
+              {content.generalRules.slice(0, 4).map((rule) => (
+                <li key={rule.id}>
+                  <Link
+                    to={`${RULES_PATH}#${rule.id}`}
+                    className="inline-flex min-h-11 items-center text-sm font-semibold text-link hover:text-ink"
+                  >
+                    {rule.title}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <Link
+              to={RULES_PATH}
+              className="mt-1 inline-flex min-h-11 items-center gap-2 font-semibold text-ink hover:text-link"
+            >
+              Read all general rules
+              <ArrowRight aria-hidden className="size-4" />
+            </Link>
+          </section>
         </div>
 
         <aside aria-labelledby="key-facts-heading" className="lg:sticky lg:top-24 lg:self-start">
