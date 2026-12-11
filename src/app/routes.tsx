@@ -92,6 +92,12 @@ export const routes: RouteObject[] = [
         }),
       },
       {
+        path: 'coupons',
+        lazy: async () => ({
+          Component: (await import('@/pages/admin/AdminCouponsPage')).AdminCouponsPage,
+        }),
+      },
+      {
         path: 'settings',
         lazy: async () => ({
           Component: (await import('@/pages/admin/AdminSettingsPage')).AdminSettingsPage,

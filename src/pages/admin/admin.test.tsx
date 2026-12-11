@@ -76,7 +76,7 @@ describe('admin demo', () => {
     const id = await submitCtf(services);
     renderApp('/admin', services);
 
-    const search = await screen.findByLabelText('Search ID, name, email or phone');
+    const search = await screen.findByLabelText('Search ID, name, email, phone or code');
     await user.type(search, 'gate.tester');
     const table = await screen.findByRole('table', { name: /Registrations, page 1/ });
     const row = within(table).getByRole('link', { name: id }).closest('tr') as HTMLElement;
@@ -147,7 +147,7 @@ describe('admin demo', () => {
     await user.selectOptions(screen.getByLabelText('Status'), 'all');
     await user.selectOptions(screen.getByLabelText('Competition'), 'ctf');
     expect(await screen.findByText('2 registrations found.')).toBeInTheDocument();
-    await user.type(screen.getByLabelText('Search ID, name, email or phone'), 'nobody-here');
+    await user.type(screen.getByLabelText('Search ID, name, email, phone or code'), 'nobody-here');
     expect(await screen.findByText('No registrations match')).toBeInTheDocument();
   });
 
@@ -231,5 +231,110 @@ describe('admin demo', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Registration not found' }),
     ).toBeInTheDocument();
+  });
+});
+
+describe('admin discount codes', () => {
+  it('creates a code with a plain-language preview', SLOW, async () => {
+    const user = userEvent.setup();
+    const services = await signedInServices();
+    renderApp('/admin/coupons', services);
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Discount codes' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('No discount codes yet')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'New code' }));
+    expect(screen.getByRole('heading', { level: 2, name: 'New discount code' })).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'Create code' }));
+    expect(await screen.findByText('Some coupon details need attention.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Code')).toHaveFocus();
+
+    await user.type(screen.getByLabelText('Code'), 'volunteer-10');
+    await user.click(screen.getByRole('radio', { name: 'Percentage' }));
+    await user.type(screen.getByLabelText('Percentage off'), '10');
+    await user.selectOptions(screen.getByLabelText('Discounts'), 'competition');
+    await user.click(screen.getByRole('radio', { name: 'Selected formats only' }));
+    await user.click(screen.getByRole('checkbox', { name: 'CTF' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Other universities' }));
+    await user.type(screen.getByLabelText(/Usage limit/), '5');
+    expect(
+      screen.getByText('10% off the competition fee for BULC students on CTF; up to 5 uses.'),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Create code' }));
+
+    expect(await screen.findByText('Created VOLUNTEER-10.')).toBeInTheDocument();
+    const table = screen.getByRole('table', { name: 'Discount codes' });
+    const row = within(table)
+      .getByRole('rowheader', { name: /VOLUNTEER-10/ })
+      .closest('tr');
+    expect(within(row as HTMLElement).getByText('Active')).toBeInTheDocument();
+    expect(within(row as HTMLElement).getByText('0 of 5')).toBeInTheDocument();
+    expect(services.store.getState().coupons[0]).toMatchObject({
+      code: 'VOLUNTEER-10',
+      formats: ['ctf'],
+      tiers: ['bulc'],
+      components: 'competition',
+    });
+  });
+
+  it('confirms before disabling, and archives instead of deleting', SLOW, async () => {
+    const user = userEvent.setup();
+    const services = await signedInServices();
+    services.demo?.applyScenario('demo-coupons');
+    renderApp('/admin/coupons', services);
+
+    await user.click(await screen.findByRole('button', { name: 'Disable DEMO-10OFF' }));
+    let dialog = await screen.findByRole('dialog', { name: 'Disable DEMO-10OFF?' });
+    expect(dialog).toHaveAccessibleDescription(/already used it keep their discount/);
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(services.store.getState().coupons.find((c) => c.code === 'DEMO-10OFF')?.enabled).toBe(
+      true,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Disable DEMO-10OFF' }));
+    dialog = await screen.findByRole('dialog', { name: 'Disable DEMO-10OFF?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Disable code' }));
+    expect(await screen.findByText('DEMO-10OFF is disabled.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Enable DEMO-10OFF' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Archive DEMO-10OFF' }));
+    dialog = await screen.findByRole('dialog', { name: 'Archive DEMO-10OFF?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Archive code' }));
+    expect(await screen.findByText('DEMO-10OFF is archived.')).toBeInTheDocument();
+    expect(screen.queryByRole('rowheader', { name: /DEMO-10OFF/ })).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Status'), 'archived');
+    expect(await screen.findByRole('rowheader', { name: /DEMO-10OFF/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit DEMO-10OFF' })).not.toBeInTheDocument();
+    expect(services.store.getState().coupons).toHaveLength(6);
+  });
+
+  it('shows the audit history when editing', SLOW, async () => {
+    const user = userEvent.setup();
+    const services = await signedInServices();
+    services.demo?.applyScenario('demo-coupons');
+    renderApp('/admin/coupons', services);
+    await user.click(await screen.findByRole('button', { name: 'Edit DEMO-FIXED100' }));
+    expect(screen.getByLabelText('Code')).toBeDisabled();
+    expect(screen.getByText(/Created by Demo organizer/)).toBeInTheDocument();
+    const value = screen.getByLabelText('Amount off (Rs)');
+    await user.clear(value);
+    await user.type(value, '150');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText(/Saved DEMO-FIXED100/)).toBeInTheDocument();
+    expect(services.store.getState().coupons.find((c) => c.code === 'DEMO-FIXED100')).toMatchObject(
+      { value: 150, history: [{ action: 'created' }, { action: 'edited' }] },
+    );
+  });
+
+  it('filters registrations by DJ Night ticket', SLOW, async () => {
+    const user = userEvent.setup();
+    const services = await signedInServices();
+    renderApp('/admin', services);
+    await screen.findByRole('table', { name: /Registrations, page 1/ });
+    const holders = DEMO_REGISTRATIONS.filter((r) => r.socialEntitlement !== 'none').length;
+    await user.selectOptions(screen.getByLabelText('DJ Night ticket'), 'with');
+    expect(await screen.findByText(`${holders} registrations found.`)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'DJ Night guest list (CSV)' })).toBeInTheDocument();
   });
 });

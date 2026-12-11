@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DEMO_REGISTRATIONS } from '@/data/demoFixtures';
 import { DEFAULT_QUERY } from '@/domain/admin/registrations';
+import { type CouponInput, emptyCouponInput } from '@/domain/registration/coupons';
 import { quoteRegistration } from '@/domain/registration/fees';
 import { buildRegistrationRequest, emptyDraft } from '@/domain/registration/request';
 import { participant } from '@/tests/registrationFactory';
@@ -194,3 +195,163 @@ describe('mock admin service', () => {
     expect(services.auth.getSession()).toMatchObject({ isDemo: true });
   });
 });
+
+describe('mock admin coupons', () => {
+  const input = (overrides: Partial<CouponInput> = {}): CouponInput => ({
+    ...emptyCouponInput(),
+    code: 'team-20',
+    type: 'percentage',
+    value: 20,
+    note: '  Synthetic test code  ',
+    ...overrides,
+  });
+
+  it('requires an organizer session', async () => {
+    await services.auth.signOut();
+    for (const result of [
+      await services.admin.listCoupons(),
+      await services.admin.saveCoupon(input(), null),
+      await services.admin.setCouponEnabled('TEAM-20', false),
+      await services.admin.archiveCoupon('TEAM-20'),
+    ]) {
+      expect(result).toMatchObject({ ok: false, error: { code: 'unauthorized' } });
+    }
+  });
+
+  it('starts empty, then creates a normalized code with an audit entry', async () => {
+    expect(await services.admin.listCoupons()).toEqual({ ok: true, data: [] });
+    const created = await services.admin.saveCoupon(input(), null);
+    expect(created).toMatchObject({
+      ok: true,
+      data: { status: 'active', uses: 0, coupon: { code: 'TEAM-20', note: 'Synthetic test code' } },
+    });
+    const [coupon] = services.store.getState().coupons;
+    expect(coupon?.history).toEqual([
+      expect.objectContaining({ action: 'created', actor: 'Demo organizer' }),
+    ]);
+    // Participants can now apply it.
+    expect(
+      await services.registration.previewCoupon({
+        mode: 'competition',
+        affiliation: 'bulc',
+        competitionId: 'ctf',
+        socialAddOn: false,
+        couponCode: 'team-20',
+      }),
+    ).toMatchObject({ ok: true, data: { total: 240 } });
+  });
+
+  it('rejects duplicates, invalid values and code changes', async () => {
+    await services.admin.saveCoupon(input(), null);
+    expect(await services.admin.saveCoupon(input(), null)).toMatchObject({
+      ok: false,
+      error: { code: 'validation', fieldErrors: { code: expect.stringMatching(/already/) } },
+    });
+    expect(await services.admin.saveCoupon(input({ code: 'X', value: 150 }), null)).toMatchObject({
+      ok: false,
+      error: { fieldErrors: { code: expect.any(String), value: expect.any(String) } },
+    });
+    expect(await services.admin.saveCoupon(input({ code: 'OTHER-1' }), 'TEAM-20')).toMatchObject({
+      ok: false,
+      error: { fieldErrors: { code: expect.stringMatching(/cannot be changed/) } },
+    });
+    expect(await services.admin.saveCoupon(input(), 'MISSING')).toMatchObject({
+      ok: false,
+      error: { code: 'not_found' },
+    });
+  });
+
+  it('edits keep the creation time and never rewrite saved registrations', async () => {
+    await services.admin.saveCoupon(input({ type: 'fixed', value: 100 }), null);
+    const before = services.store.getState().coupons[0];
+    await submitCtfWithCode(services, 'TEAM-20', 200);
+    const edited = await services.admin.saveCoupon(input({ type: 'fixed', value: 50 }), 'TEAM-20');
+    expect(edited).toMatchObject({ ok: true, data: { uses: 1, coupon: { value: 50 } } });
+    const after = services.store.getState().coupons[0];
+    expect(after?.createdAt).toBe(before?.createdAt);
+    expect(after?.history.map((change) => change.action)).toEqual(['created', 'edited']);
+    const saved = services.store
+      .getState()
+      .registrations.find((r) => r.quote.discount?.code === 'TEAM-20');
+    expect(saved?.quote).toMatchObject({ total: 200, discount: { discount: 100 } });
+  });
+
+  it('refuses a usage limit below current uses', async () => {
+    await services.admin.saveCoupon(input({ type: 'fixed', value: 100 }), null);
+    await submitCtfWithCode(services, 'TEAM-20', 200);
+    expect(
+      await services.admin.saveCoupon(
+        input({ type: 'fixed', value: 100, maxRedemptions: 0 }),
+        'TEAM-20',
+      ),
+    ).toMatchObject({ ok: false, error: { fieldErrors: { maxRedemptions: expect.any(String) } } });
+    services.store.setState((state) => ({
+      ...state,
+      coupons: state.coupons.map((coupon) => ({ ...coupon, maxRedemptions: null })),
+    }));
+    const result = await services.admin.saveCoupon(
+      input({ type: 'fixed', value: 100, maxRedemptions: 1 }),
+      'TEAM-20',
+    );
+    expect(result).toMatchObject({ ok: true, data: { status: 'exhausted' } });
+  });
+
+  it('disables, re-enables and archives with history; archived codes are frozen', async () => {
+    await services.admin.saveCoupon(input(), null);
+    expect(await services.admin.setCouponEnabled('TEAM-20', false)).toMatchObject({
+      ok: true,
+      data: { status: 'disabled' },
+    });
+    await services.admin.setCouponEnabled('TEAM-20', true);
+    expect(await services.admin.archiveCoupon('TEAM-20')).toMatchObject({
+      ok: true,
+      data: { status: 'archived', coupon: { enabled: false, archived: true } },
+    });
+    expect(services.store.getState().coupons[0]?.history.map((c) => c.action)).toEqual([
+      'created',
+      'disabled',
+      'enabled',
+      'archived',
+    ]);
+    // Kept, not deleted, and no longer editable.
+    expect(services.store.getState().coupons).toHaveLength(1);
+    expect(await services.admin.setCouponEnabled('TEAM-20', true)).toMatchObject({
+      ok: false,
+      error: { code: 'conflict' },
+    });
+    expect(await services.admin.saveCoupon(input(), 'TEAM-20')).toMatchObject({
+      ok: false,
+      error: { code: 'conflict' },
+    });
+  });
+
+  it('exports the DJ Night guest list', async () => {
+    const result = await services.admin.exportRegistrations('dj-night');
+    if (!result.ok) throw new Error(result.error.message);
+    expect(result.data.fileName).toMatch(/dj-night-guests/);
+    expect(result.data.rowCount).toBe(
+      DEMO_REGISTRATIONS.filter((r) => r.socialEntitlement !== 'none').length,
+    );
+    expect(result.data.csv).not.toMatch(/cnic/i);
+  });
+});
+
+async function submitCtfWithCode(services: MockServices, code: string, total: number) {
+  const { content } = services.store.getState();
+  const request = buildRegistrationRequest(
+    content,
+    {
+      ...emptyDraft(),
+      mode: 'competition',
+      affiliation: 'bulc',
+      competitionId: 'ctf',
+      couponCode: code,
+      participant: participant({ email: 'coupon.user@example.com', phone: '0333 1112223' }),
+      sender: { accountHolder: 'Demo Holder', provider: 'Demo Bank', accountLast4: '7777' },
+    },
+    { screenshot, pitchDeck: null, productVisuals: [] },
+    { total, configVersion: content.registration.configVersion },
+  );
+  const result = await services.registration.submitRegistration(request, crypto.randomUUID());
+  if (!result.ok) throw new Error(result.error.message);
+}

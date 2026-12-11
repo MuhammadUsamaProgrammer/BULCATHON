@@ -4,11 +4,15 @@ import { DEMO_COUPONS } from '@/data/demoCoupons';
 import type { Affiliation, CompetitionId } from '../types';
 import {
   applyDiscount,
+  couponStatus,
   couponUses,
+  describeCoupon,
   discountAmount,
   evaluateCoupon,
+  filterCoupons,
   normalizeCouponCode,
   quoteWithCoupon,
+  summarizeCoupon,
   validateCoupon,
   type Coupon,
   type CouponContext,
@@ -34,6 +38,7 @@ function coupon(overrides: Partial<Coupon> = {}): Coupon {
     note: '',
     createdAt: '2026-12-11T00:00:00Z',
     updatedAt: '2026-12-11T00:00:00Z',
+    history: [],
     ...overrides,
   };
 }
@@ -300,5 +305,66 @@ describe('synthetic demo coupons', () => {
       const others = DEMO_COUPONS.filter((other) => other !== item);
       expect(validateCoupon(item, others, formats)).toEqual({});
     }
+  });
+});
+
+describe('organizer views', () => {
+  it('derives a status; archived and disabled take precedence', () => {
+    expect(couponStatus(coupon(), NOW, 0)).toBe('active');
+    expect(couponStatus(coupon({ archived: true, enabled: false }), NOW, 0)).toBe('archived');
+    expect(couponStatus(coupon({ enabled: false, endsAt: '2026-01-01T00:00:00Z' }), NOW, 0)).toBe(
+      'disabled',
+    );
+    expect(couponStatus(coupon({ endsAt: '2026-12-01T00:00:00Z' }), NOW, 0)).toBe('expired');
+    expect(couponStatus(coupon({ startsAt: '2026-12-20T00:00:00Z' }), NOW, 0)).toBe('scheduled');
+    expect(couponStatus(coupon({ maxRedemptions: 1 }), NOW, 1)).toBe('exhausted');
+  });
+
+  it('summarizes uses, confirmed uses and discount given', () => {
+    const used = discounted(bulcWithAddOn(), coupon());
+    const summary = summarizeCoupon(
+      coupon(),
+      [
+        { status: 'pending_verification', quote: used },
+        { status: 'confirmed', quote: used },
+        { status: 'rejected', quote: used },
+      ],
+      NOW,
+    );
+    expect(summary).toMatchObject({ uses: 2, confirmedUses: 1, discountGiven: 200 });
+  });
+
+  it('filters by status and searches code and note, hiding archived by default', () => {
+    const summaries = [
+      summarizeCoupon(coupon({ code: 'ALPHA', note: 'For volunteers' }), [], NOW),
+      summarizeCoupon(coupon({ code: 'BRAVO', enabled: false }), [], NOW),
+      summarizeCoupon(coupon({ code: 'OLD', archived: true }), [], NOW),
+    ];
+    const codes = (query: Parameters<typeof filterCoupons>[1]) =>
+      filterCoupons(summaries, query).map((summary) => summary.coupon.code);
+    expect(codes({ search: '', status: 'current' })).toEqual(['ALPHA', 'BRAVO']);
+    expect(codes({ search: '', status: 'all' })).toHaveLength(3);
+    expect(codes({ search: '', status: 'disabled' })).toEqual(['BRAVO']);
+    expect(codes({ search: 'volunteer', status: 'all' })).toEqual(['ALPHA']);
+  });
+
+  it('describes a coupon in one sentence', () => {
+    const name = (format: string) => (format === 'ctf' ? 'CTF' : format);
+    expect(
+      describeCoupon(
+        coupon({
+          type: 'percentage',
+          value: 10,
+          components: 'competition',
+          formats: ['ctf'],
+          tiers: ['bulc'],
+          maxRedemptions: 20,
+        }),
+        name,
+      ),
+    ).toBe('10% off the competition fee for BULC students on CTF; up to 20 uses.');
+    expect(describeCoupon(coupon(), name)).toBe(
+      'Rs 100 off the competition fee and DJ Night ticket for everyone on any format; no usage limit.',
+    );
   });
 });

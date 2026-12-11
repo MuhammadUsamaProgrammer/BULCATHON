@@ -1,14 +1,18 @@
-import { exportFileName, exportRegistrationsCsv } from '@/domain/admin/export';
-import {
-  countByStatus,
-  matchesCompetitionFilter,
-  queryRegistrations,
-} from '@/domain/admin/registrations';
+import { exportFileName, exportRegistrationsCsv, matchesExportScope } from '@/domain/admin/export';
+import { countByStatus, queryRegistrations } from '@/domain/admin/registrations';
 import {
   applySettingsUpdate,
   settingsFromContent,
   validateSettingsUpdate,
 } from '@/domain/admin/settings';
+import {
+  type Coupon,
+  type CouponAction,
+  type CouponFormat,
+  normalizeCouponCode,
+  summarizeCoupon,
+  validateCoupon,
+} from '@/domain/registration/coupons';
 import { canTransition } from '@/domain/registration/status';
 import type { EmailEvent, RegistrationRecord } from '@/domain/registration/types';
 import { REGISTRATION_STATUS_LABELS } from '@/domain/registration/types';
@@ -164,18 +168,24 @@ export function createMockAdminService(store: DemoStore): AdminService {
       const denied = requireSession<never>();
       if (denied) return denied;
       const state = store.getState();
-      const competition =
-        scope === 'all' || scope === 'social'
-          ? null
-          : (state.content.competitions.find((candidate) => candidate.id === scope) ?? null);
-      if (scope !== 'all' && scope !== 'social' && !competition) {
+      const crossCutting = scope === 'all' || scope === 'social' || scope === 'dj-night';
+      const competition = crossCutting
+        ? null
+        : (state.content.competitions.find((candidate) => candidate.id === scope) ?? null);
+      if (!crossCutting && !competition) {
         return fail('not_found', 'Competition not found.');
       }
       const rows = state.registrations
-        .filter((record) => matchesCompetitionFilter(record, scope))
+        .filter((record) => matchesExportScope(record, scope))
         .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+      const fileScope =
+        scope === 'social'
+          ? 'dj-night-tickets-only'
+          : scope === 'dj-night'
+            ? 'dj-night-guests'
+            : scope;
       return ok({
-        fileName: exportFileName(scope === 'social' ? 'social-tickets' : scope, store.now()),
+        fileName: exportFileName(fileScope, store.now()),
         csv: exportRegistrationsCsv(rows, competition),
         rowCount: rows.length,
       });
@@ -205,6 +215,112 @@ export function createMockAdminService(store: DemoStore): AdminService {
       return ok(settingsFromContent(store.getState().content));
     },
 
+    async listCoupons() {
+      const denied = requireSession<never>();
+      if (denied) return denied;
+      const state = store.getState();
+      const now = store.now();
+      return ok(state.coupons.map((coupon) => summarizeCoupon(coupon, state.registrations, now)));
+    },
+
+    async saveCoupon(input, existingCode) {
+      const denied = requireSession<never>();
+      if (denied) return denied;
+      const state = store.getState();
+      const now = store.now();
+      const code = normalizeCouponCode(input.code) ?? input.code.trim().toUpperCase();
+      const existing =
+        existingCode === null ? null : state.coupons.find((coupon) => coupon.code === existingCode);
+      if (existingCode !== null && !existing) return fail('not_found', 'Coupon not found.');
+      if (existing?.archived) {
+        return fail('conflict', 'Archived coupons cannot be edited.');
+      }
+      if (existing && code !== existing.code) {
+        return fail('validation', 'The code cannot be changed after the coupon is created.', {
+          fieldErrors: { code: 'The code cannot be changed. Archive it and create a new one.' },
+        });
+      }
+      const at = now.toISOString();
+      const actor = state.adminSession?.displayName ?? 'Organizer';
+      const candidate: Coupon = {
+        ...input,
+        code,
+        note: input.note.trim(),
+        archived: false,
+        createdAt: existing?.createdAt ?? at,
+        updatedAt: at,
+        history: [
+          ...(existing?.history ?? []),
+          { action: existing ? 'edited' : 'created', at, actor },
+        ],
+      };
+      const formats: CouponFormat[] = [
+        ...state.content.competitions.map((competition) => competition.id),
+        'dj-only',
+      ];
+      const errors = validateCoupon(
+        candidate,
+        state.coupons.filter((coupon) => coupon.code !== existing?.code),
+        formats,
+      );
+      const summary = summarizeCoupon(candidate, state.registrations, now);
+      if (
+        !errors.maxRedemptions &&
+        candidate.maxRedemptions !== null &&
+        candidate.maxRedemptions < summary.uses
+      ) {
+        errors.maxRedemptions = `${summary.uses} registrations already use this code; the limit cannot be lower.`;
+      }
+      if (Object.keys(errors).length > 0) {
+        return fail('validation', 'Some coupon details need attention.', { fieldErrors: errors });
+      }
+      store.setState((current) => ({
+        ...current,
+        coupons: existing
+          ? current.coupons.map((coupon) => (coupon.code === existing.code ? candidate : coupon))
+          : [...current.coupons, candidate],
+      }));
+      return ok(summary);
+    },
+
+    async setCouponEnabled(code, enabled) {
+      return changeCoupon(code, enabled ? 'enabled' : 'disabled', (coupon) => ({
+        ...coupon,
+        enabled,
+      }));
+    },
+
+    async archiveCoupon(code) {
+      return changeCoupon(code, 'archived', (coupon) => ({
+        ...coupon,
+        enabled: false,
+        archived: true,
+      }));
+    },
+
     subscribe: (listener) => store.subscribe(listener),
   };
+
+  function changeCoupon(code: string, action: CouponAction, change: (coupon: Coupon) => Coupon) {
+    const denied = requireSession<never>();
+    if (denied) return Promise.resolve(denied);
+    const state = store.getState();
+    const coupon = state.coupons.find((candidate) => candidate.code === code);
+    if (!coupon) return Promise.resolve(fail('not_found', 'Coupon not found.'));
+    if (coupon.archived) {
+      return Promise.resolve(fail('conflict', 'This coupon is archived and can no longer change.'));
+    }
+    const at = store.now().toISOString();
+    const actor = state.adminSession?.displayName ?? 'Organizer';
+    const updated: Coupon = {
+      ...change(coupon),
+      updatedAt: at,
+      history: [...coupon.history, { action, at, actor }],
+    };
+    store.setState((current) => ({
+      ...current,
+      coupons: current.coupons.map((candidate) => (candidate.code === code ? updated : candidate)),
+    }));
+    return Promise.resolve(ok(summarizeCoupon(updated, state.registrations, store.now())));
+  }
 }

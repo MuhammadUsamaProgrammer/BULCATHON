@@ -53,7 +53,7 @@ test('participant registers for CTF and an organizer approves the payment', asyn
   await page.getByRole('link', { name: 'Open the organizer demo' }).click();
   await page.getByRole('button', { name: 'Continue as demo organizer' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
-  await page.getByLabel('Search ID, name, email or phone').fill(id);
+  await page.getByLabel('Search ID, name, email, phone or code').fill(id);
   await page.getByRole('link', { name: id }).click();
   await expect(page.getByRole('heading', { level: 1, name: id })).toBeVisible();
   await page.getByRole('button', { name: 'Approve payment' }).click();
@@ -66,7 +66,7 @@ test('participant registers for CTF and an organizer approves the payment', asyn
 
   // Status updates; capacity stays internal.
   await page.getByRole('link', { name: 'Back to dashboard' }).click();
-  await page.getByLabel('Search ID, name, email or phone').fill(id);
+  await page.getByLabel('Search ID, name, email, phone or code').fill(id);
   await expect(
     page.getByRole('row', { name: new RegExp(id) }).getByText('Confirmed'),
   ).toBeVisible();

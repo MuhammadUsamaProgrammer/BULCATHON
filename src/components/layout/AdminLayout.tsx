@@ -1,4 +1,4 @@
-import { ArrowLeft, LayoutDashboard, LogOut, Settings } from 'lucide-react';
+import { ArrowLeft, LayoutDashboard, LogOut, Settings, TicketPercent } from 'lucide-react';
 import { Link, Navigate, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -11,6 +11,7 @@ import { Wordmark } from './Wordmark';
 
 const ADMIN_NAV = [
   { label: 'Dashboard', to: '/admin', icon: LayoutDashboard, end: true },
+  { label: 'Discount codes', to: '/admin/coupons', icon: TicketPercent, end: false },
   { label: 'Settings', to: '/admin/settings', icon: Settings, end: false },
 ];
 
@@ -67,7 +68,7 @@ export function AdminLayout() {
         </Container>
         <Container>
           <nav aria-label="Admin">
-            <ul className="-mb-px flex gap-1">
+            <ul className="-mb-px flex gap-1 overflow-x-auto">
               {ADMIN_NAV.map(({ label, to, icon: Icon, end }) => (
                 <li key={to}>
                   <NavLink
@@ -75,7 +76,7 @@ export function AdminLayout() {
                     end={end}
                     className={({ isActive }) =>
                       cn(
-                        'inline-flex min-h-11 items-center gap-2 border-b-2 px-3 text-sm font-medium transition-colors',
+                        'inline-flex min-h-11 items-center gap-2 border-b-2 px-3 text-sm font-medium whitespace-nowrap transition-colors',
                         isActive
                           ? 'border-cyan text-fg'
                           : 'border-transparent text-fg-muted hover:text-fg',

@@ -5,11 +5,14 @@ import type { CompetitionId } from '../types';
 export type CompetitionFilter = CompetitionId | 'social' | 'all';
 export type StatusFilter = RegistrationStatusValue | 'all';
 export type RegistrationSort = 'newest' | 'oldest' | 'name' | 'amount';
+/** Whether the registration includes or buys a DJ Night ticket. */
+export type DjTicketFilter = 'all' | 'with' | 'without';
 
 export interface RegistrationQuery {
   search: string;
   competition: CompetitionFilter;
   status: StatusFilter;
+  djTicket: DjTicketFilter;
   sort: RegistrationSort;
   page: number;
   pageSize: number;
@@ -19,6 +22,7 @@ export const DEFAULT_QUERY: RegistrationQuery = {
   search: '',
   competition: 'all',
   status: 'all',
+  djTicket: 'all',
   sort: 'newest',
   page: 1,
   pageSize: 10,
@@ -33,7 +37,10 @@ export interface RegistrationPage {
 
 const digits = (value: string) => value.replace(/\D/g, '');
 
-/** Matches ID, name, email or phone (ignoring formatting) of the registrant and team. */
+/**
+ * Matches ID, discount code, name, email or phone (ignoring formatting) of the
+ * registrant and team.
+ */
 export function matchesRegistrationSearch(record: RegistrationRecord, search: string): boolean {
   const needle = search.trim().toLowerCase();
   if (!needle) return true;
@@ -51,6 +58,7 @@ export function matchesRegistrationSearch(record: RegistrationRecord, search: st
     })),
   ];
   if (record.id.toLowerCase().includes(needle)) return true;
+  if (record.quote.discount?.code.toLowerCase() === needle) return true;
   if (record.team?.teamName.toLowerCase().includes(needle)) return true;
   return people.some(
     (person) =>
@@ -69,6 +77,11 @@ export function matchesCompetitionFilter(
   return record.competitionId === filter;
 }
 
+export function matchesDjTicketFilter(record: RegistrationRecord, filter: DjTicketFilter): boolean {
+  if (filter === 'all') return true;
+  return (record.socialEntitlement !== 'none') === (filter === 'with');
+}
+
 /** Filters, sorts and paginates registrations for the admin list. */
 export function queryRegistrations(
   records: RegistrationRecord[],
@@ -78,6 +91,7 @@ export function queryRegistrations(
     (record) =>
       matchesCompetitionFilter(record, query.competition) &&
       (query.status === 'all' || record.status === query.status) &&
+      matchesDjTicketFilter(record, query.djTicket) &&
       matchesRegistrationSearch(record, query.search),
   );
   const sorted = [...filtered].sort((a, b) => {

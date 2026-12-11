@@ -4,7 +4,13 @@ import { eventContent } from '@/data/eventContent';
 import { record } from '@/tests/registrationFactory';
 import type { Competition, CompetitionId } from '../types';
 import { UTF8_BOM } from './csv';
-import { exportColumns, exportRegistrationsCsv, formatPktTimestamp } from './export';
+import {
+  exportColumns,
+  exportRegistrationsCsv,
+  formatPktTimestamp,
+  holdsDjTicket,
+  matchesExportScope,
+} from './export';
 import { countByStatus, DEFAULT_QUERY, queryRegistrations } from './registrations';
 import {
   applySettingsUpdate,
@@ -164,5 +170,89 @@ describe('settings', () => {
     expect(chess?.registrationOpen).toBe(false);
     expect(chess?.capacity.cap).toBe(32);
     expect(eventContent.registration.configVersion).toBe(1);
+  });
+});
+
+describe('DJ Night and discount views', () => {
+  const withTicket = DEMO_REGISTRATIONS.filter((r) => r.socialEntitlement !== 'none');
+
+  it('filters by DJ Night ticket', () => {
+    expect(withTicket.length).toBeGreaterThan(0);
+    const has = queryRegistrations(DEMO_REGISTRATIONS, {
+      ...DEFAULT_QUERY,
+      djTicket: 'with',
+      pageSize: 50,
+    });
+    expect(has.total).toBe(withTicket.length);
+    expect(has.items.every((r) => r.socialEntitlement !== 'none')).toBe(true);
+    const none = queryRegistrations(DEMO_REGISTRATIONS, { ...DEFAULT_QUERY, djTicket: 'without' });
+    expect(none.total).toBe(DEMO_REGISTRATIONS.length - withTicket.length);
+  });
+
+  it('scopes exports: DJ-only tickets, every DJ Night guest, or a competition', () => {
+    const count = (scope: Parameters<typeof matchesExportScope>[1]) =>
+      DEMO_REGISTRATIONS.filter((r) => matchesExportScope(r, scope)).length;
+    expect(count('dj-night')).toBe(withTicket.length);
+    expect(count('social')).toBe(DEMO_REGISTRATIONS.filter((r) => r.mode === 'social_only').length);
+    expect(count('all')).toBe(DEMO_REGISTRATIONS.length);
+    expect(DEMO_REGISTRATIONS.filter(holdsDjTicket)).toEqual(withTicket);
+  });
+
+  const discounted = record({
+    competitionId: 'ctf',
+    quote: {
+      ...record().quote,
+      lines: [
+        { kind: 'entry', label: 'CTF', amount: 300 },
+        { kind: 'discount', label: 'Discount code DEMO-10OFF (10%)', amount: -30 },
+      ],
+      total: 270,
+      discount: {
+        code: 'DEMO-10OFF',
+        type: 'percentage',
+        value: 10,
+        components: 'both',
+        eligibleSubtotal: 300,
+        subtotal: 300,
+        discount: 30,
+      },
+    },
+  });
+
+  it('finds registrations by the exact discount code', () => {
+    const records = [discounted, record({ competitionId: 'ctf' })];
+    expect(queryRegistrations(records, { ...DEFAULT_QUERY, search: 'demo-10off' }).items).toEqual([
+      discounted,
+    ]);
+  });
+
+  it('exports the subtotal, discount code and discount next to the amount', () => {
+    const headers = exportColumns(null).map((c) => c.header);
+    expect(headers).toEqual(
+      expect.arrayContaining([
+        'Registration type',
+        'Subtotal (PKR)',
+        'Discount code',
+        'Discount (PKR)',
+        'Amount (PKR)',
+      ]),
+    );
+    const csv = exportRegistrationsCsv([discounted], competition('ctf'));
+    const [header, row] = csv.slice(UTF8_BOM.length).split('\r\n');
+    const cells = Object.fromEntries(
+      (header ?? '').split(',').map((name, index) => [name, row?.split(',')[index]]),
+    );
+    expect(cells).toMatchObject({
+      'Subtotal (PKR)': '300',
+      'Discount code': 'DEMO-10OFF',
+      'Discount (PKR)': '30',
+      'Amount (PKR)': '270',
+    });
+    for (const name of Object.keys(cells)) expect(name).not.toMatch(/cnic/i);
+  });
+
+  it('keeps legacy records without a discount exportable', () => {
+    const csv = exportRegistrationsCsv(DEMO_REGISTRATIONS, null);
+    expect(csv.trim().split('\r\n')).toHaveLength(DEMO_REGISTRATIONS.length + 1);
   });
 });

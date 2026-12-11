@@ -10,10 +10,11 @@ import { Dialog } from '@/components/ui/Dialog';
 import { ErrorState, LoadingState } from '@/components/ui/feedback';
 import { TextAreaField } from '@/components/ui/form';
 import { Notice } from '@/components/ui/Notice';
-import { formatPktTimestamp } from '@/domain/admin/export';
+import { DJ_TICKET_LABELS, formatPktTimestamp } from '@/domain/admin/export';
 import { AFFILIATION_LABELS } from '@/domain/feeDisplay';
 import { formatPKR } from '@/domain/money';
 import { maskCnic } from '@/domain/registration/cnic';
+import { describeCouponValue } from '@/domain/registration/coupons';
 import { describeSender, maskAccountLast4 } from '@/domain/registration/sender';
 import { REGISTRATION_STATUS_LABELS } from '@/domain/registration/types';
 import { useAdminQuery } from '@/hooks/useAdminQuery';
@@ -187,6 +188,7 @@ export function AdminRegistrationPage() {
               label="Registration"
               value={record.mode === 'social_only' ? 'DJ Night ticket only' : 'Competition entry'}
             />
+            <Field label="DJ Night ticket" value={DJ_TICKET_LABELS[record.socialEntitlement]} />
             {p.university && <Field label="University" value={p.university} />}
             {p.department && <Field label="Department / program" value={p.department} />}
             {p.semester && <Field label="Semester" value={p.semester} />}
@@ -339,9 +341,21 @@ export function AdminRegistrationPage() {
           ) : (
             <p className="text-fg">Total: {formatPKR(record.quote.total)}</p>
           )}
+          {record.quote.discount && (
+            <dl className="mt-3 grid gap-4 sm:grid-cols-2">
+              <Field
+                label="Discount code"
+                value={<span className="font-mono">{record.quote.discount.code}</span>}
+              />
+              <Field
+                label="Terms when applied"
+                value={`${describeCouponValue(record.quote.discount)} off ${formatPKR(record.quote.discount.eligibleSubtotal)} eligible; ${formatPKR(record.quote.discount.discount)} discount`}
+              />
+            </dl>
+          )}
           <p className="mt-2 text-xs text-fg-subtle">
-            Recorded at submission (config version {record.quote.configVersion}); later fee edits do
-            not change it.
+            Recorded at submission (config version {record.quote.configVersion}); later fee or
+            coupon edits do not change it.
           </p>
           {record.quote.requiresPolicyApproval && (
             <Notice tone="warning" className="mt-3" title="Depends on an unconfirmed policy">
@@ -435,7 +449,7 @@ export function AdminRegistrationPage() {
           value={reason}
           onValueChange={setReason}
           error={reasonError}
-          hint="For example: transaction ID not found in the account statement."
+          hint="For example: no payment from this sender account in the statement."
         />
       </Dialog>
     </div>

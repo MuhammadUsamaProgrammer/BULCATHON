@@ -1,4 +1,5 @@
 import type { Affiliation, AmountPKR, CompetitionId } from '../types';
+import { AFFILIATION_LABELS } from '../feeDisplay';
 import { formatPKR } from '../money';
 import type { Quote, QuoteLine, RegistrationMode } from './types';
 
@@ -42,6 +43,16 @@ export interface Coupon {
   note: string;
   createdAt: string;
   updatedAt: string;
+  /** Who changed the coupon and when, oldest first. */
+  history: CouponChange[];
+}
+
+export type CouponAction = 'created' | 'edited' | 'enabled' | 'disabled' | 'archived';
+
+export interface CouponChange {
+  action: CouponAction;
+  at: string;
+  actor: string;
 }
 
 /** The coupon terms recorded on a registration's fee snapshot. */
@@ -264,4 +275,132 @@ export function quoteWithCoupon(
     uses: couponUses(code, context.registrations),
   });
   return evaluation.ok ? { ok: true, quote: applyDiscount(base, evaluation.discount) } : evaluation;
+}
+
+// ---------------------------------------------------------------------------
+// Organizer views
+
+/** What organizers see for a coupon right now. Archived and disabled win. */
+export type CouponStatus =
+  'active' | 'scheduled' | 'expired' | 'exhausted' | 'disabled' | 'archived';
+
+export const COUPON_STATUS_LABELS: Record<CouponStatus, string> = {
+  active: 'Active',
+  scheduled: 'Scheduled',
+  expired: 'Expired',
+  exhausted: 'Limit reached',
+  disabled: 'Disabled',
+  archived: 'Archived',
+};
+
+export function couponStatus(coupon: Coupon, now: Date, uses: number): CouponStatus {
+  if (coupon.archived) return 'archived';
+  if (!coupon.enabled) return 'disabled';
+  const time = now.getTime();
+  if (coupon.endsAt && time >= Date.parse(coupon.endsAt)) return 'expired';
+  if (coupon.startsAt && time < Date.parse(coupon.startsAt)) return 'scheduled';
+  if (coupon.maxRedemptions !== null && uses >= coupon.maxRedemptions) return 'exhausted';
+  return 'active';
+}
+
+export interface CouponSummary {
+  coupon: Coupon;
+  /** Pending and confirmed registrations using the code. */
+  uses: number;
+  confirmedUses: number;
+  /** Total discount given on those registrations, in PKR. */
+  discountGiven: AmountPKR;
+  status: CouponStatus;
+}
+
+export function summarizeCoupon(
+  coupon: Coupon,
+  registrations: { status: string; quote: Quote }[],
+  now: Date,
+): CouponSummary {
+  const active = registrations.filter(
+    (record) => record.status !== 'rejected' && record.quote.discount?.code === coupon.code,
+  );
+  const uses = active.length;
+  return {
+    coupon,
+    uses,
+    confirmedUses: active.filter((record) => record.status === 'confirmed').length,
+    discountGiven: active.reduce((sum, record) => sum + (record.quote.discount?.discount ?? 0), 0),
+    status: couponStatus(coupon, now, uses),
+  };
+}
+
+export type CouponStatusFilter = CouponStatus | 'all' | 'current';
+
+/** Search by code or note; `current` hides archived codes. Newest first. */
+export function filterCoupons(
+  summaries: CouponSummary[],
+  query: { search: string; status: CouponStatusFilter },
+): CouponSummary[] {
+  const needle = query.search.trim().toLowerCase();
+  return summaries
+    .filter(({ coupon, status }) => {
+      if (query.status === 'current' && status === 'archived') return false;
+      if (query.status !== 'all' && query.status !== 'current' && status !== query.status) {
+        return false;
+      }
+      if (!needle) return true;
+      return (
+        coupon.code.toLowerCase().includes(needle) || coupon.note.toLowerCase().includes(needle)
+      );
+    })
+    .sort((a, b) => b.coupon.createdAt.localeCompare(a.coupon.createdAt));
+}
+
+const COMPONENT_LABELS: Record<CouponComponents, string> = {
+  both: 'the competition fee and DJ Night ticket',
+  competition: 'the competition fee',
+  dj: 'the DJ Night ticket',
+};
+
+export function describeCouponValue(coupon: Pick<Coupon, 'type' | 'value'>): string {
+  return coupon.type === 'percentage' ? `${coupon.value}%` : formatPKR(coupon.value);
+}
+
+/**
+ * One sentence an organizer can check before saving, e.g. "10% off the
+ * competition fee for BULC students on CTF or Chess; up to 20 uses."
+ */
+export function describeCoupon(
+  coupon: Pick<Coupon, 'type' | 'value' | 'components' | 'formats' | 'tiers' | 'maxRedemptions'>,
+  formatName: (format: CouponFormat) => string,
+): string {
+  const tiers =
+    coupon.tiers.length === 2
+      ? 'everyone'
+      : coupon.tiers.map((tier) => AFFILIATION_LABELS[tier]).join(', ') || 'no one';
+  const formats =
+    coupon.formats === 'all'
+      ? 'any format'
+      : coupon.formats.map(formatName).join(' or ') || 'no format';
+  const limit =
+    coupon.maxRedemptions === null
+      ? 'no usage limit'
+      : `up to ${coupon.maxRedemptions} ${coupon.maxRedemptions === 1 ? 'use' : 'uses'}`;
+  return `${describeCouponValue(coupon)} off ${COMPONENT_LABELS[coupon.components]} for ${tiers} on ${formats}; ${limit}.`;
+}
+
+/** The editable part of a coupon. */
+export type CouponInput = Omit<Coupon, 'createdAt' | 'updatedAt' | 'archived' | 'history'>;
+
+export function emptyCouponInput(): CouponInput {
+  return {
+    code: '',
+    type: 'fixed',
+    value: 0,
+    formats: 'all',
+    tiers: ['bulc', 'outsider'],
+    components: 'both',
+    startsAt: null,
+    endsAt: null,
+    maxRedemptions: null,
+    enabled: true,
+    note: '',
+  };
 }

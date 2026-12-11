@@ -16,6 +16,7 @@ const base = {
   archived: false,
   createdAt: '2026-12-11T00:00:00Z',
   updatedAt: '2026-12-11T00:00:00Z',
+  history: [{ action: 'created' as const, at: '2026-12-11T00:00:00Z', actor: 'Demo organizer' }],
 };
 
 export const DEMO_COUPONS: Coupon[] = [

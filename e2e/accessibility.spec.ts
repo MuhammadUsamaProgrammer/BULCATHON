@@ -64,6 +64,24 @@ test.describe('automated accessibility (axe, WCAG 2.1 A/AA)', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
     expect(await axeViolations(page)).toEqual([]);
   });
+
+  test('no violations on discount code management', async ({ page }) => {
+    await signInAdmin(page);
+    await page.getByRole('link', { name: 'Discount codes' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Discount codes' })).toBeVisible();
+    expect(await axeViolations(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Add synthetic DEMO- codes' }).click();
+    await expect(page.getByRole('rowheader', { name: /DEMO-10OFF/ })).toBeVisible();
+    expect(await axeViolations(page)).toEqual([]);
+    await page.getByRole('button', { name: 'New code' }).click();
+    await page.getByRole('button', { name: 'Create code' }).click();
+    await expect(page.getByText('Some coupon details need attention.')).toBeVisible();
+    expect(await axeViolations(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await page.getByRole('button', { name: 'Disable DEMO-10OFF' }).click();
+    await expect(page.getByRole('dialog', { name: 'Disable DEMO-10OFF?' })).toBeVisible();
+    expect(await axeViolations(page)).toEqual([]);
+  });
 });
 
 test.describe('keyboard and focus', () => {

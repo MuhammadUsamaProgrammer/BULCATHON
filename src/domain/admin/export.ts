@@ -4,8 +4,25 @@ import { paymentReference } from '../registration/sender';
 import { REGISTRATION_STATUS_LABELS } from '../registration/types';
 import type { Competition } from '../types';
 import { type CsvColumn, toCsv } from './csv';
+import { type CompetitionFilter, matchesDjTicketFilter } from './registrations';
 
-const SOCIAL_LABELS: Record<SocialEntitlement, string> = {
+/** A competition, DJ Night tickets only, every DJ Night ticket holder, or all. */
+export type ExportScope = CompetitionFilter | 'dj-night';
+
+/** Registrations whose fee includes or buys a DJ Night ticket. */
+export function holdsDjTicket(record: RegistrationRecord): boolean {
+  return matchesDjTicketFilter(record, 'with');
+}
+
+export function matchesExportScope(record: RegistrationRecord, scope: ExportScope): boolean {
+  if (scope === 'all') return true;
+  if (scope === 'dj-night') return holdsDjTicket(record);
+  if (scope === 'social') return record.mode === 'social_only';
+  return record.competitionId === scope;
+}
+
+/** How a registration holds a DJ Night ticket, for lists and exports. */
+export const DJ_TICKET_LABELS: Record<SocialEntitlement, string> = {
   none: 'No',
   included: 'Included',
   included_coverage_unresolved: 'Included (member coverage TBC)',
@@ -56,10 +73,13 @@ export function exportColumns(competition: Competition | null): CsvColumn<Regist
   ];
 
   if (competition === null) {
-    columns.push({
-      header: 'Competition',
-      value: (r) => r.competitionId ?? 'DJ Night ticket only',
-    });
+    columns.push(
+      {
+        header: 'Registration type',
+        value: (r) => (r.mode === 'social_only' ? 'DJ Night ticket only' : 'Competition entry'),
+      },
+      { header: 'Competition', value: (r) => r.competitionId ?? '' },
+    );
   }
 
   if (competition?.entry.kind === 'team') {
@@ -118,7 +138,13 @@ export function exportColumns(competition: Competition | null): CsvColumn<Regist
   }
 
   columns.push(
-    { header: 'DJ Night ticket', value: (r) => SOCIAL_LABELS[r.socialEntitlement] },
+    { header: 'DJ Night ticket', value: (r) => DJ_TICKET_LABELS[r.socialEntitlement] },
+    {
+      header: 'Subtotal (PKR)',
+      value: (r) => r.quote.discount?.subtotal ?? r.quote.total,
+    },
+    { header: 'Discount code', value: (r) => r.quote.discount?.code ?? '' },
+    { header: 'Discount (PKR)', value: (r) => r.quote.discount?.discount ?? 0 },
     { header: 'Amount (PKR)', value: (r) => r.quote.total },
     // Sender details only, with the account masked; CNICs are never exported.
     { header: 'Paid from', value: (r) => paymentReference(r.payment) },
