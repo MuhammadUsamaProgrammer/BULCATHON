@@ -138,6 +138,7 @@ export function resolveContentTokens(text: string, content: EventContent): strin
       content.payment.refundPolicy ??
       'The refund policy is being finalized and will be published here.',
     'event.venue': content.event.venue.name,
+    'event.organizer': getOrganizer(content)?.name ?? 'the organizing societies',
   };
   return text.replace(/\{\{\s*([\w.]+)\s*\}\}/g, (match, key: string) => tokens[key] ?? match);
 }

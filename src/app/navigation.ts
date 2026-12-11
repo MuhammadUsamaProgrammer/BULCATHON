@@ -21,6 +21,15 @@ export const FEES_PATH = '/fees-prizes';
 
 export const REGISTER_PATH = '/register';
 
+/** Legal pages, linked from the footer on every public page. */
+export const PRIVACY_PATH = '/privacy';
+export const TERMS_PATH = '/terms';
+
+export const LEGAL_NAV: NavItem[] = [
+  { label: 'Privacy Policy', to: PRIVACY_PATH },
+  { label: 'Terms & Conditions', to: TERMS_PATH },
+];
+
 /** Canonical DJ Night page (the event social). */
 export const DJ_NIGHT_PATH = '/dj-night';
 

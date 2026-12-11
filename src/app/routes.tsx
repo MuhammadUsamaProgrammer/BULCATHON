@@ -58,6 +58,19 @@ export const routes: RouteObject[] = [
             }),
           },
           { path: 'faq', element: <FAQContactPage /> },
+          {
+            // Legal pages are split out; they are long and rarely visited.
+            path: 'privacy',
+            lazy: async () => ({
+              Component: (await import('@/pages/PrivacyPolicyPage')).PrivacyPolicyPage,
+            }),
+          },
+          {
+            path: 'terms',
+            lazy: async () => ({
+              Component: (await import('@/pages/TermsPage')).TermsPage,
+            }),
+          },
           { path: '*', element: <NotFoundPage /> },
         ],
       },

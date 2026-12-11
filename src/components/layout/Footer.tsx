@@ -1,6 +1,6 @@
 import { AtSign, Mail, MapPin, MessageCircle, CalendarClock } from 'lucide-react';
 import { Link } from 'react-router';
-import { ORGANIZERS_PATH, PRIMARY_NAV, REGISTER_PATH } from '@/app/navigation';
+import { LEGAL_NAV, ORGANIZERS_PATH, PRIMARY_NAV, REGISTER_PATH } from '@/app/navigation';
 import { Tagline } from '@/components/brand/Tagline';
 import { LogoTile } from '@/components/event/SocietyLogo';
 import { ButtonLink } from '@/components/ui/Button';
@@ -143,10 +143,24 @@ export function Footer({ flush = false }: { flush?: boolean }) {
         </div>
       </Container>
       <div className="border-t border-border">
-        <Container className="flex flex-col gap-2 py-6 text-xs text-ink-muted sm:flex-row sm:items-center sm:justify-between">
+        <Container className="flex flex-col gap-3 py-6 text-xs text-ink-muted lg:flex-row lg:items-center lg:justify-between lg:gap-8">
           <p>
             {event.name} {event.edition} is organized by {organizer?.name ?? 'GDGoC BULC'}.
           </p>
+          <nav aria-label="Legal">
+            <ul className="flex flex-wrap gap-x-6">
+              {LEGAL_NAV.map((item) => (
+                <li key={item.to}>
+                  <Link
+                    to={item.to}
+                    className="inline-flex min-h-10 items-center text-sm text-ink-secondary underline-offset-4 transition-colors hover:text-ink hover:underline"
+                  >
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
           <p className="flex items-center gap-2.5">
             {event.venue.logo && <LogoTile logo={event.venue.logo} alt="" size="xs" />}
             Hosted at {event.venue.name}
