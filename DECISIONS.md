@@ -152,6 +152,11 @@ student ID upload). Q11 and Q12 continue as V5.
 | V42 | Each coupon keeps a change history (action, organizer, time). In the demo the organizer is "Demo organizer"; live mode records the authenticated organizer. | 2026-12-11 | Confirmed (spec §6) |
 | V43 | F06 applies to the public site. Seat caps and counts stay visible to organizers in the admin dashboard and settings, as the specification asks for capacity to be kept privately. | 2026-12-11 | Confirmed (spec F06) |
 | V44 | The DJ Night guest list export includes every registration whose fee includes or buys a DJ Night ticket, one row per registration with its status. Team-member coverage stays unresolved (V5). | 2026-12-11 | Proposed default |
+| V45 | U9 (owner request, 12 Dec): the Google Search Console file `public/google70049ef99562599d.html` is committed unchanged and kept after verification. Vite copies it to the site root; Vercel serves existing files before the SPA rewrite, so `vercel.json` needs no change. A `.gitattributes` rule (`-text`) keeps its bytes from being normalized. | 2026-12-12 | Confirmed (owner) |
+| V46 | The Privacy Policy (`/privacy`) and Terms & Conditions (`/terms`) are structured content (`src/data/legalContent.ts`). Anything undecided is a pending block tied to an open decision (L1–L16) and shown as "To be confirmed by the organizers". A document can only be marked approved with an effective date and no open decisions; a test enforces this. | 2026-12-12 | Confirmed (engineering) |
+| V47 | Each legal section is labelled "Applies now" (the preview: nothing stored, synthetic CNICs only, no Firebase or Drive) or "When registration opens" (the planned Firestore, Firebase Authentication, Google Drive and Vercel functions setup), so current and planned behaviour are never mixed. | 2026-12-12 | Confirmed (engineering) |
+| V48 | The footer's bottom bar links to both legal pages on every public page, which also gives the home page the privacy policy link Google OAuth branding asks for. The pages are public, code-split and keep the preview banner. | 2026-12-12 | Confirmed (engineering) |
+| V49 | Until Phase 2 is approved, browser code reads no environment variable except the build mode, no Firebase or Google API client is installed and there are no serverless functions, so the backend variables already set on Vercel cannot reach the bundle or switch anything on. A test enforces this; a build with fake values for typical variable names leaked none of them. | 2026-12-12 | Confirmed (engineering) |
 
 ### Open questions from the revision (do not invent answers)
 
@@ -168,6 +173,37 @@ student ID upload). Q11 and Q12 continue as V5.
 | V9  | Event start time, DJ Night time, speakers, contact details, refund and registration deadline.                                                                                                | Date-only display; countdown labelled as counting to event day; missing values omitted.              |
 | V10 | May non-student outsiders buy DJ-only tickets, and do they need university and semester?                                                                                                     | Proposed: DJ-only outsiders give name, email, phone and CNIC; university optional.                   |
 | V11 | Higher-resolution Bahria University mark and an official transparent OWASP BULC file.                                                                                                        | University mark shown small; OWASP cropped cleanly from the supplied file.                           |
+
+### Open legal decisions (U9 — needed before the policy is approved)
+
+The drafts on `/privacy` and `/terms` show each of these as "To be confirmed by
+the organizers". The list is kept in `src/data/legalContent.ts` (`LEGAL_DECISIONS`).
+
+| #   | Decision needed                                                                                                    | Page           |
+| --- | ------------------------------------------------------------------------------------------------------------------ | -------------- |
+| L1  | Organization formally responsible for registration data, and who maintains the policy                              | Privacy        |
+| L2  | Contact email for privacy questions and data requests                                                              | Privacy, Terms |
+| L3  | Retention periods for registration records, CNIC numbers, sender details, payment screenshots and pitch files      | Privacy        |
+| L4  | Organizer roles allowed to see CNIC numbers and payment screenshots; whether societies see only their competitions | Privacy        |
+| L5  | Whether judges or co-organizer societies receive participant details, and which                                    | Privacy        |
+| L6  | How access, correction and deletion requests are verified and answered, and what must be kept                      | Privacy        |
+| L7  | Where pitch decks and product visuals are stored in production                                                     | Privacy        |
+| L8  | How participants are told about status changes, and which email service (if any) sends them                        | Privacy, Terms |
+| L9  | Confirm one organizer-controlled Google account is used for Drive and `drive.file` is the only scope               | Privacy        |
+| L10 | Whether the last four digits of the sender account are enough to verify a payment (V3)                             | Privacy        |
+| L11 | Cancellation and refund policy, including changes to or cancellation of the event                                  | Terms          |
+| L12 | Payment account, payment deadline, late or mismatched payments, rejection and resubmission (V2, Q16)               | Terms          |
+| L13 | Registration deadline (V9)                                                                                         | Terms          |
+| L14 | Final discount code rules: 100% codes, DJ Night add-ons, code use after rejection (V4)                             | Terms          |
+| L15 | DJ Night start time, entry checks, ticket transfers and team coverage (V5, V9)                                     | Terms          |
+| L16 | Any further clauses: photography, ownership of competition work, liability                                         | Terms          |
+
+The drafts also contain commitments the organizers must be willing to make and
+Phase 2 must honour: information is not sold or used for advertising; it is
+not shared with anyone else for their own purposes; Google API data follows the
+Google API Services User Data Policy including Limited Use, and is not used to
+train AI models; payment screenshots stay private with no sharing links;
+exports exclude CNICs and screenshots; changes are posted with a new date.
 
 ## Confirmed changes to event data
 

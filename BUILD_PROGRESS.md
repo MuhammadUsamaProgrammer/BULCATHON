@@ -46,7 +46,8 @@ Phase 2 begins only after explicit owner approval of Phase 1.
 | U5         | Coupon domain, fee summary apply/remove, service adapters    | COMPLETE                     |
 | U6         | Admin coupons, revised registration review, DJ filter/export | COMPLETE                     |
 | U7         | Integration, regression, accessibility, privacy review       | COMPLETE                     |
-| U8         | Preview, changelog, organizer checklist (STOP for approval)  | COMPLETE — awaiting approval |
+| U8         | Preview, changelog, organizer checklist (STOP for approval)  | ACKNOWLEDGED                 |
+| U9         | Legal pages and Google ownership verification (STOP)         | COMPLETE — awaiting approval |
 
 #### Reviewer instruction tracker (F01–F13)
 
@@ -1157,3 +1158,73 @@ input are listed in U8.
   production build.
 - **Stop:** the revision waits for the owner's review of the preview and
   approval before any merge into `main`.
+
+### U9 — Legal pages and Google ownership verification
+
+- **Status:** COMPLETE — awaiting owner approval. Commits `3f9aa01`
+  (verification file), `02d6c0e` (pages), `46e2782` (tests); pushed;
+  CI run 48883031655 green on both jobs. Not merged into `main`; not deployed.
+- **Date:** 2026-12-12
+- **Request:** the owner acknowledged U1–U8 and asked for this checkpoint
+  before merging. Google OAuth branding verification reported that ownership of
+  `bulcathon.vercel.app` was not verified and that the FAQ is not a privacy
+  policy. The owner has set up the Phase 2 services (Firebase Spark with
+  Firestore and Email/Password Authentication, Google Drive API with an OAuth
+  client and refresh token, 12 Vercel environment variables). Phase 2 itself
+  was not started.
+
+#### U9.1 — Google ownership verification
+
+- `public/google70049ef99562599d.html` (53 bytes, no trailing newline) is
+  committed unchanged; a `.gitattributes` rule (`-text`) protects its bytes.
+- Vite copies it to `dist/` unchanged (`cmp` identical). `vite preview`
+  returns `200 text/html` with the exact bytes. Vercel serves existing files
+  before the `/(.*) → /index.html` rewrite, so no `vercel.json` change is
+  needed; a test keeps the rewrites, redirects and `cleanUrls` as they are.
+- Verification URL once `main` is deployed:
+  <https://bulcathon.vercel.app/google70049ef99562599d.html>.
+
+#### U9.2–U9.4 — Privacy Policy, Terms & Conditions, footer
+
+- `/privacy` and `/terms`: public, code-split (`legalContent` chunk 24 kB),
+  rules-page layout with numbered sections, a contents list and a ~70
+  character measure. Sections are labelled "Applies now" or "When
+  registration opens" (V47).
+- The privacy policy covers participant and contact details, enrollment
+  numbers, CNICs, sender details, payment screenshots, purposes, Firebase
+  Authentication, Firestore, Google Drive API, Vercel, the `drive.file`
+  scope, how Google data is accessed, used, stored and shared, restricted
+  access, security, retention and deletion, Limited Use and contact.
+- The terms cover registration, responsibilities, competition rules, payment
+  verification, confirmation, discount codes, DJ Night tickets, conduct,
+  cancellations and refunds. Fees come from the fee configuration.
+- Nothing is invented: 16 open decisions (L1–L16, in `DECISIONS.md`) are shown
+  as "To be confirmed by the organizers"; both documents are drafts and
+  cannot be marked approved while any remain (V46).
+- Footer bottom bar: Privacy Policy and Terms & Conditions links on every
+  public page (V48).
+
+#### U9.5 — Testing and security
+
+| Check                                                        | Result                                                        |
+| ------------------------------------------------------------ | ------------------------------------------------------------- |
+| `npm run check` (format, lint, types, tests, build)          | Pass — 31 files, 446 tests (+27)                              |
+| `npx playwright test`                                        | Pass — 57 tests (+11: verification file, legal pages, axe ×2) |
+| Verification file in `dist/` and from `vite preview`         | Identical bytes, HTTP 200                                     |
+| Build with fake values for 12 typical backend variable names | None found in `dist/`                                         |
+| Credential pattern scan of the branch diff and tracked files | None found                                                    |
+| Legal pages at 320, 390 and 1440 px                          | No horizontal overflow; screenshots checked                   |
+
+- New tests: `src/domain/legal.test.ts`, `src/data/legalContent.test.ts`,
+  `src/pages/legalPages.test.tsx`, `src/app/productionSafety.test.ts`,
+  `e2e/legal.spec.ts`; the legal routes joined the axe, responsive and release
+  route lists.
+- Production safety (V49): browser code reads only `import.meta.env.DEV`; no
+  Firebase or Google client is installed; there is no `api/` folder; the app
+  always uses the mock services and live registration is off. The demo banner
+  and demo-only registration are unchanged.
+- The index chunk warning (> 500 kB) predates U9 (586.87 kB in CI run
+  48848698211; 587.9 kB now).
+
+- **Stop:** waits for the owner's decisions on L1–L16 and approval before any
+  merge into `main` or deployment.

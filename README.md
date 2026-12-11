@@ -17,7 +17,8 @@ administration.
   and demo workflows. No backend, database, payment or email integration.
   See the [Phase 1 QA report](docs/PHASE1_QA_REPORT.md).
 - **Official revision (awaiting approval, branch `feat/official-review-dec10`):**
-  the organizers' 10 December review and updated brief. See the
+  the organizers' 10 December review and updated brief, plus the Privacy
+  Policy, Terms & Conditions and Google site verification (U9). See the
   [handoff](docs/OFFICIAL_REVISION_HANDOFF.md).
 - **Phase 2 (not started):** Firebase backend integration, once the owner
   authorizes it.
@@ -113,14 +114,17 @@ Phase 1 demo: no backend, real registration or payments.
 1. Sign in at vercel.com with GitHub and choose **Add New → Project**.
 2. Import `MuhammadUsamaProgrammer/BULCATHON`. Vercel detects Vite and uses the
    settings in `vercel.json` (install `npm ci`, build `npm run build`, output
-   `dist`). No environment variables are needed.
+   `dist`). No environment variables are needed. Backend variables added on
+   Vercel for Phase 2 are not read by the current build (a test enforces it).
 3. Deploy. Vercel builds the production branch as the main link and other pushed
    branches as previews.
 
 What `vercel.json` sets up:
 
 - Every path serves the app, so deep links such as `/competitions/ctf` work on
-  refresh and when shared.
+  refresh and when shared. Files that exist are served first, so the Google
+  Search Console file `public/google70049ef99562599d.html` is returned as-is
+  from the site root. Keep it after verification.
 - Security headers, including a Content-Security-Policy that allows only the
   site's own scripts, styles, fonts and images.
 - `X-Robots-Tag: noindex, nofollow`, so the test build stays out of search
@@ -198,3 +202,9 @@ Phase 1 uses synthetic data only. The registration and admin screens are
 clearly labelled demos: do not enter real personal or payment information.
 No data is sent to any server, selected images never leave the browser, and the
 organizer sign-in is a demo session, not authentication.
+
+The public Privacy Policy (`/privacy`) and Terms & Conditions (`/terms`) describe both this preview and the planned
+production setup. Their text lives in `src/data/legalContent.ts`. Both are
+drafts: points the organizers have not decided (L1–L16 in `DECISIONS.md`) show
+as "To be confirmed by the organizers", and a document cannot be marked
+approved while any remain.
