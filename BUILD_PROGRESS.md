@@ -40,8 +40,8 @@ Phase 2 begins only after explicit owner approval of Phase 1.
 | ---------- | ------------------------------------------------------------ | ----------- |
 | U0         | Audit, scope, conflicts and missing organizer inputs         | COMPLETE    |
 | U1         | Dec 10 content catalog, organizers, date, fees, rules        | COMPLETE    |
-| U2         | Logos, home hero/stats, Startup + MUN features, DJ banner    | IN REVIEW   |
-| U3         | DJ Night, organizers, fees, rules, sessions, FAQ; navigation | NOT STARTED |
+| U2         | Logos, home hero/stats, Startup + MUN features, DJ banner    | APPROVED    |
+| U3         | DJ Night, organizers, fees, rules, sessions, FAQ; navigation | COMPLETE    |
 | U4         | Registration intent/tier, DJ-only, CNIC, deck, sender info   | NOT STARTED |
 | U5         | Coupon domain, fee summary apply/remove, service adapters    | NOT STARTED |
 | U6         | Admin coupons, revised registration review, DJ filter/export | NOT STARTED |
@@ -52,19 +52,24 @@ Phase 2 begins only after explicit owner approval of Phase 1.
 
 | ID  | Request                                          | Checkpoint | Status      |
 | --- | ------------------------------------------------ | ---------- | ----------- |
-| F01 | Society logos                                    | U1, U2, U3 | IN PROGRESS |
-| F02 | Date 16 December                                 | U1, U2     | IN PROGRESS |
+| F01 | Society logos                                    | U1, U2, U3 | DONE        |
+| F02 | Date 16 December                                 | U1, U2     | DONE        |
 | F03 | Remove "Who: Students from all universities"     | U2         | DONE        |
 | F04 | Highlight DJ Night; separate DJ ticket purchase  | U2, U3, U4 | IN PROGRESS |
-| F05 | Cards show Rs 8,000 prize pool                   | U1, U2, U3 | IN PROGRESS |
+| F05 | Cards show Rs 8,000 prize pool                   | U1, U2, U3 | DONE        |
 | F06 | Remove public seat counts                        | U2, U3, U4 | IN PROGRESS |
-| F07 | Bigger Startup card with benefits                | U2, U3     | IN PROGRESS |
-| F08 | Bigger MUN card                                  | U2, U3     | IN PROGRESS |
-| F09 | Social links for all societies                   | U1, U3     | IN PROGRESS |
-| F10 | Separate social page (DJ Night)                  | U3         | IN PROGRESS |
+| F07 | Bigger Startup card with benefits                | U2, U3     | DONE        |
+| F08 | Bigger MUN card                                  | U2, U3     | DONE        |
+| F09 | Social links for all societies                   | U1, U3     | DONE ¹      |
+| F10 | Separate social page (DJ Night)                  | U3         | DONE        |
 | F11 | Discount coupon in registration and admin        | U5, U6     | NOT STARTED |
 | F12 | Sender account details instead of transaction ID | U4, U6     | NOT STARTED |
 | F13 | Outsiders give CNIC, not student ID              | U4, U6     | NOT STARTED |
+
+¹ Every society has a social-links slot on the Organizers and FAQ pages; the
+links themselves are still to be supplied (open question V1) and show "Social
+links coming soon" until then. F04 and F06 finish in U4 (DJ-only registration,
+wizard seats) and U6 (admin seats).
 
 ## Step log
 
@@ -765,8 +770,8 @@ DJ Night banner; then stop for visual approval.
 
 ### U2 — Logos, home highlights, featured cards and DJ Night
 
-- **Status:** IN REVIEW (pushed; waiting for the organizers' visual approval
-  before U3)
+- **Status:** APPROVED by the owner on 2026-12-11 — feature commit `0127860`,
+  progress commit `19d177a`, CI run 48756085355 green
 - **Date:** 2026-12-11
 
 #### Implemented
@@ -836,3 +841,74 @@ still enforced and released. The axe helper now waits only for finite
 animations, since the equalizer loops.
 
 **Next checkpoint:** U3, after visual approval.
+
+### U3 — DJ Night, organizers, fees, rules, sessions, FAQ and navigation
+
+- **Status:** COMPLETE — feature commit `82ba7e6`
+- **Date:** 2026-12-11
+- Includes the owner's U2 visual refinements (home hero, About and
+  Invitation, featured cards, logo prominence, DJ Night page).
+
+#### Implemented
+
+- **DJ Night page (F04, F10):** a dark evening-festival page in place of the
+  basic pricing layout. Original stage artwork (truss, five fixtures with
+  slowly sweeping beams, perspective floor, speaker stacks at the edges, sound
+  waves, equalizer) in a controlled cyan / purple / magenta range; an outlined
+  echo title; a decorative "Admit one" ticket. Prominent "Buy DJ Night Ticket"
+  and "See ticket prices" actions; three ticket cards (DJ only BULC Rs 500,
+  DJ only outsiders Rs 1,000, BULC add-on Rs 500) each with its own action; an
+  "Already included" panel (outsiders with any paid competition, MUN
+  delegates); three steps; questions; a closing call to action. All prices and
+  inclusions come from the fee configuration (`getDjTicketRules`). No
+  performers, DJ names, times or rooms. Beams and equalizer stop under reduced
+  motion. The footer sits flush under the page, removing the light gap.
+- **Organizers (F01, F09):** `/organizers` (with `/societies` redirecting)
+  shows GDGoC BULC as organizer, the five co-organizers with logos at native
+  proportions, the formats each runs (linked; sessions marked free) and a
+  social-links slot that says "Social links coming soon" until verified links
+  are supplied. Bahria University Lahore Campus is shown as host venue.
+- **Fees & Prizes:** totals (Rs 88,000; Rs 55,000 to winners, Rs 33,000 to
+  runners-up), a table by division from tablet width and stacked cards on
+  phones, per-game and per-team notes, MUN award names and certificates,
+  RIZQ mentorship, the DJ-only prices and the free sessions. Everything is
+  derived from the catalog.
+- **General Rules:** `/rules` with a contents list and numbered, anchored
+  rules; each competition page links the first rules and the full page.
+- **Sessions and FAQ & Contact:** editorial styling; speaker sections appear
+  only for confirmed speakers; contact channels say "Coming soon"; a society
+  social-links grid and links from the FAQ to DJ Night and the rules.
+- **Navigation and footer:** Competitions, DJ Night, Sessions, Organizers,
+  Fees & Prizes, Rules, FAQ & Contact; the footer lists the same pages and
+  links societies to the Organizers page.
+- **Home refinements:** the hero artwork bleeds to the viewport edge and fades
+  into the hero, with the division tiles overlapping it; About and Invitation
+  have a clear heading, a larger lead, an invitation card with a strong
+  closing line and the six society logos; the Launchpad Live and MUN cards
+  lead with a headline on the artwork, format tags, the key numbers and
+  scannable benefit / award tiles (narrow cards stack the headline below the
+  artwork); society logos are larger on the organizers strip and showcase.
+- **Competitions listing:** results are grouped by division; Launchpad Live
+  and MUN appear as featured cards.
+
+#### Verification (2026-12-11)
+
+| Check                                               | Result                                                                    |
+| --------------------------------------------------- | ------------------------------------------------------------------------- |
+| `npm run check` (format, lint, types, tests, build) | Pass — 26 files, 339 tests (322 → 339)                                    |
+| `npx playwright test`                               | Pass — 36 tests, incl. axe A/AA and overflow at 320–1440 px on new routes |
+| Local preview screenshots, 1440 / 1024 / 390 / 320  | No horizontal overflow on any page; issues found were fixed (below)       |
+
+Fixed during visual review: speaker cabinets and sound waves behind the DJ
+hero text, low-contrast text on the white ticket, the featured headline
+colliding with the artwork on phones, and step numbers below AA contrast
+(caught by axe).
+
+Tests: DJ Night ticket order, buy links, inclusion rules and no time or room
+wording; `/social` and `/societies` redirects; organizer hierarchy, links and
+social placeholders; fees and prize split; rules anchors and the link from
+competition pages; navigation order; sessions without TBA text; featured tags
+and awards; competitions grouped by division.
+
+**Next checkpoint:** U4 — registration intent and tier, DJ-only flow, CNIC for
+outsiders, pitch deck and visuals, sender account details.

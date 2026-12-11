@@ -129,6 +129,12 @@ student ID upload). Q11 and Q12 continue as V5.
 | V19 | Logos are shown on a tile of each mark's own background colour at native proportions; light tiles get a hairline ring. Society logo paths are not content-hashed, so they are cached for one hour instead of a year. | 2026-12-11 | Confirmed (engineering) |
 | V20 | A capped or closed competition shows the same neutral "Registration closed" state publicly; the reason (cap reached, manual close) is visible only to organizers. | 2026-12-11 | Confirmed (F06) |
 | V21 | Launchpad Live and MUN are featured through a `featured` field (headline and points from the brief) rather than hard-coded ids, so the home bento draws any one-competition division with a feature as a large card. | 2026-12-11 | Confirmed (engineering) |
+| V22 | `/organizers` is the canonical organizers page; `/societies` redirects to it. `/dj-night` is the DJ Night page and the old `/social` path redirects to it. The ticket purchase link keeps `/register?mode=social` until U4. | 2026-12-11 | Confirmed (F09, F10) |
+| V23 | Seven primary navigation items no longer fit beside the Register button at laptop widths, so the full desktop navigation shows from 1280 px and the menu button is used below that. | 2026-12-11 | Confirmed (engineering) |
+| V24 | Featured cards carry a short headline, up to three format tags (max 40 characters) and optional benefit tiles (title and detail). MUN awards are derived from its prize labels rather than repeated in content. | 2026-12-11 | Confirmed (engineering, F07, F08) |
+| V25 | A route can ask for a flush footer through its route `handle` (`footerFlush`); the dark DJ Night page uses it so there is no light gap above the footer. | 2026-12-11 | Confirmed (engineering) |
+| V26 | DJ Night ticket rules (included for outsiders and MUN delegates; DJ-only Rs 500 BULC / Rs 1,000 outsiders; BULC add-on Rs 500) are derived from the fee configuration in one helper (`getDjTicketRules`) shared by the home banner and the DJ Night page. | 2026-12-11 | Confirmed (engineering, F04) |
+| V27 | Session speakers and contact channels are omitted or shown as "Coming soon" until confirmed; no "speakers to be announced" placeholder is presented as content. | 2026-12-11 | Confirmed |
 
 ### Open questions from the revision (do not invent answers)
 
