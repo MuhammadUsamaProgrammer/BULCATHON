@@ -147,6 +147,11 @@ student ID upload). Q11 and Q12 continue as V5.
 | V37 | Proposed (V4): usage is derived from registrations — pending and confirmed hold a use, rejected releases it — so counts cannot drift. Applying a code only previews it; the service validates it again at submission and the fee snapshot keeps the discount terms. | 2026-12-11 | Proposed default |
 | V38 | Proposed (V4): a registration with nothing to pay cannot be submitted (`allowZeroPayable: false`) until the organizers decide how it is reviewed. | 2026-12-11 | Proposed default |
 | V39 | No coupon is active by default. Synthetic `DEMO-` codes exist only after the demo control adds them; real codes need organizer approval and are created in the admin (U6). | 2026-12-11 | Confirmed (no invented codes) |
+| V40 | A coupon's code cannot change after creation; organizers archive it and create a new one. A usage limit cannot be set below the code's current uses. | 2026-12-11 | Confirmed (engineering) |
+| V41 | Coupons are archived, never deleted. Archived codes cannot be applied, edited or re-enabled; their uses stay on the registrations. Disabling is reversible and asks for confirmation. | 2026-12-11 | Confirmed (spec §6) |
+| V42 | Each coupon keeps a change history (action, organizer, time). In the demo the organizer is "Demo organizer"; live mode records the authenticated organizer. | 2026-12-11 | Confirmed (spec §6) |
+| V43 | F06 applies to the public site. Seat caps and counts stay visible to organizers in the admin dashboard and settings, as the specification asks for capacity to be kept privately. | 2026-12-11 | Confirmed (spec F06) |
+| V44 | The DJ Night guest list export includes every registration whose fee includes or buys a DJ Night ticket, one row per registration with its status. Team-member coverage stays unresolved (V5). | 2026-12-11 | Proposed default |
 
 ### Open questions from the revision (do not invent answers)
 

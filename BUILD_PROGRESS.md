@@ -44,34 +44,33 @@ Phase 2 begins only after explicit owner approval of Phase 1.
 | U3         | DJ Night, organizers, fees, rules, sessions, FAQ; navigation | COMPLETE    |
 | U4         | Registration intent/tier, DJ-only, CNIC, deck, sender info   | COMPLETE    |
 | U5         | Coupon domain, fee summary apply/remove, service adapters    | COMPLETE    |
-| U6         | Admin coupons, revised registration review, DJ filter/export | NOT STARTED |
+| U6         | Admin coupons, revised registration review, DJ filter/export | COMPLETE    |
 | U7         | Integration, regression, accessibility, privacy review       | NOT STARTED |
 | U8         | Preview, changelog, organizer checklist (STOP for approval)  | NOT STARTED |
 
 #### Reviewer instruction tracker (F01–F13)
 
-| ID  | Request                                          | Checkpoint | Status      |
-| --- | ------------------------------------------------ | ---------- | ----------- |
-| F01 | Society logos                                    | U1, U2, U3 | DONE        |
-| F02 | Date 16 December                                 | U1, U2     | DONE        |
-| F03 | Remove "Who: Students from all universities"     | U2         | DONE        |
-| F04 | Highlight DJ Night; separate DJ ticket purchase  | U2, U3, U4 | DONE        |
-| F05 | Cards show Rs 8,000 prize pool                   | U1, U2, U3 | DONE        |
-| F06 | Remove public seat counts                        | U2, U3, U4 | IN PROGRESS |
-| F07 | Bigger Startup card with benefits                | U2, U3     | DONE        |
-| F08 | Bigger MUN card                                  | U2, U3     | DONE        |
-| F09 | Social links for all societies                   | U1, U3     | DONE ¹      |
-| F10 | Separate social page (DJ Night)                  | U3         | DONE        |
-| F11 | Discount coupon in registration and admin        | U5, U6     | IN PROGRESS |
-| F12 | Sender account details instead of transaction ID | U4, U6     | IN PROGRESS |
-| F13 | Outsiders give CNIC, not student ID              | U4, U6     | IN PROGRESS |
+| ID  | Request                                          | Checkpoint | Status |
+| --- | ------------------------------------------------ | ---------- | ------ |
+| F01 | Society logos                                    | U1, U2, U3 | DONE   |
+| F02 | Date 16 December                                 | U1, U2     | DONE   |
+| F03 | Remove "Who: Students from all universities"     | U2         | DONE   |
+| F04 | Highlight DJ Night; separate DJ ticket purchase  | U2, U3, U4 | DONE   |
+| F05 | Cards show Rs 8,000 prize pool                   | U1, U2, U3 | DONE   |
+| F06 | Remove public seat counts                        | U2, U3, U4 | DONE   |
+| F07 | Bigger Startup card with benefits                | U2, U3     | DONE   |
+| F08 | Bigger MUN card                                  | U2, U3     | DONE   |
+| F09 | Social links for all societies                   | U1, U3     | DONE ¹ |
+| F10 | Separate social page (DJ Night)                  | U3         | DONE   |
+| F11 | Discount coupon in registration and admin        | U5, U6     | DONE   |
+| F12 | Sender account details instead of transaction ID | U4, U6     | DONE   |
+| F13 | Outsiders give CNIC, not student ID              | U4, U6     | DONE   |
 
 ¹ Every society has a social-links slot on the Organizers and FAQ pages; the
 links themselves are still to be supplied (open question V1) and show "Social
-links coming soon" until then. F06 finishes in U6 (admin dashboard seats);
-F12 and F13 are complete in the wizard and review screen, with admin filters
-and exports finished in U6. F11 works in registration (U5); coupon
-management for organizers follows in U6.
+links coming soon" until then. F06 covers the public site only: organizers
+still see seat caps and counts in the admin, as the revision specification
+requires capacity to stay private rather than be deleted.
 
 ## Step log
 
@@ -978,7 +977,8 @@ service adapters.
 
 ### U5 — Discount coupons in registration
 
-- **Status:** COMPLETE — feature commit `f23d2bb`
+- **Status:** COMPLETE — feature commit `f23d2bb`, docs `ec5f1d5`; pushed; CI run
+  48772369550 green on both jobs
 - **Date:** 2026-12-11
 
 #### Implemented
@@ -1033,3 +1033,57 @@ applied-code message split into columns at 320 px, and the Apply button sat
 
 **Next checkpoint:** U6 — admin coupon management, revised registration
 review, DJ Night filter and exports.
+
+### U6 — Admin coupons, revised registration review, DJ Night filter and exports
+
+- **Status:** COMPLETE — feature commit `e81ffc4`
+- **Date:** 2026-12-11
+
+#### Implemented
+
+- **Discount codes page (F11):** `/admin/coupons`, in the admin navigation.
+  Lists every code with its discount in one sentence ("10% off the competition
+  fee for BULC students on CTF; up to 5 uses."), validity in PKT, uses (pending
+  and confirmed, with confirmed count and discount given) and a status (Active,
+  Scheduled, Expired, Limit reached, Disabled, Archived). Search by code or
+  note; filter by status; archived codes are hidden unless asked for.
+- **Create and edit:** code, fixed or percentage, value, which fee part,
+  formats (all, or chosen competitions and DJ-only tickets), participant
+  types, start and end (PKT), usage limit, enabled and an internal note. A
+  live "What this code does" preview, field errors with focus on the first
+  one, and validation in the service (unique code, bounds, dates, scopes).
+  The code cannot change after creation, and a usage limit cannot drop below
+  current uses. Each change is recorded (created, edited, enabled, disabled,
+  archived; who and when) and shown as the code's history.
+- **Disable and archive:** disabling asks for confirmation and explains that
+  saved registrations keep their discount; archiving replaces deletion, so
+  redeemed codes and their history stay, and archived codes are frozen.
+- **Registrations list:** a DJ Night ticket filter (has a ticket / no
+  ticket), a DJ Night column (Included, Add-on, Standalone ticket, No), the
+  discount code and amount under the fee, and search by exact discount code.
+- **Review page:** DJ Night ticket status, and the discount code with the
+  terms it was applied on next to the fee snapshot. The rejection hint now
+  refers to the sender account instead of a transaction ID.
+- **Exports:** a DJ Night guest list (everyone whose fee includes or buys a
+  ticket) beside the existing DJ-only and per-competition exports; new
+  Registration type, Subtotal, Discount code and Discount columns. CNICs,
+  screenshots and files are still never exported; records without a discount
+  export a blank code and 0. README export table and a discount code section
+  updated.
+- **Seats (F06):** capacity remains an organizer-only tool; the dashboard card
+  now says the public site shows no seat numbers.
+
+#### Verification (2026-12-11)
+
+| Check                                               | Result                                                                    |
+| --------------------------------------------------- | ------------------------------------------------------------------------- |
+| `npm run check` (format, lint, types, tests, build) | Pass — 27 files, 419 tests (399 → 419)                                    |
+| `npx playwright test`                               | Pass — 38 tests, incl. axe on the coupon list, form errors and the dialog |
+| Local admin screenshots, 1280 / 390                 | No page overflow; wide tables scroll inside their card; code cells nowrap |
+
+Fixed during review: an empty coupon form skipped the summary message and the
+code error, admin tabs could be cut off on phones (now scroll), and long codes
+broke at their hyphen.
+
+**Next checkpoint:** U7 — integration, regression, accessibility and privacy
+review.
