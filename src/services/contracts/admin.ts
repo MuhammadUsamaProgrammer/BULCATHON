@@ -76,6 +76,8 @@ export interface AdminService {
   /** Notifies when registrations, coupons or settings change. */
   /** Live mode: whether Firestore and Google Drive are reachable with the production credentials. */
   checkHealth?(): Promise<Result<HealthReport>>;
+  /** Live mode: deletes organizer test registrations and their files. */
+  deleteTestRegistrations?(): Promise<Result<{ deleted: number; filesNotDeleted: number }>>;
   /** Live mode: the payment screenshot, for authorized organizers only. */
   getPaymentScreenshot?(id: string): Promise<Result<Blob>>;
   subscribe(listener: () => void): () => void;

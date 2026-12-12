@@ -153,10 +153,13 @@ export function AdminRegistrationPage() {
     setReasonError(undefined);
     setFeedback({
       tone: 'success',
-      text:
-        result.data.status === 'confirmed'
+      text: result.data.isDemo
+        ? result.data.status === 'confirmed'
           ? 'Payment approved. The registration is confirmed and a confirmation email event was recorded (simulated).'
-          : 'Payment rejected. The seat and clash lock were released and a status email event was recorded (simulated).',
+          : 'Payment rejected. The seat and clash lock were released and a status email event was recorded (simulated).'
+        : result.data.status === 'confirmed'
+          ? 'Payment approved. The registration is confirmed. Let the participant know by email or WhatsApp.'
+          : 'Payment rejected. The seat and clash lock were released. Let the participant know the reason by email or WhatsApp.',
     });
   };
 
@@ -176,6 +179,11 @@ export function AdminRegistrationPage() {
           <h1 className="font-mono text-2xl font-bold break-all text-fg sm:text-3xl">
             {record.id}
           </h1>
+          {record.isTest && (
+            <p className="mt-1 text-sm font-semibold text-warning">
+              Test registration — delete it from the dashboard after testing.
+            </p>
+          )}
           <p className="mt-2 text-fg-muted">
             {competition?.name ?? 'DJ Night ticket only'} · submitted{' '}
             {formatPktTimestamp(record.createdAt)} PKT
@@ -430,8 +438,14 @@ export function AdminRegistrationPage() {
               </li>
             ))}
           </ol>
-          <h3 className="mt-6 text-sm font-semibold text-fg">Email events</h3>
-          {emailEvents.length === 0 ? (
+          <h3 className="mt-6 text-sm font-semibold text-fg">
+            {record.isDemo ? 'Email events' : 'Notifications'}
+          </h3>
+          {!record.isDemo ? (
+            <p className="mt-2 text-sm text-fg-subtle">
+              The website sends no messages. Contact the participant by email or WhatsApp.
+            </p>
+          ) : emailEvents.length === 0 ? (
             <p className="mt-2 text-sm text-fg-subtle">None recorded.</p>
           ) : (
             <ul className="mt-2 space-y-2">

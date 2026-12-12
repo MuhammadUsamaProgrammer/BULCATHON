@@ -14,7 +14,7 @@ export interface LiveAuthService extends AuthService {
  * checks every request against the organizer account, so a signed-in account that is not
  * the organizer account is signed out again.
  */
-export function createLiveAuthService(): LiveAuthService {
+export function createLiveAuthService(onSessionChange?: () => void): LiveAuthService {
   let session: AdminSession | null = null;
   let user: User | null = null;
   let authPromise: Promise<Auth> | null = null;
@@ -27,6 +27,7 @@ export function createLiveAuthService(): LiveAuthService {
       ? { displayName: next.email ?? 'Organizer', role: 'organizer', isDemo: false }
       : null;
     notify();
+    onSessionChange?.();
   };
 
   const loadAuth = (): Promise<Auth> => {

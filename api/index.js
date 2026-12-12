@@ -2038,13 +2038,13 @@ async function readLiveConfig(db, tx) {
 	};
 }
 /** Canonical content with the organizers' live settings applied. */
-function liveContent(config) {
+function liveContent(config, organizerTest = false) {
 	const base = config.settings ? applySettingsUpdate(eventContent, config.settings) : eventContent;
 	return {
 		...base,
 		registration: {
 			...base.registration,
-			liveRegistrationEnabled: config.liveEnabled
+			liveRegistrationEnabled: config.liveEnabled || organizerTest
 		},
 		competitions: base.competitions.map((competition) => LIVE_UNSUPPORTED_COMPETITIONS.includes(competition.id) ? {
 			...competition,
@@ -2080,9 +2080,9 @@ async function findReplay(db, idempotencyKey, fingerprint) {
 	return record.exists ? toRecord(record.data()) : null;
 }
 /** Checks without writing, so a doomed submission never uploads its screenshot. */
-async function precheckSubmission(db, request, now) {
+async function precheckSubmission(db, request, now, organizerTest = false) {
 	evaluateSubmission(request, {
-		content: liveContent(await readLiveConfig(db)),
+		content: liveContent(await readLiveConfig(db), organizerTest),
 		now,
 		...await loadState(db, request)
 	});
@@ -2116,7 +2116,7 @@ async function saveSubmission(db, request, options) {
 		const loaded = await loadState(db, request, tx);
 		const now = options.now();
 		const quote = evaluateSubmission(request, {
-			content: liveContent(config),
+			content: liveContent(config, options.organizerTest),
 			now,
 			...loaded
 		});
@@ -2124,6 +2124,7 @@ async function saveSubmission(db, request, options) {
 		while ((await tx.get(db.doc(`registrations/${id}`))).exists) id = newRegistrationId();
 		const at = now.toISOString();
 		const record = buildRecord(id, request, quote, at);
+		if (options.organizerTest) record.isTest = true;
 		tx.create(db.doc(`registrations/${id}`), {
 			...record,
 			identityKeys: keys,
@@ -2145,6 +2146,30 @@ async function saveSubmission(db, request, options) {
 			replayed: false
 		};
 	});
+}
+/**
+* Deletes every organizer test registration with its Drive screenshot,
+* transaction-ID record and idempotency records. Real registrations are
+* never touched.
+*/
+async function deleteTestRegistrations(db, deleteFile) {
+	const tests = await db.collection("registrations").where("isTest", "==", true).get();
+	let filesNotDeleted = 0;
+	for (const doc of tests.docs) {
+		const data = doc.data();
+		if (data.isTest !== true) continue;
+		if (data.screenshotFileId && !await deleteFile(data.screenshotFileId)) filesNotDeleted += 1;
+		const batch = db.batch();
+		if (data.transactionKey) batch.delete(db.doc(`transactions/${sha256(data.transactionKey)}`));
+		const idem = await db.collection("idempotency").where("registrationId", "==", doc.id).get();
+		for (const entry of idem.docs) batch.delete(entry.ref);
+		batch.delete(doc.ref);
+		await batch.commit();
+	}
+	return {
+		deleted: tests.size,
+		filesNotDeleted
+	};
 }
 async function listRegistrations(db) {
 	return (await db.collection("registrations").get()).docs.map((doc) => toRecord(doc.data())).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
@@ -2532,11 +2557,12 @@ function receipt(record, content) {
 }
 async function submit(request, ctx) {
 	await enforceRateLimit(ctx.db, ctx.config, request, "submit");
+	const organizerTest = request.headers.has("authorization") ? (await requireAdmin(request, ctx.config), true) : false;
 	const { key, request: registration, bytes, type, fingerprint } = await readSubmission(request);
 	const content = liveContent(await readLiveConfig(ctx.db));
 	const replay = await findReplay(ctx.db, key, fingerprint);
 	if (replay) return okResponse(receipt(replay, content));
-	await precheckSubmission(ctx.db, registration, ctx.now());
+	await precheckSubmission(ctx.db, registration, ctx.now(), organizerTest);
 	let fileId;
 	try {
 		const folder = await driveFolderId(ctx.config, ctx.db, "screenshots");
@@ -2550,7 +2576,8 @@ async function submit(request, ctx) {
 			idempotencyKey: key,
 			fingerprint,
 			screenshotFileId: fileId,
-			now: ctx.now
+			now: ctx.now,
+			organizerTest
 		});
 		if (result.replayed) await deleteDriveFile(ctx.config, fileId);
 		publicCache = null;
@@ -2642,6 +2669,11 @@ async function route(request, ctx) {
 			return okResponse(await verifyPayment(ctx.db, match[1], body, admin, ctx.now()));
 		}
 		if (match?.[1] && match[2] === "screenshot" && method === "GET") return screenshot(match[1], ctx);
+		if (path === "/api/admin/test-registrations" && method === "DELETE") {
+			const result = await deleteTestRegistrations(ctx.db, (fileId) => deleteDriveFile(ctx.config, fileId));
+			publicCache = null;
+			return okResponse(result);
+		}
 		if (path === "/api/admin/settings" && method === "GET") return okResponse(await readSettings(ctx.db));
 		if (path === "/api/admin/settings" && method === "PUT") {
 			const body = await request.json().catch(() => null);
@@ -2689,4 +2721,5 @@ async function handle(request) {
 const GET = handle;
 const POST = handle;
 const PUT = handle;
-export { GET, POST, PUT };
+const DELETE = handle;
+export { DELETE, GET, POST, PUT };

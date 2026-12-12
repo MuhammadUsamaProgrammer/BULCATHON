@@ -89,12 +89,30 @@ With `liveEnabled` still `false`:
    - `accepting registrations: no`
 4. Settings: change one competition's deadline, save, reload: it persists.
    Change it back.
-5. Optional: from a signed-out private window, a registration submit is
-   refused by the server ("Registration has not opened yet.").
+5. From a signed-out private window, the registration page still says
+   "Registration is currently closed."
 
-The end-to-end submission path itself (transactions, duplicates, caps,
-screenshot upload and clean-up) is covered by the emulator integration tests
-in CI, so no public test registration is needed.
+## Full test registration (registrations stay closed)
+
+Signed in as the organizer, the form accepts **your** submissions while
+`liveEnabled` is false. The server verifies your token on each one and saves
+it as a **test** registration. Nobody else can submit.
+
+1. Admin dashboard → **Open the registration form** (use this link; it keeps
+   your session). An "Organizer test mode" notice appears.
+2. Register as a BULC student for an individual competition (e.g. Chess),
+   with your own email and phone. Payment: sender name "TEST", transaction ID
+   `TEST-0001`, the amount shown, and any small JPEG or PNG. **Do not transfer
+   money.**
+3. Note the registration ID on the confirmation screen.
+4. Admin dashboard: the registration is listed with a **Test** label. Open it
+   → **View payment screenshot** → **Approve payment**. Status becomes
+   Confirmed.
+5. Optional: submit a second test and **Reject** it with a reason.
+6. Dashboard → **Delete test registrations**. It removes the test records,
+   their screenshots in Drive, and their transaction-ID and retry records, so
+   `TEST-0001` can be used again. Real registrations are never touched.
+7. Firebase console: `config/registration.liveEnabled` is still `false`.
 
 ## Emergency shutdown
 

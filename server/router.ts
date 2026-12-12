@@ -19,6 +19,7 @@ import { firestore } from './firebase';
 import { errorResponse, HttpError, httpError, json, okResponse, UNAVAILABLE_MESSAGE } from './http';
 import { enforceRateLimit } from './rateLimit';
 import {
+  deleteTestRegistrations,
   findReplay,
   listRegistrations,
   liveContent,
@@ -174,13 +175,18 @@ function receipt(
 
 async function submit(request: Request, ctx: Context): Promise<Response> {
   await enforceRateLimit(ctx.db, ctx.config, request, 'submit');
+  // A request carrying a token must be the verified organizer: it becomes a
+  // test registration, accepted even while public registration is off.
+  const organizerTest = request.headers.has('authorization')
+    ? (await requireAdmin(request, ctx.config), true)
+    : false;
   const { key, request: registration, bytes, type, fingerprint } = await readSubmission(request);
   const content = liveContent(await readLiveConfig(ctx.db));
 
   const replay = await findReplay(ctx.db, key, fingerprint);
   if (replay) return okResponse(receipt(replay, content));
 
-  await precheckSubmission(ctx.db, registration, ctx.now());
+  await precheckSubmission(ctx.db, registration, ctx.now(), organizerTest);
 
   let fileId: string;
   try {
@@ -200,6 +206,7 @@ async function submit(request: Request, ctx: Context): Promise<Response> {
       fingerprint,
       screenshotFileId: fileId,
       now: ctx.now,
+      organizerTest,
     });
     if (result.replayed) await deleteDriveFile(ctx.config, fileId);
     publicCache = null;
@@ -347,6 +354,13 @@ async function route(request: Request, ctx: Context): Promise<Response> {
     }
     if (match?.[1] && match[2] === 'screenshot' && method === 'GET')
       return screenshot(match[1], ctx);
+    if (path === '/api/admin/test-registrations' && method === 'DELETE') {
+      const result = await deleteTestRegistrations(ctx.db, (fileId) =>
+        deleteDriveFile(ctx.config, fileId),
+      );
+      publicCache = null;
+      return okResponse(result);
+    }
     if (path === '/api/admin/settings' && method === 'GET')
       return okResponse(await readSettings(ctx.db));
     if (path === '/api/admin/settings' && method === 'PUT') {

@@ -2,13 +2,17 @@ import { quoteRegistration } from '@/domain/registration/fees';
 import type { RegistrationService, SubmissionReceipt } from '../contracts/registration';
 import { fail, ok } from '../contracts/result';
 import { apiJson, apiRequest } from './api';
+import type { LiveAuthService } from './liveAuthService';
 import type { LiveContentService } from './liveContentService';
 
 /**
  * Live registration. Prices shown in the browser are previews; the server
  * prices every submission again and refuses a total that differs.
  */
-export function createLiveRegistrationService(content: LiveContentService): RegistrationService {
+export function createLiveRegistrationService(
+  content: LiveContentService,
+  auth: LiveAuthService,
+): RegistrationService {
   return {
     async quoteRegistration(input) {
       const result = quoteRegistration(await content.current(), input);
@@ -39,6 +43,8 @@ export function createLiveRegistrationService(content: LiveContentService): Regi
       const result = await apiRequest<SubmissionReceipt>('/api/registrations', {
         method: 'POST',
         body: form,
+        // The signed-in organizer's submissions are saved as test records.
+        token: auth.getSession() ? await auth.getIdToken() : null,
         timeoutMs: 60_000,
       });
       if (result.ok) content.refresh();

@@ -45,7 +45,7 @@ export function AdminLayout() {
               <Wordmark edition={content.event.edition} />
             </Link>
             <span className="text-sm text-fg-muted">Organizer console</span>
-            <Badge tone="warning">Demo · not real authentication</Badge>
+            {session.isDemo && <Badge tone="warning">Demo · not real authentication</Badge>}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm text-fg-muted">{session.displayName}</span>
@@ -69,7 +69,10 @@ export function AdminLayout() {
         <Container>
           <nav aria-label="Admin">
             <ul className="-mb-px flex gap-1 overflow-x-auto">
-              {ADMIN_NAV.map(({ label, to, icon: Icon, end }) => (
+              {ADMIN_NAV.filter(
+                // Discount codes are not available on the live site yet.
+                (item) => session.isDemo || item.to !== '/admin/coupons',
+              ).map(({ label, to, icon: Icon, end }) => (
                 <li key={to}>
                   <NavLink
                     to={to}
