@@ -152,7 +152,7 @@ describe('validateTeam', () => {
     expect(errors).toEqual({});
   });
 
-  it('still requires PUBG player names, phones and universities', () => {
+  it('still requires PUBG player names and phones, but not a university per member', () => {
     const errors = validateTeam(
       pubg,
       participant(),
@@ -161,11 +161,7 @@ describe('validateTeam', () => {
       }),
       demo,
     );
-    expect(Object.keys(errors).sort()).toEqual([
-      'team.members.0.name',
-      'team.members.0.phone',
-      'team.members.0.university',
-    ]);
+    expect(Object.keys(errors).sort()).toEqual(['team.members.0.name', 'team.members.0.phone']);
   });
 
   it('requires member email, team name and a description for Launchpad Live; startup name is optional', () => {
@@ -309,34 +305,21 @@ describe('validateExtras', () => {
 
 describe('payment evidence', () => {
   const png = { name: 'proof.png', size: 200_000, type: 'image/png' };
-  const sender = { senderName: 'Demo Holder', transactionId: 'DEMO-TXN-1234', paidAmount: '1000' };
+  const sender = { senderName: 'Demo Holder', transactionId: 'DEMO-TXN-1234' };
 
-  it('requires sender name, transaction ID, amount paid and a screenshot (D10)', () => {
+  it('requires sender name, transaction ID and a screenshot, but no amount (D10)', () => {
     expect(
-      Object.keys(
-        validatePayment({ senderName: '', transactionId: '', paidAmount: '' }, null, evidence),
-      ).sort(),
-    ).toEqual([
-      'payment.screenshot',
-      'payment.sender.paidAmount',
-      'payment.sender.senderName',
-      'payment.sender.transactionId',
-    ]);
+      Object.keys(validatePayment({ senderName: '', transactionId: '' }, null, evidence)).sort(),
+    ).toEqual(['payment.screenshot', 'payment.sender.senderName', 'payment.sender.transactionId']);
     expect(validatePayment(sender, png, evidence)).toEqual({});
   });
 
-  it('checks the transaction ID and amount formats', () => {
+  it('checks the transaction ID format', () => {
     for (const bad of ['ab', '#12345', 'x'.repeat(41)]) {
       expect(validatePayment({ ...sender, transactionId: bad }, png, evidence)).toHaveProperty(
         'payment.sender.transactionId',
       );
     }
-    for (const bad of ['0', '12.5', '-100', 'abc']) {
-      expect(validatePayment({ ...sender, paidAmount: bad }, png, evidence)).toHaveProperty(
-        'payment.sender.paidAmount',
-      );
-    }
-    expect(validatePayment({ ...sender, paidAmount: '1,000' }, png, evidence)).toEqual({});
     expect(normalizeTransactionId(' ft-2026/12 34 ')).toBe('FT20261234');
   });
 

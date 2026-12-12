@@ -3,14 +3,15 @@ import type { Firestore, Transaction } from 'firebase-admin/firestore';
 import { eventContent } from '@/data/eventContent';
 import { applySettingsUpdate, type RegistrationSettingsUpdate } from '@/domain/admin/settings';
 import { isActiveStatus } from '@/domain/registration/conflicts';
-import type { RegistrationRecord, RegistrationRequest } from '@/domain/registration/types';
+import { type Coupon, normalizeCouponCode } from '@/domain/registration/coupons';
+import type { Quote, RegistrationRecord, RegistrationRequest } from '@/domain/registration/types';
+import { couponState } from './coupons';
 import type { EventContent } from '@/domain/types';
 import { httpError } from './http';
 import {
   buildRecord,
   evaluateSubmission,
   identityKeys,
-  LIVE_UNSUPPORTED_COMPETITIONS,
   newRegistrationId,
   transactionKey,
 } from './submission';
@@ -22,6 +23,7 @@ import {
  * - `transactions/{hash}`  one per transaction ID ever submitted
  * - `locks/{hash}`         touched by every transaction for an identity or cap
  * - `idempotency/{key}`    { fingerprint, registrationId }
+ * - `coupons/{CODE}`       discount codes managed in the admin area
  */
 export interface LiveConfig {
   liveEnabled: boolean;
@@ -29,6 +31,11 @@ export interface LiveConfig {
 }
 
 export const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
+
+function couponLock(raw: string | null): string | null {
+  const code = raw ? normalizeCouponCode(raw) : null;
+  return code ? sha256(`coupon:${code}`) : null;
+}
 
 export async function readLiveConfig(db: Firestore, tx?: Transaction): Promise<LiveConfig> {
   const ref = db.doc('config/registration');
@@ -50,11 +57,6 @@ export function liveContent(config: LiveConfig, organizerTest = false): EventCon
       // registration is still switched off.
       liveRegistrationEnabled: config.liveEnabled || organizerTest,
     },
-    competitions: base.competitions.map((competition) =>
-      LIVE_UNSUPPORTED_COMPETITIONS.includes(competition.id)
-        ? { ...competition, registrationOpen: false }
-        : competition,
-    ),
   };
 }
 
@@ -80,6 +82,8 @@ interface Loaded {
   related: RegistrationRecord[];
   activeHolds: number;
   transactionUsed: boolean;
+  coupons: Coupon[];
+  couponRegistrations: { status: string; quote: Quote }[];
 }
 
 async function loadState(
@@ -107,7 +111,8 @@ async function loadState(
     `transactions/${sha256(transactionKey(request.payment.sender.transactionId))}`,
   );
   const transactionUsed = (tx ? await tx.get(txnRef) : await txnRef.get()).exists;
-  return { related, activeHolds, transactionUsed };
+  const couponData = await couponState(db, request.couponCode, tx);
+  return { related, activeHolds, transactionUsed, ...couponData };
 }
 
 /** Finds an earlier submission with the same idempotency key. */
@@ -162,6 +167,9 @@ export async function saveSubmission(
   const lockIds = [
     ...keys.map((key) => sha256(key)),
     ...(request.competitionId ? [sha256(`cap:${request.competitionId}`)] : []),
+    // Submissions using the same code run one after the other, so a usage
+    // limit cannot be exceeded by concurrent registrations.
+    ...(couponLock(request.couponCode) ? [couponLock(request.couponCode) as string] : []),
   ];
   const txnKey = transactionKey(request.payment.sender.transactionId);
 

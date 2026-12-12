@@ -45,11 +45,13 @@ export interface TeamMemberInput {
   name: string;
   email: string;
   phone: string;
+  /** Inherited from the team leader; teammates are not asked (12 Dec 2026). */
   university: string;
+  /** Inherited from the team leader; teammates are not asked (12 Dec 2026). */
   affiliation: Affiliation;
   /** PUBG Mobile only, optional. */
   inGameId: string;
-  /** Members from other universities only: 13 digits once normalized. */
+  /** Teams led by a student of another university only: 13 digits once normalized. */
   cnic: string;
 }
 
@@ -75,14 +77,19 @@ export interface PitchFiles {
 
 /**
  * Payment details (decision D10, 12 Dec 2026, replacing the F12 sender
- * account fields): sender name, transaction ID and amount paid. No bank
+ * account fields): sender name and transaction ID (the amount field was
+ * removed on 12 Dec 2026; the amount due is the server's quote). No bank
  * account number, passwords, PINs, OTPs or card numbers are collected.
  */
 export interface SenderAccountDetails {
   senderName: string;
   transactionId: string;
-  /** Whole PKR as typed; compared with the payable total during review. */
-  paidAmount: string;
+  /**
+   * Legacy only: records from before 13 Dec 2026 carry the amount the
+   * participant typed. New registrations store only the server-calculated
+   * amount due (`quote.total`); the amount received is verified by an admin.
+   */
+  paidAmount?: string;
 }
 
 export interface IndividualExtras {
@@ -118,8 +125,9 @@ export interface Quote {
   /** Policy notices that must be shown with the quote. */
   notices: string[];
   /**
-   * `true` when the quote depends on a policy organizers have not approved.
-   * Allowed in the Phase 1 demo; blocks live checkout.
+   * Legacy: `true` on older records whose quote depended on a policy the
+   * organizers had not approved. New quotes are always `false`; an open DJ
+   * Night coverage question is recorded in `socialEntitlement` and `notices`.
    */
   requiresPolicyApproval: boolean;
   /** Applied discount code, if any (absent on quotes made before coupons). */
@@ -131,8 +139,6 @@ export interface QuoteInput {
   affiliation: Affiliation;
   competitionId: CompetitionId | null;
   socialAddOn: boolean;
-  /** Affiliations of team members other than the captain. */
-  memberAffiliations?: Affiliation[];
   /** Optional discount code to preview or apply. */
   couponCode?: string | null;
 }

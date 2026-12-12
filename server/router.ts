@@ -2,7 +2,15 @@ import { createHash } from 'node:crypto';
 import type { Firestore } from 'firebase-admin/firestore';
 import { describeConflict, findRegistrationConflicts } from '@/domain/registration/conflicts';
 import { toIdentity } from '@/domain/registration/identity';
-import type { RegistrationRecord, RegistrationRequest } from '@/domain/registration/types';
+import type {
+  QuoteInput,
+  RegistrationRecord,
+  RegistrationRequest,
+} from '@/domain/registration/types';
+import { type CouponInput, quoteWithCoupon } from '@/domain/registration/coupons';
+import { quoteRegistration } from '@/domain/registration/fees';
+import { inheritLeaderClassification } from '@/domain/registration/request';
+import { couponOperation, couponState } from './coupons';
 import type { CompetitionId } from '@/domain/types';
 import type { RegistrationSettingsUpdate } from '@/domain/admin/settings';
 import type { SubmissionReceipt } from '@/services/contracts/registration';
@@ -141,9 +149,20 @@ async function readSubmission(request: Request) {
   }
   const request_: RegistrationRequest = {
     ...parsed,
+    // Team members inherit the leader's university and fee tier; values sent
+    // for them are never trusted (team university rule, 12 Dec 2026).
+    team: parsed.team
+      ? inheritLeaderClassification(parsed.team, parsed.participant, parsed.affiliation)
+      : null,
+    // The pitch deck is submitted after registration, not with it.
     pitch: null,
     payment: {
-      ...parsed.payment,
+      // Only the sender name and transaction ID are kept: the amount due is
+      // the server's own quote, never a figure sent by the browser.
+      sender: {
+        senderName: String(parsed.payment.sender.senderName ?? ''),
+        transactionId: String(parsed.payment.sender.transactionId ?? ''),
+      },
       screenshot: { name: file.name.slice(0, 120), size: bytes.length, type },
     },
   };
@@ -217,6 +236,34 @@ async function submit(request: Request, ctx: Context): Promise<Response> {
     if (!removed) console.error('orphaned screenshot could not be removed:', fileId);
     throw error;
   }
+}
+
+/** Fee preview with a discount code, priced and validated on the server. */
+async function previewCoupon(request: Request, ctx: Context): Promise<Response> {
+  await enforceRateLimit(ctx.db, ctx.config, request, 'check');
+  const body = (await request.json().catch(() => null)) as
+    (QuoteInput & { couponCode?: unknown }) | null;
+  if (!body || typeof body.couponCode !== 'string') {
+    throw httpError('validation', 'Enter a discount code.');
+  }
+  const content = liveContent(await readLiveConfig(ctx.db));
+  const base = quoteRegistration(content, {
+    mode: body.mode === 'social_only' ? 'social_only' : 'competition',
+    affiliation: body.affiliation === 'outsider' ? 'outsider' : 'bulc',
+    competitionId: body.competitionId ?? null,
+    socialAddOn: body.socialAddOn === true,
+  });
+  if (!base.ok) throw httpError('policy_unresolved', base.message);
+  const { coupons, couponRegistrations } = await couponState(ctx.db, body.couponCode);
+  const priced = quoteWithCoupon(base.quote, body.couponCode, coupons, {
+    mode: body.mode === 'social_only' ? 'social_only' : 'competition',
+    affiliation: body.affiliation === 'outsider' ? 'outsider' : 'bulc',
+    competitionId: body.competitionId ?? null,
+    now: ctx.now(),
+    registrations: couponRegistrations,
+  });
+  if (!priced.ok) throw httpError('coupon_invalid', priced.message);
+  return okResponse(priced.quote);
 }
 
 async function checkConflicts(request: Request, ctx: Context): Promise<Response> {
@@ -332,6 +379,7 @@ async function route(request: Request, ctx: Context): Promise<Response> {
   if (method === 'GET' && path === '/api/public/config') return okResponse(await publicConfig(ctx));
   if (method === 'POST' && path === '/api/registrations') return submit(request, ctx);
   if (method === 'POST' && path === '/api/registrations/check') return checkConflicts(request, ctx);
+  if (method === 'POST' && path === '/api/coupons/preview') return previewCoupon(request, ctx);
 
   if (path.startsWith('/api/admin/')) {
     const admin = await requireAdmin(request, ctx.config);
@@ -354,6 +402,34 @@ async function route(request: Request, ctx: Context): Promise<Response> {
     }
     if (match?.[1] && match[2] === 'screenshot' && method === 'GET')
       return screenshot(match[1], ctx);
+    if (path === '/api/admin/coupons' && method === 'GET') {
+      return okResponse(await couponOperation(ctx.db, admin, ctx.now(), (s) => s.listCoupons()));
+    }
+    if (path === '/api/admin/coupons' && method === 'POST') {
+      const body = (await request.json().catch(() => null)) as {
+        input?: CouponInput;
+        existingCode?: string | null;
+      } | null;
+      if (!body?.input) throw httpError('validation', 'Invalid coupon.');
+      const input = body.input;
+      return okResponse(
+        await couponOperation(ctx.db, admin, ctx.now(), (s) =>
+          s.saveCoupon(input, body.existingCode ?? null),
+        ),
+      );
+    }
+    const couponMatch = /^\/api\/admin\/coupons\/([A-Z0-9-]{3,24})\/(enabled|archive)$/.exec(path);
+    if (couponMatch?.[1] && method === 'POST') {
+      const code = couponMatch[1];
+      const body = (await request.json().catch(() => ({}))) as { enabled?: unknown };
+      return okResponse(
+        await couponOperation(ctx.db, admin, ctx.now(), (s) =>
+          couponMatch[2] === 'archive'
+            ? s.archiveCoupon(code)
+            : s.setCouponEnabled(code, body.enabled === true),
+        ),
+      );
+    }
     if (path === '/api/admin/test-registrations' && method === 'DELETE') {
       const result = await deleteTestRegistrations(ctx.db, (fileId) =>
         deleteDriveFile(ctx.config, fileId),

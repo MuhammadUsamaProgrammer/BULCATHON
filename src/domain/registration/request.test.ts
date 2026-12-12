@@ -53,7 +53,6 @@ describe('buildRegistrationRequest', () => {
     expect(request.payment.sender).toEqual({
       senderName: 'Demo Holder',
       transactionId: 'DEMO-TXN-1234',
-      paidAmount: '1000',
     });
   });
 
@@ -147,8 +146,15 @@ describe('buildRegistrationRequest', () => {
       startupName: 'Test Startup',
       prototypeLink: 'https://example.com',
     });
-    expect(pitch.team?.members[0]).toMatchObject({ inGameId: '', cnic: '0000076543211' });
-    expect(pitch.pitch).toEqual({ deck: files.pitchDeck, visuals: [visual] });
+    // Teammates inherit the BULC leader's university and tier: no CNIC kept.
+    expect(pitch.team?.members[0]).toMatchObject({
+      inGameId: '',
+      cnic: '',
+      affiliation: 'bulc',
+      university: pitch.participant.university,
+    });
+    // The pitch deck is submitted after registration.
+    expect(pitch.pitch).toBeNull();
   });
 });
 
@@ -156,16 +162,44 @@ describe('validateRegistrationRequest', () => {
   const build = (overrides: Partial<RegistrationDraft>) =>
     buildRegistrationRequest(eventContent, draft(overrides), files, ack);
 
-  it('accepts a complete Launchpad Live entry and requires its pitch deck', () => {
+  it('accepts a complete Launchpad Live entry without a pitch deck, and refuses files', () => {
     const request = build({ competitionId: 'launchpad-live', team: team(1) });
+    expect(request.pitch).toBeNull();
     expect(validateRegistrationRequest(eventContent, request)).toEqual({
       fieldErrors: {},
       problems: [],
     });
-    const withoutDeck: RegistrationRequest = { ...request, pitch: null };
-    expect(validateRegistrationRequest(eventContent, withoutDeck).fieldErrors).toHaveProperty(
-      'pitch.deck',
+    const withDeck: RegistrationRequest = {
+      ...request,
+      pitch: { deck: { name: 'deck.pdf', size: 10, type: 'application/pdf' }, visuals: [] },
+    };
+    expect(validateRegistrationRequest(eventContent, withDeck).problems).toContain(
+      'File uploads do not apply to this competition.',
     );
+  });
+
+  it('records an external leader’s teammates as external, each with their own CNIC', () => {
+    const request = build({
+      affiliation: 'outsider',
+      competitionId: 'launchpad-live',
+      participant: participant({
+        university: 'Another University',
+        department: '',
+        semester: '',
+        enrollmentNumber: '',
+        cnic: '00000-1111111-1',
+      }),
+      team: team(1, {
+        members: [
+          member(2, { affiliation: 'bulc', university: 'Ignored', cnic: '00000 7654321 1' }),
+        ],
+      }),
+    });
+    expect(request.team?.members[0]).toMatchObject({
+      affiliation: 'outsider',
+      university: 'Another University',
+      cnic: '0000076543211',
+    });
   });
 
   it('rejects a real-looking CNIC in the demo', () => {

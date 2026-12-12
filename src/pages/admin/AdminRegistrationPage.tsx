@@ -269,13 +269,15 @@ export function AdminRegistrationPage() {
                   value={<span className="font-mono">{record.payment.sender.transactionId}</span>}
                 />
                 <Field
-                  label="Amount paid"
-                  value={
-                    record.payment.sender.paidAmount
-                      ? formatPKR(Number(record.payment.sender.paidAmount))
-                      : '—'
-                  }
+                  label="Amount due (calculated by the website)"
+                  value={formatPKR(record.quote.total)}
                 />
+                {record.payment.sender.paidAmount && (
+                  <Field
+                    label="Amount typed by participant (older record)"
+                    value={formatPKR(Number(record.payment.sender.paidAmount))}
+                  />
+                )}
               </>
             ) : (
               <Field
@@ -287,7 +289,7 @@ export function AdminRegistrationPage() {
           {record.payment.sender &&
             paidAmountMismatch(record.payment.sender, record.quote.total) && (
               <p className="mt-2 text-sm font-medium text-warning">
-                The amount paid differs from the {formatPKR(record.quote.total)} due. Review it
+                The amount typed differs from the {formatPKR(record.quote.total)} due. Review it
                 manually and contact the participant if needed.
               </p>
             )}
@@ -361,7 +363,9 @@ export function AdminRegistrationPage() {
             )}
             {record.pitch && (
               <div className="mt-3 text-sm">
-                <p className="font-medium text-fg">Pitch files (not stored in demo)</p>
+                <p className="font-medium text-fg">
+                  Pitch files{record.isDemo ? ' (not stored in demo)' : ''}
+                </p>
                 <ul className="mt-1 list-disc pl-5 text-fg-muted">
                   <li>
                     Deck: {record.pitch.deck.name} ({formatBytes(record.pitch.deck.size)})

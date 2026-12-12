@@ -33,7 +33,6 @@ function request(services: MockServices, d: RegistrationDraft): RegistrationRequ
     affiliation: d.affiliation ?? 'bulc',
     competitionId: d.competitionId,
     socialAddOn: d.socialAddOn,
-    memberAffiliations: d.team.members.map((m) => m.affiliation),
   });
   if (!quote.ok) throw new Error(quote.message);
   return buildRegistrationRequest(
@@ -272,7 +271,7 @@ describe('mock registration service', () => {
     });
   });
 
-  it('refuses mixed-affiliation teams instead of inventing a total', async () => {
+  it('records teammates under the team leader’s university and fee tier', async () => {
     const services = createMockServices();
     const { content } = services.store.getState();
     const d = draft({
@@ -290,16 +289,17 @@ describe('mock registration service', () => {
     const req = buildRegistrationRequest(
       content,
       d,
-      {
-        screenshot,
-        pitchDeck: { name: 'deck.pdf', size: 1000, type: 'application/pdf' },
-        productVisuals: [],
-      },
-      { total: 1000, configVersion: 1 },
+      { screenshot, pitchDeck: null, productVisuals: [] },
+      { total: 1000, configVersion: content.registration.configVersion },
     );
-    expect(await services.registration.submitRegistration(req, 'k')).toMatchObject({
-      ok: false,
-      error: { code: 'policy_unresolved' },
+    const result = await services.registration.submitRegistration(req, 'k');
+    expect(result.ok).toBe(true);
+    const saved = services.store.getState().registrations.at(-1);
+    expect(saved?.quote.total).toBe(1000);
+    expect(saved?.team?.members[0]).toMatchObject({
+      affiliation: 'bulc',
+      university: saved?.participant.university,
+      cnic: '',
     });
   });
 

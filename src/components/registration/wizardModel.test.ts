@@ -7,7 +7,8 @@ import {
   type RegistrationDraft,
 } from '@/domain/registration/request';
 import type { Competition, CompetitionId } from '@/domain/types';
-import { participant, pdf, SYNTHETIC_CNIC } from '@/tests/registrationFactory';
+import type { pdf } from '@/tests/registrationFactory';
+import { participant, SYNTHETIC_CNIC } from '@/tests/registrationFactory';
 import {
   initialDraftFor,
   isStepSkipped,
@@ -110,9 +111,9 @@ describe('updateDraft', () => {
     );
     expect(normalizeCnic(draft.participant.cnic)?.startsWith('00000')).toBe(true);
     expect(draft.participant.email).toMatch(/@example\.com$/);
-    const sender = apply(draft, { type: 'fillSampleSender', amount: 1000 }).draft.sender;
+    const sender = apply(draft, { type: 'fillSampleSender' }).draft.sender;
     expect(sender.transactionId).toMatch(/^DEMO-\d{8}$/);
-    expect(sender.paidAmount).toBe('1000');
+    expect(sender).not.toHaveProperty('paidAmount');
   });
 
   it('prepares exactly three teammates for PUBG and resets team data when the format changes', () => {
@@ -141,17 +142,6 @@ describe('updateDraft', () => {
     expect(begin.draft.team.members).toHaveLength(3);
     expect(begin.draft.team.members.every((m) => m.affiliation === 'outsider')).toBe(true);
     expect(apply(begin.draft, { type: 'setTeamSize', size: 1 }).draft.team.members).toHaveLength(0);
-  });
-
-  it('clears a member CNIC when the member becomes a BULC student', () => {
-    const { draft } = apply(
-      start('launchpad-live'),
-      { type: 'setAffiliation', affiliation: 'outsider' },
-      { type: 'setTeamSize', size: 2 },
-      { type: 'setMember', index: 0, field: 'cnic', value: SYNTHETIC_CNIC },
-      { type: 'setMemberAffiliation', index: 0, affiliation: 'bulc' },
-    );
-    expect(draft.team.members[0]?.cnic).toBe('');
   });
 });
 
@@ -209,35 +199,31 @@ describe('validateStep', () => {
     expect(validateStep('competition', context(draft, 3))).toEqual({});
   });
 
-  it('requires the Launchpad pitch deck on the competition step', () => {
+  it('does not ask for a pitch deck at Launchpad registration', () => {
     const { draft } = apply(
       { ...start('launchpad-live'), participant: participant() },
       { type: 'setAffiliation', affiliation: 'bulc' },
       { type: 'setTeamField', field: 'teamName', value: 'Founders' },
       { type: 'setTeamField', field: 'startupDescription', value: 'Problem, solution, impact.' },
     );
-    expect(validateStep('competition', context(draft))).toEqual({
-      'pitch.deck': 'Pitch deck is required.',
-    });
-    expect(validateStep('competition', context(draft, null, pdf()))).toEqual({});
+    expect(validateStep('competition', context(draft))).toEqual({});
   });
 
-  it('reports mixed-affiliation teams as an unresolved policy', () => {
-    const { draft } = apply(
-      { ...start('launchpad-live'), participant: participant() },
-      { type: 'setAffiliation', affiliation: 'bulc' },
-      { type: 'setTeamSize', size: 2 },
-      { type: 'setTeamField', field: 'teamName', value: 'Mixed' },
-      { type: 'setTeamField', field: 'startupDescription', value: 'Desc' },
-      { type: 'setMember', index: 0, field: 'name', value: 'Sara' },
-      { type: 'setMember', index: 0, field: 'email', value: 'sara@example.com' },
-      { type: 'setMember', index: 0, field: 'phone', value: '0321 7654321' },
-      { type: 'setMemberAffiliation', index: 0, affiliation: 'outsider' },
-      { type: 'setMember', index: 0, field: 'university', value: 'Another University' },
-      { type: 'setMember', index: 0, field: 'cnic', value: SYNTHETIC_CNIC.replace(/1$/, '2') },
-    );
-    expect(validateStep('competition', context(draft, null, pdf()))).toEqual({
-      quote: expect.stringMatching(/has not been confirmed/),
-    });
+  it('asks teammates for no university or tier, and for a CNIC only in external teams', () => {
+    const team = (affiliation: 'bulc' | 'outsider') =>
+      apply(
+        { ...start('launchpad-live'), participant: participant() },
+        { type: 'setAffiliation', affiliation },
+        { type: 'setTeamSize', size: 2 },
+        { type: 'setTeamField', field: 'teamName', value: 'Founders' },
+        { type: 'setTeamField', field: 'startupDescription', value: 'Desc' },
+        { type: 'setMember', index: 0, field: 'name', value: 'Sara' },
+        { type: 'setMember', index: 0, field: 'email', value: 'sara@example.com' },
+        { type: 'setMember', index: 0, field: 'phone', value: '0321 7654321' },
+      ).draft;
+    expect(validateStep('competition', context(team('bulc')))).toEqual({});
+    expect(Object.keys(validateStep('competition', context(team('outsider'))))).toEqual([
+      'team.members.0.cnic',
+    ]);
   });
 });

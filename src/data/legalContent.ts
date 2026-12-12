@@ -23,7 +23,7 @@ export const CONFIRMED_POLICY_DECISIONS = {
   D07: 'Pitch decks and payment screenshots in separate private Google Drive folders.',
   D08: 'Participant communications are manual (email or WhatsApp); no automated messaging.',
   D09: 'Existing organizer Google account, drive.file scope, no participant Google sign-in.',
-  D10: 'Payment details: sender name, transaction ID, paid amount, screenshot.',
+  D10: 'Payment details: sender name, transaction ID and screenshot (amount-paid field removed by the owner on 13 Dec 2026; the amount due is calculated by the website).',
   D11: 'Participant cancellations are non-refundable; full refund if the organizers cancel the competition; subject to law.',
   D12: 'Manual verification; incorrect, duplicate or late payments reviewed; screenshots never confirm automatically.',
   D13: 'Per-competition deadlines in Pakistan Standard Time, managed in the admin and enforced on the server.',
@@ -34,7 +34,7 @@ export const CONFIRMED_POLICY_DECISIONS = {
 
 /** Points still open on the legal pages. */
 export const LEGAL_OPEN_ITEMS: Record<LegalOpenItemId, string> = {
-  V5: 'Fees for teams mixing BULC and other students, and whether a team’s included DJ Night ticket covers every member.',
+  V5: 'Whether a team’s included DJ Night ticket covers every member.',
 };
 
 const refundTerms =
@@ -96,7 +96,7 @@ export const PRIVACY_POLICY: LegalDocument = {
           items: [
             'Full name, email address and WhatsApp or phone number.',
             'University, department and semester.',
-            'For team entries, the name, email address, phone number and university of each teammate, given by the person who registers the team. Please tell your teammates before you share their details.',
+            'For team entries, the name, email address and phone number of each teammate, given by the team leader who registers the team. Teammates are recorded under the team leader’s university and fee category and are not asked for their own. Please tell your teammates before you share their details.',
           ],
         },
         { kind: 'subheading', text: 'University enrollment numbers' },
@@ -107,7 +107,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         { kind: 'subheading', text: 'CNIC numbers' },
         {
           kind: 'paragraph',
-          text: 'Participants who are not BULC students give their CNIC number; in a team, each of them gives their own. It is used to identify participants from outside BULC and to confirm that the correct fee applies. We ask for the number only, not a photo of the card.',
+          text: 'Participants who are not BULC students give their CNIC number; in a team whose leader is not a BULC student, each member gives their own. It is used to identify participants from outside BULC and to confirm that the correct fee applies. We ask for the number only, not a photo of the card.',
         },
         { kind: 'subheading', text: 'Competition details and submissions' },
         {
@@ -115,13 +115,13 @@ export const PRIVACY_POLICY: LegalDocument = {
           items: [
             'The competition you enter, your team name where the format has one, and in-game names or gaming handles for gaming competitions.',
             'MUN experience and portfolio preference, if you choose to give them.',
-            'For Launchpad Live: your startup’s name and description, your pitch deck and, if you choose, a prototype link and product visuals.',
+            'For Launchpad Live: your startup’s name and description and, if you choose, a prototype link. The pitch deck is submitted separately, as the organizers will explain.',
           ],
         },
         { kind: 'subheading', text: 'Payment information' },
         {
           kind: 'paragraph',
-          text: 'The sender’s name, the transaction ID, the amount paid and a screenshot of the payment. We do not ask for your bank account number, card numbers, PINs, passwords or one-time codes.',
+          text: 'The sender’s name, the transaction ID and a screenshot of the payment. The amount due is calculated by the website. We do not ask for your bank account number, card numbers, PINs, passwords or one-time codes.',
         },
         { kind: 'subheading', text: 'Registration records' },
         {
@@ -258,7 +258,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         {
           kind: 'list',
           items: [
-            'Only authorized administrators can see CNIC numbers, payment screenshots and payment details (sender name, transaction ID and amount paid). The server checks the administrator’s sign-in on every request; hiding information in the interface is not relied on.',
+            'Only authorized administrators can see CNIC numbers, payment screenshots and payment details (sender name and transaction ID). The server checks the administrator’s sign-in on every request; hiding information in the interface is not relied on.',
             'CNIC numbers are shown to administrators with most digits hidden.',
             'Payment screenshots are kept in a private Google Drive folder and are never shown on public pages.',
             'Exported registration lists never include CNIC numbers or payment screenshots.',
@@ -399,15 +399,12 @@ export const TERMS_AND_CONDITIONS: LegalDocument = {
             'Register through this website. You can enter a competition, or buy a DJ Night ticket on its own.',
             'Choose the fee tier that applies to you: BULC students, or other universities.',
             'Competitions run in parallel, so you can enter only one of the competitions running at the same time.',
-            'If you register a team, you register the whole team and give your teammates’ details with their agreement.',
+            'If you register a team, you register the whole team as its leader and give your teammates’ details with their agreement.',
+            'The team leader’s university and fee category apply to the whole team. The team fee is paid once and is not multiplied by the number of members.',
+            'For Launchpad Live, submitting a pitch deck is mandatory. Submission instructions and the deadline will be communicated separately by the organizers.',
             'The total shown before you submit is the amount to pay. If fees or a discount change before you submit, you see the new total before anything is sent.',
             'Each competition has its own registration deadline, shown in Pakistan Standard Time. The organizers may close, reopen or extend registration.',
           ],
-        },
-        {
-          kind: 'pending',
-          item: 'V5',
-          text: 'Fees for teams that mix BULC students and students from other universities.',
         },
       ],
     },
@@ -452,7 +449,7 @@ export const TERMS_AND_CONDITIONS: LegalDocument = {
           items: [
             'Fees are listed on [Fees & Prizes](/fees-prizes). Fees for participants from other universities include the DJ Night ticket.',
             'Pay the exact amount payable by bank transfer to the official account shown on the payment step of the registration form.',
-            'Then give the sender’s name, the transaction ID, the amount paid and a screenshot of the payment.',
+            'Then give the sender’s name, the transaction ID and a screenshot of the payment. The amount due is calculated by the website; an administrator checks the amount received.',
             'A transaction ID can be used for only one registration.',
             'Uploading a screenshot does not confirm your registration. Every paid registration stays Pending verification until an authorized administrator has checked the payment.',
             'Incorrect, incomplete, duplicate or late payments are reviewed manually, and the organizers may contact you to resolve them.',

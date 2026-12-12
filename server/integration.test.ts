@@ -8,7 +8,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import type { Firestore } from 'firebase-admin/firestore';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { liveContent } from './store';
-import { ctfRequest, PNG_BYTES } from './testRequests';
+import { ctfRequest, launchpadRequest, PNG_BYTES } from './testRequests';
 
 const EMULATOR = process.env.FIRESTORE_EMULATOR_HOST;
 const AUTH_EMULATOR = process.env.FIREBASE_AUTH_EMULATOR_HOST;
@@ -412,6 +412,200 @@ describe.skipIf(!EMULATOR || !AUTH_EMULATOR)('live API (emulators)', () => {
     const saved = (await db.doc('config/registration').get()).data();
     expect(saved?.liveEnabled).toBe(false);
     expect(saved?.settings.competitions.ctf.deadline).toBe('2026-12-15T23:59:00+05:00');
+  });
+
+  const send = (method: string, path: string, body?: unknown, token?: string) =>
+    handle(
+      new Request(`https://bulcathon.test${path}`, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          'x-real-ip': ip(),
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      }),
+    );
+
+  const coupon = (code: string, overrides: Record<string, unknown> = {}) => ({
+    input: {
+      code,
+      type: 'fixed',
+      value: 100,
+      formats: 'all',
+      tiers: ['bulc', 'outsider'],
+      components: 'both',
+      startsAt: null,
+      endsAt: null,
+      maxRedemptions: 1,
+      enabled: true,
+      note: 'Synthetic test code',
+      ...overrides,
+    },
+    existingCode: null,
+  });
+
+  /** A CTF request using `code`, acknowledging the server's discounted total. */
+  async function couponRequest(code: string, i: number) {
+    const body = ctfRequest(content, {
+      email: `coupon${i}@example.com`,
+      phone: `0300 61000${i}0`,
+      transactionId: `COUPON-TXN-${i}-${Math.random().toString(36).slice(2, 8)}`,
+    });
+    const preview = await send('POST', '/api/coupons/preview', {
+      mode: 'competition',
+      affiliation: 'bulc',
+      competitionId: 'ctf',
+      socialAddOn: false,
+      couponCode: code,
+    });
+    const previewBody = (await preview.json()) as {
+      data?: { total: number; configVersion: number };
+      error?: unknown;
+    };
+    if (!previewBody.data) throw new Error(JSON.stringify(previewBody.error));
+    const quote = previewBody.data;
+    return {
+      ...body,
+      couponCode: code,
+      acknowledgedQuote: { total: quote.total, configVersion: quote.configVersion },
+    };
+  }
+
+  it('manages discount codes in Firestore and redeems them atomically', async () => {
+    expect((await send('POST', '/api/admin/coupons', coupon('SAVE100'))).status).toBe(401);
+    expect((await send('POST', '/api/admin/coupons', coupon('SAVE100'), otherToken)).status).toBe(
+      401,
+    );
+    // No 100% codes.
+    expect(
+      (
+        await send(
+          'POST',
+          '/api/admin/coupons',
+          coupon('ALLFREE', { type: 'percentage', value: 100 }),
+          adminToken,
+        )
+      ).status,
+    ).not.toBe(200);
+    expect((await db.doc('coupons/ALLFREE').get()).exists).toBe(false);
+
+    expect((await send('POST', '/api/admin/coupons', coupon('SAVE100'), adminToken)).status).toBe(
+      200,
+    );
+    expect((await db.doc('coupons/SAVE100').get()).get('value')).toBe(100);
+
+    const base = ctfRequest(content).acknowledgedQuote.total;
+    const preview = await send('POST', '/api/coupons/preview', {
+      mode: 'competition',
+      affiliation: 'bulc',
+      competitionId: 'ctf',
+      socialAddOn: false,
+      couponCode: 'save100',
+    });
+    expect(((await preview.json()) as { data: { total: number } }).data.total).toBe(base - 100);
+
+    // A fixed code worth more than the fee would make it free: refused.
+    await send('POST', '/api/admin/coupons', coupon('HUGE', { value: 100000 }), adminToken);
+    const huge = await send('POST', '/api/coupons/preview', {
+      mode: 'competition',
+      affiliation: 'bulc',
+      competitionId: 'ctf',
+      socialAddOn: false,
+      couponCode: 'HUGE',
+    });
+    expect(huge.status).toBe(422);
+
+    // A discount the browser computes on its own is never accepted.
+    const forged = ctfRequest(content, { transactionId: 'FORGED-TXN-1' });
+    forged.acknowledgedQuote = { ...forged.acknowledgedQuote, total: base - 100 };
+    expect((await submit(forged)).status).toBe(409);
+
+    // Four people race for a single-use code: exactly one gets it.
+    const bodies = await Promise.all([0, 1, 2, 3].map((i) => couponRequest('SAVE100', i)));
+    const results = await Promise.all(bodies.map((body) => submit(body)));
+    expect(results.filter((r) => r.status === 201)).toHaveLength(1);
+    expect(results.filter((r) => r.status === 422)).toHaveLength(3);
+    const used = await db
+      .collection('registrations')
+      .where('quote.discount.code', '==', 'SAVE100')
+      .get();
+    expect(used.size).toBe(1);
+    expect(used.docs[0]?.get('quote.total')).toBe(base - 100);
+
+    // Rejecting that registration releases the use.
+    const reject = await send(
+      'POST',
+      `/api/admin/registrations/${used.docs[0]?.id}/verify`,
+      { decision: 'reject', reason: 'Synthetic test rejection.' },
+      adminToken,
+    );
+    expect(reject.status).toBe(200);
+    expect((await submit(await couponRequest('SAVE100', 5))).status).toBe(201);
+
+    // A disabled code is refused at submission.
+    expect(
+      (await send('POST', '/api/admin/coupons/HUGE/enabled', { enabled: false }, adminToken))
+        .status,
+    ).toBe(200);
+    expect((await db.doc('coupons/HUGE').get()).get('enabled')).toBe(false);
+    const list = await adminGet('/api/admin/coupons');
+    expect(((await list.json()) as { data: unknown[] }).data).toHaveLength(2);
+  });
+
+  it('releases a code’s use when organizer test registrations are deleted', async () => {
+    await send('POST', '/api/admin/coupons', coupon('ONCE'), adminToken);
+    await db.doc('config/registration').set({ liveEnabled: false });
+    const second = await couponRequest('ONCE', 2);
+    expect((await submit(await couponRequest('ONCE', 1), { token: adminToken })).status).toBe(201);
+    expect((await submit(second, { token: adminToken })).status).toBe(422);
+    await send('DELETE', '/api/admin/test-registrations', undefined, adminToken);
+    expect((await submit(await couponRequest('ONCE', 3), { token: adminToken })).status).toBe(201);
+  });
+
+  it('opens Launchpad Live without a pitch deck, priced by the team leader alone', async () => {
+    const cases = [
+      { affiliation: 'bulc', members: 0, fee: 1000 },
+      { affiliation: 'bulc', members: 3, fee: 1000 },
+      { affiliation: 'outsider', members: 1, fee: 2500 },
+      { affiliation: 'outsider', members: 3, fee: 2500 },
+    ] as const;
+    for (const [n, c] of cases.entries()) {
+      const body = launchpadRequest(content, {
+        affiliation: c.affiliation,
+        members: c.members,
+        email: `leader${n}@example.com`,
+        phone: `0300 44400${n}0`,
+        transactionId: `LP-TXN-${n}`,
+      });
+      // Member-level university and tier sent by a browser are not trusted.
+      const forged = {
+        ...body,
+        team: body.team && {
+          ...body.team,
+          members: body.team.members.map((m, i) => ({
+            ...m,
+            email: `mate${n}${i}@example.com`,
+            phone: `0311 55${n}${i}000`,
+            university: 'Forged University',
+            affiliation: c.affiliation === 'bulc' ? ('outsider' as const) : ('bulc' as const),
+          })),
+        },
+      };
+      const response = await submit(forged);
+      expect(response.status).toBe(201);
+      const id = ((await response.json()) as { data: { registrationId: string } }).data
+        .registrationId;
+      const stored = (await db.doc(`registrations/${id}`).get()).data();
+      expect(stored?.quote.total).toBe(c.fee);
+      expect(stored?.pitch).toBeNull();
+      for (const mate of stored?.team.members ?? []) {
+        expect(mate).toMatchObject({
+          affiliation: c.affiliation,
+          university: body.participant.university,
+        });
+      }
+    }
   });
 
   it('refuses cross-origin writes', async () => {

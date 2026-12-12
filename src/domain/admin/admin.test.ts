@@ -234,7 +234,7 @@ describe('DJ Night and discount views', () => {
         'Subtotal (PKR)',
         'Discount code',
         'Discount (PKR)',
-        'Amount (PKR)',
+        'Amount due (PKR)',
       ]),
     );
     const csv = exportRegistrationsCsv([discounted], competition('ctf'));
@@ -246,7 +246,7 @@ describe('DJ Night and discount views', () => {
       'Subtotal (PKR)': '300',
       'Discount code': 'DEMO-10OFF',
       'Discount (PKR)': '30',
-      'Amount (PKR)': '270',
+      'Amount due (PKR)': '270',
     });
     for (const name of Object.keys(cells)) expect(name).not.toMatch(/cnic/i);
   });

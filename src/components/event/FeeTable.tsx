@@ -41,7 +41,11 @@ export function FeeTable({
           </div>
         ))}
       </dl>
-      <p className="mt-2 text-xs text-ink-muted">Fee basis: {basis}</p>
+      <p className="mt-2 text-xs text-ink-muted">
+        Fee basis: {basis}
+        {competition.entry.kind === 'team' &&
+          '. The team leader’s university sets the fee for the whole team; it is not multiplied by the number of members.'}
+      </p>
     </div>
   );
 }

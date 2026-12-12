@@ -69,10 +69,7 @@ export function AdminLayout() {
         <Container>
           <nav aria-label="Admin">
             <ul className="-mb-px flex gap-1 overflow-x-auto">
-              {ADMIN_NAV.filter(
-                // Discount codes are not available on the live site yet.
-                (item) => session.isDemo || item.to !== '/admin/coupons',
-              ).map(({ label, to, icon: Icon, end }) => (
+              {ADMIN_NAV.map(({ label, to, icon: Icon, end }) => (
                 <li key={to}>
                   <NavLink
                     to={to}

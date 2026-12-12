@@ -1,9 +1,9 @@
 import { describeConflict, findRegistrationConflicts } from '@/domain/registration/conflicts';
-import { COVERAGE_BLOCKED_MESSAGE, quoteRegistration } from '@/domain/registration/fees';
+import { quoteRegistration } from '@/domain/registration/fees';
 import { validateRegistrationRequest } from '@/domain/registration/request';
 import type { Quote, RegistrationRecord, RegistrationRequest } from '@/domain/registration/types';
 import { normalizeTransactionId, submissionIdentities } from '@/domain/registration/validation';
-import { ZERO_PAYABLE_MESSAGE } from '@/domain/registration/coupons';
+import { type Coupon, quoteWithCoupon, ZERO_PAYABLE_MESSAGE } from '@/domain/registration/coupons';
 import {
   getCompetitionRegistrationStatus,
   getGlobalRegistrationStatus,
@@ -11,12 +11,6 @@ import {
 import { computeRemaining } from '@/domain/capacity';
 import type { CompetitionId, EventContent } from '@/domain/types';
 import { httpError } from './http';
-
-/** Competitions whose live registration needs uploads this server does not take yet. */
-export const LIVE_UNSUPPORTED_COMPETITIONS: readonly CompetitionId[] = ['launchpad-live'];
-
-export const LIVE_UNSUPPORTED_MESSAGE =
-  'Online registration for this competition opens soon. Its pitch deck upload is not available yet.';
 
 /** Lookup keys for duplicate and clash checks: normalized emails and phones. */
 export function identityKeys(request: Pick<RegistrationRequest, 'participant' | 'team'>): string[] {
@@ -40,6 +34,9 @@ export interface SubmissionState {
   activeHolds: number;
   /** Whether the transaction ID was already used by another registration. */
   transactionUsed: boolean;
+  /** The requested discount code (if it exists) and the registrations using it. */
+  coupons?: Coupon[];
+  couponRegistrations?: { status: string; quote: Quote }[];
   now: Date;
 }
 
@@ -57,21 +54,15 @@ export function evaluateSubmission(request: RegistrationRequest, state: Submissi
     throw httpError('closed', 'Registration has not opened yet.');
   }
 
-  if (request.competitionId && LIVE_UNSUPPORTED_COMPETITIONS.includes(request.competitionId)) {
-    throw httpError('closed', LIVE_UNSUPPORTED_MESSAGE);
-  }
-
-  // Priced first: options with unresolved pricing or coverage are refused outright.
+  // Priced first: options with unresolved pricing (team DJ add-ons) are refused.
   const quoted = quoteRegistration(content, {
     mode: request.mode,
     affiliation: request.affiliation,
     competitionId: request.competitionId,
     socialAddOn: request.socialAddOn,
-    memberAffiliations: request.team?.members.map((member) => member.affiliation),
   });
   if (!quoted.ok) throw httpError('policy_unresolved', quoted.message);
-  const quote = quoted.quote;
-  if (quote.requiresPolicyApproval) throw httpError('policy_unresolved', COVERAGE_BLOCKED_MESSAGE);
+  let quote = quoted.quote;
 
   const validation = validateRegistrationRequest(content, request);
   if (validation.problems.length || Object.keys(validation.fieldErrors).length) {
@@ -95,10 +86,18 @@ export function evaluateSubmission(request: RegistrationRequest, state: Submissi
   }
 
   if (request.couponCode) {
-    throw httpError(
-      'coupon_invalid',
-      'Discount codes are not available yet. The code has been removed from your total.',
-    );
+    // Re-validated with authoritative prices and usage; the browser's discount is ignored.
+    const priced = quoteWithCoupon(quote, request.couponCode, state.coupons ?? [], {
+      mode: request.mode,
+      affiliation: request.affiliation,
+      competitionId: request.competitionId,
+      now,
+      registrations: state.couponRegistrations ?? [],
+    });
+    if (!priced.ok) {
+      throw httpError('coupon_invalid', `${priced.message} It has been removed from your total.`);
+    }
+    quote = priced.quote;
   }
 
   if (quote.total === 0 && !content.registration.allowZeroPayable) {
@@ -150,7 +149,7 @@ export function newRegistrationId(): string {
   return `BULC-${Array.from(bytes, (byte) => ID_ALPHABET[byte % ID_ALPHABET.length]).join('')}`;
 }
 
-/** The record to store; the screenshot's Drive ID is kept outside it. */
+/** The record to store; Drive file IDs are kept outside it. */
 export function buildRecord(
   id: string,
   request: RegistrationRequest,
@@ -166,7 +165,7 @@ export function buildRecord(
     participant: request.participant,
     studentIdFile: null,
     team: request.team,
-    pitch: null,
+    pitch: request.pitch,
     extras: request.extras,
     socialEntitlement: quote.socialEntitlement,
     quote,

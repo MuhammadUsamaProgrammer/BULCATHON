@@ -72,6 +72,8 @@ test.describe('official revision release checks', () => {
   });
 
   test('every internal link resolves and no link is a placeholder', async ({ page }) => {
+    // Crawls every public page; allow more than the default per-test limit.
+    test.setTimeout(180_000);
     const seen = new Set<string>();
     const queue = [...PUBLIC_ROUTES];
     while (queue.length) {

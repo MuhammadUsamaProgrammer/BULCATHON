@@ -130,7 +130,7 @@ export function FeesPrizesPage() {
           <SectionHeading
             id="fees-heading"
             title="Competition fees and prizes"
-            description="Fees are per the basis shown. Team and squad fees are paid once per team, and their prizes are awarded once per team or squad."
+            description="Fees are per the basis shown. Team and squad fees are paid once per team, at the rate for the team leader’s university, and their prizes are awarded once per team or squad."
           />
 
           {/* Tablet and desktop: one table. */}

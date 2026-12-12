@@ -12,13 +12,6 @@ export const PNG = {
   ),
 };
 
-/** A tiny synthetic PDF used as a pitch deck. */
-export const PDF = {
-  name: 'demo-deck.pdf',
-  mimeType: 'application/pdf',
-  buffer: Buffer.from('%PDF-1.4\n% synthetic demo deck\n%%EOF\n'),
-};
-
 export async function continueStep(page: Page, name = /^Continue/) {
   await page.getByRole('button', { name }).click();
 }

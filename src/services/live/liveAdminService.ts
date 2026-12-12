@@ -1,5 +1,6 @@
 import { eventContent } from '@/data/eventContent';
 import type { RegistrationSettingsUpdate } from '@/domain/admin/settings';
+import type { CouponSummary } from '@/domain/registration/coupons';
 import type { RegistrationRecord } from '@/domain/registration/types';
 import type { AdminService, HealthReport } from '../contracts/admin';
 import { fail, ok, type Result } from '../contracts/result';
@@ -10,7 +11,6 @@ import type { LiveAuthService } from './liveAuthService';
 import type { LiveContentService } from './liveContentService';
 
 const STALE_MS = 15_000;
-const COUPONS_UNAVAILABLE = 'Discount codes are not available yet.';
 
 /**
  * Organizer operations in live mode. Records come from the server (which
@@ -96,16 +96,31 @@ export function createLiveAdminService(
       return result;
     },
     async listCoupons() {
-      return ok([]);
+      return apiRequest<CouponSummary[]>('/api/admin/coupons', { token: await token() });
     },
-    async saveCoupon() {
-      return fail('unavailable', COUPONS_UNAVAILABLE);
+    async saveCoupon(input, existingCode) {
+      return apiJson<CouponSummary>(
+        '/api/admin/coupons',
+        'POST',
+        { input, existingCode },
+        await token(),
+      );
     },
-    async setCouponEnabled() {
-      return fail('unavailable', COUPONS_UNAVAILABLE);
+    async setCouponEnabled(code, enabled) {
+      return apiJson<CouponSummary>(
+        `/api/admin/coupons/${encodeURIComponent(code)}/enabled`,
+        'POST',
+        { enabled },
+        await token(),
+      );
     },
-    async archiveCoupon() {
-      return fail('unavailable', COUPONS_UNAVAILABLE);
+    async archiveCoupon(code) {
+      return apiJson<CouponSummary>(
+        `/api/admin/coupons/${encodeURIComponent(code)}/archive`,
+        'POST',
+        {},
+        await token(),
+      );
     },
     async deleteTestRegistrations() {
       const result = await apiRequest<{ deleted: number; filesNotDeleted: number }>(

@@ -199,7 +199,6 @@ function validateTeam(competition, participant, team, options) {
 		const label = `Member ${index + 2}`;
 		set(errors, `${base}.name`, required(member.name, `${label} name`));
 		set(errors, `${base}.phone`, validatePhoneField(member.phone, `${label} WhatsApp number`));
-		set(errors, `${base}.university`, required(member.university, `${label} university`));
 		if (member.affiliation === "outsider") set(errors, `${base}.cnic`, validateCnicField(member.cnic, `${label} CNIC`, options));
 		if (inGameId) set(errors, `${base}.inGameId`, check(member.inGameId, `${label} in-game name / ID`, inGameId.required, 40));
 		if (isPubg) {
@@ -248,9 +247,6 @@ function validatePayment(sender, screenshot, settings) {
 	const transactionId = sender.transactionId.trim();
 	if (!transactionId) errors["payment.sender.transactionId"] = "Transaction ID is required.";
 	else if (!TRANSACTION_ID_PATTERN.test(transactionId)) errors["payment.sender.transactionId"] = "Enter the transaction ID as shown on your receipt (4–40 letters, numbers, hyphens or slashes).";
-	const paid = sender.paidAmount.trim().replace(/,/g, "");
-	if (!paid) errors["payment.sender.paidAmount"] = "Amount paid is required.";
-	else if (!/^\d{1,7}$/.test(paid) || Number(paid) < 1) errors["payment.sender.paidAmount"] = "Enter the amount paid in whole rupees.";
 	set(errors, "payment.screenshot", validateImageFile(screenshot, settings, "Payment screenshot", true));
 	return errors;
 }
@@ -334,163 +330,343 @@ function describeConflict(conflict, competitionName) {
 		case "social_already_held": return `A DJ Night ticket is already part of an existing registration with ${via}, so it isn’t needed again.`;
 	}
 }
-// src/domain/eventDate.ts
-/** Parses an ISO-8601 timestamp; returns `null` for missing or invalid values. */
-function parseTimestamp(value) {
-	if (!value) return null;
-	if (!/(Z|[+-]\d{2}:\d{2})$/.test(value)) return null;
-	const date = new Date(value);
-	return Number.isNaN(date.getTime()) ? null : date;
+new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+// src/domain/content.ts
+const FEE_BASIS_LABELS = {
+	per_person: "Per person",
+	per_person_per_game: "Per person, per game",
+	per_squad: "Per squad of 4",
+	per_team: "Per team of 1–4",
+	per_delegate: "Per delegate"
+};
+// src/domain/feeDisplay.ts
+const AFFILIATION_LABELS = {
+	bulc: "BULC students",
+	outsider: "Other universities"
+};
+// src/domain/registration/coupons.ts
+const CODE_PATTERN = /^[A-Z0-9][A-Z0-9-]{2,23}$/;
+/** Trims and upper-cases a code; `null` when it cannot be a valid code. */
+function normalizeCouponCode(raw) {
+	const code = raw.trim().toUpperCase();
+	return CODE_PATTERN.test(code) ? code : null;
 }
-// src/domain/admin/settings.ts
-function settingsFromContent(content) {
-	return {
-		globalOpen: content.registration.globalOpen,
-		deadline: content.registration.deadline,
-		competitions: Object.fromEntries(content.competitions.map((competition) => [competition.id, {
-			registrationOpen: competition.registrationOpen,
-			cap: competition.capacity.cap,
-			deadline: competition.registrationDeadline ?? null
-		}]))
-	};
+const MESSAGES = {
+	invalid_format: "Enter a code of 3–24 letters, numbers or hyphens.",
+	not_found: "This discount code isn’t valid.",
+	disabled: "This discount code is no longer active.",
+	not_started: "This discount code isn’t active yet.",
+	expired: "This discount code has expired.",
+	exhausted: "This discount code has reached its usage limit.",
+	wrong_format: "This discount code doesn’t apply to your selection.",
+	wrong_tier: "This discount code doesn’t apply to your participant type.",
+	nothing_to_discount: "This discount code doesn’t apply to anything you are paying for.",
+	would_be_free: "This discount code can’t reduce your total to zero, so it can’t be used here."
+};
+const reject = (reason) => ({
+	ok: false,
+	reason,
+	message: MESSAGES[reason]
+});
+/** Lines a coupon component covers. Included tickets have no value to discount. */
+function eligibleAmount(lines, components) {
+	return lines.reduce((sum, line) => {
+		const competition = line.kind === "entry";
+		const dj = line.kind === "social_addon" || line.kind === "social_standalone";
+		if (competition && components !== "dj") return sum + line.amount;
+		if (dj && components !== "competition") return sum + line.amount;
+		return sum;
+	}, 0);
 }
 /**
-* Validates organizer settings. A cap may never drop below the entries that
-* already hold seats (pending + confirmed).
+* Discount in whole PKR, rounded once (half up) with integer arithmetic and
+* never more than the eligible amount.
 */
-function validateSettingsUpdate(content, update, activeHolds) {
-	const errors = {};
-	if (update.deadline !== null && !parseTimestamp(update.deadline)) errors.deadline = "Enter a valid date and time.";
-	for (const competition of content.competitions) {
-		const settings = update.competitions[competition.id];
-		if (settings?.deadline && !parseTimestamp(settings.deadline)) errors[`deadline.${competition.id}`] = "Enter a valid date and time.";
-		if (!settings || settings.cap === null) continue;
-		if (!Number.isInteger(settings.cap) || settings.cap < 1) {
-			errors[`cap.${competition.id}`] = "Use a whole number of at least 1, or leave empty for no cap.";
-			continue;
+function discountAmount(type, value, eligible) {
+	const raw = type === "fixed" ? value : Math.floor((eligible * value + 50) / 100);
+	return Math.max(0, Math.min(raw, eligible));
+}
+/**
+* Checks a coupon against a quote without consuming it. Order: existence,
+* status, dates, usage limit, scope, then amount.
+*/
+function evaluateCoupon(coupon, quote, context) {
+	if (!coupon || coupon.archived) return reject("not_found");
+	if (!coupon.enabled) return reject("disabled");
+	const time = context.now.getTime();
+	if (coupon.startsAt && time < Date.parse(coupon.startsAt)) return reject("not_started");
+	if (coupon.endsAt && time >= Date.parse(coupon.endsAt)) return reject("expired");
+	if (coupon.maxRedemptions !== null && context.uses >= coupon.maxRedemptions) return reject("exhausted");
+	const format = context.mode === "social_only" ? "dj-only" : context.competitionId;
+	if (coupon.formats !== "all" && (!format || !coupon.formats.includes(format))) return reject("wrong_format");
+	if (!coupon.tiers.includes(context.affiliation)) return reject("wrong_tier");
+	const subtotal = quote.lines.reduce((sum, line) => sum + line.amount, 0);
+	const eligibleSubtotal = eligibleAmount(quote.lines, coupon.components);
+	const discount = discountAmount(coupon.type, coupon.value, eligibleSubtotal);
+	if (discount <= 0) return reject("nothing_to_discount");
+	if (subtotal > 0 && discount >= subtotal) return reject("would_be_free");
+	return {
+		ok: true,
+		discount: {
+			code: coupon.code,
+			type: coupon.type,
+			value: coupon.value,
+			components: coupon.components,
+			eligibleSubtotal,
+			subtotal,
+			discount
 		}
-		const held = activeHolds(competition.id);
-		if (settings.cap < held) errors[`cap.${competition.id}`] = `${held} ${held === 1 ? "entry already holds a seat" : "entries already hold seats"}; the cap cannot be lower.`;
+	};
+}
+/** Adds a discount line and reduces the total; the total never goes below 0. */
+function applyDiscount(quote, discount) {
+	const label = discount.type === "percentage" ? `Discount code ${discount.code} (${discount.value}%)` : `Discount code ${discount.code}`;
+	return {
+		...quote,
+		lines: [...quote.lines, {
+			kind: "discount",
+			label,
+			amount: -discount.discount
+		}],
+		total: Math.max(0, discount.subtotal - discount.discount),
+		discount
+	};
+}
+/** Message shown when a discount would leave nothing to pay. */
+const ZERO_PAYABLE_MESSAGE = "This discount leaves nothing to pay. Registrations without a payment can’t be submitted until the organizers approve how they are reviewed.";
+/** Active uses of a code: pending and confirmed registrations hold one each. */
+function couponUses(code, registrations) {
+	return registrations.filter((record) => record.status !== "rejected" && record.quote.discount?.code === code).length;
+}
+/** Field errors for creating or editing a coupon, keyed by field. */
+function validateCoupon(coupon, others, knownFormats) {
+	const errors = {};
+	const code = normalizeCouponCode(coupon.code);
+	if (!code) errors.code = MESSAGES.invalid_format;
+	else if (others.some((other) => other.code === code)) errors.code = "Another coupon already uses this code.";
+	if (!Number.isInteger(coupon.value) || coupon.value <= 0) errors.value = "Enter a whole number above 0.";
+	else if (coupon.type === "percentage" && coupon.value > 99) errors.value = "A percentage can be at most 99; 100% codes are not allowed.";
+	else if (coupon.type === "fixed" && coupon.value > 1e5) errors.value = "A fixed discount can be at most Rs 100,000.";
+	if (coupon.formats !== "all") {
+		if (coupon.formats.length === 0) errors.formats = "Choose at least one format.";
+		else if (coupon.formats.some((format) => !knownFormats.includes(format))) errors.formats = "Some selected formats no longer exist.";
 	}
+	if (coupon.tiers.length === 0) errors.tiers = "Choose at least one participant type.";
+	const start = coupon.startsAt ? Date.parse(coupon.startsAt) : null;
+	const end = coupon.endsAt ? Date.parse(coupon.endsAt) : null;
+	if (start !== null && Number.isNaN(start)) errors.startsAt = "Enter a valid start time.";
+	if (end !== null && Number.isNaN(end)) errors.endsAt = "Enter a valid end time.";
+	if (start !== null && end !== null && !Number.isNaN(start) && end <= start) errors.endsAt = "The end must be after the start.";
+	if (coupon.maxRedemptions !== null && (!Number.isInteger(coupon.maxRedemptions) || coupon.maxRedemptions < 1)) errors.maxRedemptions = "Enter a whole number of 1 or more, or leave it empty.";
+	if (coupon.note.length > 200) errors.note = "Keep the note to 200 characters.";
 	return errors;
 }
 /**
-* Applies validated settings to content. These settings do not affect fees, so
-* the fee config version (used to detect price changes mid-registration) is kept.
+* Prices a base quote with a code, as the preview and the submission both do.
+* Usage counts come from the given registrations.
 */
-function applySettingsUpdate(content, update) {
+function quoteWithCoupon(base, rawCode, coupons, context) {
+	const code = normalizeCouponCode(rawCode);
+	if (!code) return {
+		ok: false,
+		reason: "invalid_format",
+		message: MESSAGES.invalid_format
+	};
+	const evaluation = evaluateCoupon(coupons.find((candidate) => candidate.code === code), base, {
+		...context,
+		uses: couponUses(code, context.registrations)
+	});
+	return evaluation.ok ? {
+		ok: true,
+		quote: applyDiscount(base, evaluation.discount)
+	} : evaluation;
+}
+function couponStatus(coupon, now, uses) {
+	if (coupon.archived) return "archived";
+	if (!coupon.enabled) return "disabled";
+	const time = now.getTime();
+	if (coupon.endsAt && time >= Date.parse(coupon.endsAt)) return "expired";
+	if (coupon.startsAt && time < Date.parse(coupon.startsAt)) return "scheduled";
+	if (coupon.maxRedemptions !== null && uses >= coupon.maxRedemptions) return "exhausted";
+	return "active";
+}
+function summarizeCoupon(coupon, registrations, now) {
+	const active = registrations.filter((record) => record.status !== "rejected" && record.quote.discount?.code === coupon.code);
+	const uses = active.length;
 	return {
-		...content,
-		registration: {
-			...content.registration,
-			globalOpen: update.globalOpen,
-			deadline: update.deadline
-		},
-		competitions: content.competitions.map((competition) => {
-			const settings = update.competitions[competition.id];
-			if (!settings) return competition;
-			return {
-				...competition,
-				registrationOpen: settings.registrationOpen,
-				registrationDeadline: settings.deadline ?? null,
-				capacity: {
-					...competition.capacity,
-					cap: settings.cap
-				}
-			};
-		})
+		coupon,
+		uses,
+		confirmedUses: active.filter((record) => record.status === "confirmed").length,
+		discountGiven: active.reduce((sum, record) => sum + (record.quote.discount?.discount ?? 0), 0),
+		status: couponStatus(coupon, now, uses)
 	};
 }
-// src/domain/registration/status.ts
-const TRANSITIONS = {
-	pending_verification: ["confirmed", "rejected"],
-	confirmed: [],
-	rejected: []
-};
-function canTransition(from, to) {
-	return TRANSITIONS[from].includes(to);
-}
-// src/domain/registration/types.ts
-const REGISTRATION_STATUS_LABELS = {
-	pending_verification: "Pending verification",
-	confirmed: "Confirmed",
-	rejected: "Rejected"
-};
-// server/firebase.ts
-let app = null;
-function adminApp(config) {
-	if (app) return app;
-	app = getApps()[0] ?? initializeApp({
-		credential: cert({
-			projectId: config.projectId,
-			clientEmail: config.clientEmail,
-			privateKey: config.privateKey
-		}),
-		projectId: config.projectId
-	});
-	return app;
-}
-function firestore(config) {
-	return getFirestore(adminApp(config));
-}
-function adminAuth(config) {
-	return getAuth(adminApp(config));
-}
-// server/http.ts
-/** JSON response with no caching; API responses carry personal data. */
-function json(body, status = 200, headers = {}) {
-	return new Response(JSON.stringify(body), {
-		status,
-		headers: {
-			"Content-Type": "application/json; charset=utf-8",
-			"Cache-Control": "no-store",
-			...headers
-		}
-	});
-}
-const STATUS = {
-	not_found: 404,
-	invalid_content: 500,
-	unavailable: 503,
-	validation: 422,
-	conflict: 409,
-	closed: 409,
-	sold_out: 409,
-	duplicate: 409,
-	quote_changed: 409,
-	policy_unresolved: 422,
-	coupon_invalid: 422,
-	unauthorized: 401,
-	unknown: 500
-};
-function errorResponse(error, headers = {}) {
-	return json({
-		ok: false,
-		error
-	}, STATUS[error.code], headers);
-}
-function okResponse(data, status = 200) {
-	return json({
-		ok: true,
-		data
-	}, status);
-}
-/** Thrown inside handlers to end the request with a typed error. */
-var HttpError = class extends Error {
-	body;
-	constructor(body) {
-		super(body.message);
-		this.body = body;
+// src/domain/registration/fees.ts
+const fail$1 = (code, message) => ({
+	ok: false,
+	code,
+	message
+});
+const COVERAGE_NOTICE = "Whether the included DJ Night ticket covers every team member has not been confirmed by the organizers yet.";
+/**
+* Calculates the amount due for one registration from canonical config.
+*
+* One submission is exactly one paid competition (with its included or
+* optional social ticket) or one standalone social ticket. Team fees are flat
+* per team and set by the team leader's tier alone (owner decision, 12 Dec
+* 2026): teammates inherit it, and the fee is never multiplied by team size.
+* Team DJ Night add-ons, which the brief leaves open, return an error.
+*/
+function quoteRegistration(content, input) {
+	const configVersion = content.registration.configVersion;
+	if (input.mode === "social_only") {
+		const amount = content.djNight.standalone[input.affiliation];
+		return {
+			ok: true,
+			quote: {
+				lines: [{
+					kind: "social_standalone",
+					label: `DJ Night ticket only (${AFFILIATION_LABELS[input.affiliation]})`,
+					amount
+				}],
+				total: amount,
+				currency: "PKR",
+				configVersion,
+				feeBasis: "Per person",
+				socialEntitlement: "standalone",
+				notices: [],
+				requiresPolicyApproval: false
+			}
+		};
 	}
-};
-function httpError(code, message, extra = {}) {
-	return new HttpError({
-		code,
-		message,
-		...extra
-	});
+	if (!input.competitionId) return fail$1("competition_required", "Choose a competition to see the fee.");
+	const competition = content.competitions.find((c) => c.id === input.competitionId);
+	if (!competition) return fail$1("unknown_competition", "This competition is not available.");
+	const fee = competition.fee[input.affiliation];
+	const lines = [{
+		kind: "entry",
+		label: `${competition.name} — ${AFFILIATION_LABELS[input.affiliation]}`,
+		amount: fee.amount
+	}];
+	const notices = [];
+	let socialEntitlement = "none";
+	if (fee.social === "included") {
+		if (input.socialAddOn) return fail$1("social_addon_unavailable", "A DJ Night ticket is already included in this fee.");
+		lines.push({
+			kind: "social_included",
+			label: "DJ Night ticket included",
+			amount: 0
+		});
+		if (fee.socialCoverage === "unresolved_team") {
+			socialEntitlement = "included_coverage_unresolved";
+			notices.push(COVERAGE_NOTICE);
+		} else socialEntitlement = "included";
+	} else if (input.socialAddOn) {
+		if (fee.socialCoverage === "unresolved_team") return fail$1("team_social_policy_unresolved", "DJ Night tickets for teams are not available yet: the organizers have not confirmed whether one ticket covers the captain or every member.");
+		lines.push({
+			kind: "social_addon",
+			label: "DJ Night ticket add-on",
+			amount: content.djNight.bulcAddOn
+		});
+		socialEntitlement = "addon";
+	}
+	return {
+		ok: true,
+		quote: {
+			lines,
+			total: lines.reduce((sum, line) => sum + line.amount, 0),
+			currency: "PKR",
+			configVersion,
+			feeBasis: FEE_BASIS_LABELS[competition.fee.basis],
+			socialEntitlement,
+			notices,
+			requiresPolicyApproval: false
+		}
+	};
 }
-const UNAVAILABLE_MESSAGE = "The registration service is temporarily unavailable. Nothing was submitted — please try again shortly.";
+// src/domain/registration/request.ts
+function hasField(competition, key) {
+	return competition.extraFields.some((field) => field.key === key);
+}
+/** Demo mode applies until live registration is approved. */
+function isDemoRegistration(content) {
+	return !content.registration.liveRegistrationEnabled;
+}
+/**
+* Team university rule (owner decision, 12 Dec 2026), for every team
+* competition: the team leader's university and fee tier apply to the whole
+* team. Teammates are not asked for either; any values sent for them are
+* replaced. A CNIC is kept only for teams whose leader is from another
+* university, where every member gives their own.
+*/
+function inheritLeaderClassification(team, participant, affiliation) {
+	return {
+		...team,
+		members: team.members.map((member) => ({
+			...member,
+			university: participant.university,
+			affiliation,
+			cnic: affiliation === "outsider" ? member.cnic : ""
+		}))
+	};
+}
+/**
+* Full validation of a submitted request, as a trusted server would run it.
+* Rejects incompatible fields instead of silently ignoring them.
+*/
+function validateRegistrationRequest(content, request) {
+	const problems = [];
+	const options = { demo: isDemoRegistration(content) };
+	let fieldErrors = {
+		...validateParticipant(request.mode, request.affiliation, request.participant, options),
+		...validatePayment(request.payment.sender, request.payment.screenshot, content.payment.evidence)
+	};
+	const fields = participantFieldsFor(request.mode, request.affiliation);
+	if (!fields.cnic && request.participant.cnic) problems.push("A CNIC is asked only from students of other universities.");
+	if (!fields.enrollmentNumber && request.participant.enrollmentNumber) problems.push("Enrollment numbers apply only to BULC students.");
+	if (!fields.studyDetails && (request.participant.department || request.participant.semester)) problems.push("A DJ Night ticket does not need department or semester details.");
+	if (request.mode === "social_only") {
+		if (request.competitionId || request.team || request.pitch || request.socialAddOn || Object.keys(request.extras).length) problems.push("A DJ Night ticket cannot include competition details.");
+		return {
+			fieldErrors,
+			problems
+		};
+	}
+	const competition = content.competitions.find((candidate) => candidate.id === request.competitionId);
+	if (!competition || !competition.visible) {
+		problems.push("Choose a valid competition.");
+		return {
+			fieldErrors,
+			problems
+		};
+	}
+	if (competition.entry.kind === "team") {
+		if (!request.team) problems.push("Team details are required for this competition.");
+		else fieldErrors = {
+			...fieldErrors,
+			...validateTeam(competition, request.participant, request.team, options)
+		};
+		if (hasField(competition, "pitchDeck")) fieldErrors = {
+			...fieldErrors,
+			...validatePitchFiles(request.pitch?.deck ?? null, request.pitch?.visuals ?? [], content.registration.uploads)
+		};
+		else if (request.pitch) problems.push("File uploads do not apply to this competition.");
+		if (Object.keys(request.extras).length) problems.push("Individual details do not apply to team competitions.");
+	} else {
+		if (request.team) problems.push("Team details do not apply to individual competitions.");
+		if (request.pitch) problems.push("File uploads do not apply to this competition.");
+		const allowed = new Set(competition.extraFields.map((field) => field.key));
+		if (Object.keys(request.extras).some((key) => !allowed.has(key))) problems.push("Some details do not apply to this competition.");
+		fieldErrors = {
+			...fieldErrors,
+			...validateExtras(competition, request.extras)
+		};
+	}
+	return {
+		fieldErrors,
+		problems
+	};
+}
 /** The refund policy shown in the FAQ and on the payment step (D11). */
 const REFUND_POLICY_TEXT = "Registrations cancelled by participants are non-refundable. If the organizers cancel a competition you registered for, you are entitled to a full refund of the applicable registration fee. These provisions are subject to applicable law.";
 // src/data/eventContent.ts
@@ -970,7 +1146,10 @@ const competitions = [
 			],
 			submission: [{
 				heading: "At registration",
-				paragraphs: ["Submit a short description of your startup (problem, solution, beneficiaries and expected impact) and a pitch deck. Prototype links or product visuals are welcome."]
+				paragraphs: ["Submit a short description of your startup (problem, solution, beneficiaries and expected impact). A prototype link is welcome."]
+			}, {
+				heading: "Pitch deck",
+				paragraphs: ["Pitch deck submission is mandatory for Launchpad Live. Submission instructions and the deadline will be communicated separately by the organizers."]
 			}],
 			judging: [{ weights: [
 				{
@@ -999,7 +1178,7 @@ const competitions = [
 			headline: "Pitch a startup that solves a real-world problem.",
 			tags: [
 				"Pitch and judges' Q&A",
-				"Pitch deck at registration",
+				"Pitch deck submitted separately",
 				"Prototype demo welcome"
 			],
 			highlights: [
@@ -1038,24 +1217,13 @@ const competitions = [
 				helpText: "Cover the problem, your solution, the beneficiaries and the expected impact."
 			},
 			{
-				key: "pitchDeck",
-				label: "Pitch deck",
-				required: true,
-				pendingConfirmation: false
-			},
-			{
 				key: "prototypeLink",
 				label: "Prototype or demo link",
 				required: false,
 				pendingConfirmation: false
-			},
-			{
-				key: "productVisuals",
-				label: "Product visuals",
-				required: false,
-				pendingConfirmation: false
 			}
 		],
+		submissionNotice: "Pitch deck submission is mandatory for Launchpad Live. Submission instructions and the deadline will be communicated separately by the organizers.",
 		registrationOpen: true,
 		visible: true
 	},
@@ -1690,185 +1858,729 @@ const eventContent = {
 		}
 	]
 };
-// src/domain/money.ts
-const groupFormatter = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
-/** Formats an integer PKR amount as `Rs 1,000`. Free amounts read `Free`. */
-function formatPKR(amount, options = {}) {
-	if (!Number.isInteger(amount)) throw new RangeError(`PKR amounts must be integers, received ${amount}`);
-	if (amount === 0 && options.zeroAsFree) return "Free";
-	return `Rs ${groupFormatter.format(amount)}`;
-}
-// src/domain/content.ts
-const FEE_BASIS_LABELS = {
-	per_person: "Per person",
-	per_person_per_game: "Per person, per game",
-	per_squad: "Per squad of 4",
-	per_team: "Per team of 1–4",
-	per_delegate: "Per delegate"
-};
-// src/domain/feeDisplay.ts
-const AFFILIATION_LABELS = {
-	bulc: "BULC students",
-	outsider: "Other universities"
-};
-// src/domain/registration/fees.ts
-const fail = (code, message) => ({
-	ok: false,
-	code,
-	message
-});
-/** Shown when live registration refuses an option whose DJ Night coverage is unresolved (V5). */
-const COVERAGE_BLOCKED_MESSAGE = "Registration for this option is not open yet: the organizers have not confirmed whether the included DJ Night ticket covers every team member.";
-const COVERAGE_NOTICE = "Whether the included DJ Night ticket covers every team member has not been confirmed by the organizers yet.";
+// src/services/mock/demoStore.ts
 /**
-* Calculates the amount due for one registration from canonical config.
-*
-* One submission is exactly one paid competition (with its included or
-* optional social ticket) or one standalone social ticket. Team fees are flat
-* per team. Cases the brief leaves open — mixed-affiliation teams and team
-* social add-ons — return an error instead of an invented total.
+* In-memory Phase 1 store shared by the public site, the wizard and the admin
+* demo. Nothing is persisted: reloading the page restores the initial
+* synthetic state, and selected files never enter the store.
 */
-function quoteRegistration(content, input) {
-	const configVersion = content.registration.configVersion;
-	if (input.mode === "social_only") {
-		const amount = content.djNight.standalone[input.affiliation];
-		return {
-			ok: true,
-			quote: {
-				lines: [{
-					kind: "social_standalone",
-					label: `DJ Night ticket only (${AFFILIATION_LABELS[input.affiliation]})`,
-					amount
-				}],
-				total: amount,
-				currency: "PKR",
-				configVersion,
-				feeBasis: "Per person",
-				socialEntitlement: "standalone",
-				notices: [],
-				requiresPolicyApproval: false
-			}
-		};
+function createDemoStore(options = {}) {
+	const initial = () => ({
+		content: structuredClone(options.content ?? eventContent),
+		syntheticHolds: structuredClone(options.holds ?? {}),
+		registrations: structuredClone(options.registrations ?? []),
+		coupons: structuredClone(options.coupons ?? []),
+		emailEvents: [],
+		failNextSubmissions: 0,
+		submissions: {},
+		adminSession: null
+	});
+	let state = initial();
+	const listeners = /* @__PURE__ */ new Set();
+	const notify = () => {
+		for (const listener of listeners) listener();
+	};
+	return {
+		getState: () => state,
+		setState(update) {
+			state = update(state);
+			notify();
+		},
+		subscribe(listener) {
+			listeners.add(listener);
+			return () => listeners.delete(listener);
+		},
+		reset() {
+			state = {
+				...initial(),
+				adminSession: state.adminSession
+			};
+			notify();
+		},
+		now: options.now ?? (() => /* @__PURE__ */ new Date())
+	};
+}
+// src/domain/registration/sender.ts
+/** One-line description of a payment, e.g. "Ali Khan · Txn 123456" (legacy records add the amount typed). */
+function describeSender(sender) {
+	const paid = sender.paidAmount ? `Rs ${Number(sender.paidAmount).toLocaleString("en-PK")} paid` : "";
+	return [
+		sender.senderName,
+		`Txn ${sender.transactionId}`,
+		paid
+	].filter(Boolean).join(" · ");
+}
+/**
+* How a record's payment is identified: sender details, or the transaction ID
+* on records made before the revision.
+*/
+function paymentReference(payment) {
+	if (payment.sender) return describeSender(payment.sender);
+	return payment.transactionId ? `Transaction ID ${payment.transactionId} (legacy)` : "";
+}
+// src/domain/registration/types.ts
+const REGISTRATION_STATUS_LABELS = {
+	pending_verification: "Pending verification",
+	confirmed: "Confirmed",
+	rejected: "Rejected"
+};
+// src/domain/admin/csv.ts
+/**
+* CSV encoding for organizer exports (RFC 4180, Excel compatible).
+*
+* - Fields containing commas, quotes or line breaks are quoted; quotes doubled.
+* - Values starting with `=`, `+`, `-`, `@`, tab or carriage return are prefixed
+*   with an apostrophe so spreadsheets do not evaluate them as formulas.
+* - Rows end with CRLF; a UTF-8 byte-order mark lets Excel detect Unicode.
+*/
+const FORMULA_PREFIX = /^[=+\-@\t\r]/;
+function escapeCsvField(value) {
+	if (value === null || value === void 0) return "";
+	let text = String(value);
+	if (typeof value === "string" && FORMULA_PREFIX.test(text)) text = `'${text}`;
+	return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, "\"\"")}"` : text;
+}
+function toCsv(rows, columns, options = {}) {
+	const lines = [columns.map((column) => escapeCsvField(column.header)).join(","), ...rows.map((row) => columns.map((column) => escapeCsvField(column.value(row))).join(","))];
+	return `${options.bom === false ? "" : "﻿"}${lines.join("\r\n")}\r\n`;
+}
+// src/domain/admin/registrations.ts
+const digits = (value) => value.replace(/\D/g, "");
+/**
+* Matches ID, discount code, name, email or phone (ignoring formatting) of the
+* registrant and team.
+*/
+function matchesRegistrationSearch(record, search) {
+	const needle = search.trim().toLowerCase();
+	if (!needle) return true;
+	const needleDigits = digits(needle);
+	const people = [{
+		name: record.participant.fullName,
+		email: record.participant.email,
+		phone: record.participant.phone
+	}, ...(record.team?.members ?? []).map((member) => ({
+		name: member.name,
+		email: member.email,
+		phone: member.phone
+	}))];
+	if (record.id.toLowerCase().includes(needle)) return true;
+	if (record.quote.discount?.code.toLowerCase() === needle) return true;
+	if (record.team?.teamName.toLowerCase().includes(needle)) return true;
+	return people.some((person) => person.name.toLowerCase().includes(needle) || (normalizeEmail(person.email) ?? person.email.toLowerCase()).includes(needle) || needleDigits.length >= 4 && digits(person.phone).includes(needleDigits.replace(/^0/, "")));
+}
+function matchesCompetitionFilter(record, filter) {
+	if (filter === "all") return true;
+	if (filter === "social") return record.mode === "social_only";
+	return record.competitionId === filter;
+}
+function matchesDjTicketFilter(record, filter) {
+	if (filter === "all") return true;
+	return record.socialEntitlement !== "none" === (filter === "with");
+}
+/** Filters, sorts and paginates registrations for the admin list. */
+function queryRegistrations(records, query) {
+	const sorted = [...records.filter((record) => matchesCompetitionFilter(record, query.competition) && (query.status === "all" || record.status === query.status) && matchesDjTicketFilter(record, query.djTicket) && matchesRegistrationSearch(record, query.search))].sort((a, b) => {
+		switch (query.sort) {
+			case "oldest": return a.createdAt.localeCompare(b.createdAt);
+			case "name": return a.participant.fullName.localeCompare(b.participant.fullName);
+			case "amount": return b.quote.total - a.quote.total || b.createdAt.localeCompare(a.createdAt);
+			case "newest": return b.createdAt.localeCompare(a.createdAt);
+		}
+	});
+	const pageSize = Math.max(1, query.pageSize);
+	const pageCount = Math.max(1, Math.ceil(sorted.length / pageSize));
+	const page = Math.min(Math.max(1, query.page), pageCount);
+	return {
+		items: sorted.slice((page - 1) * pageSize, page * pageSize),
+		total: sorted.length,
+		page,
+		pageCount
+	};
+}
+function countByStatus(records) {
+	const counts = {
+		total: 0,
+		pending_verification: 0,
+		confirmed: 0,
+		rejected: 0
+	};
+	for (const record of records) {
+		counts.total += 1;
+		counts[record.status] += 1;
 	}
-	if (!input.competitionId) return fail("competition_required", "Choose a competition to see the fee.");
-	const competition = content.competitions.find((c) => c.id === input.competitionId);
-	if (!competition) return fail("unknown_competition", "This competition is not available.");
-	const fee = competition.fee[input.affiliation];
-	if (competition.entry.kind === "team" && input.memberAffiliations?.some((member) => member !== input.affiliation)) {
-		const { bulc, outsider } = competition.fee;
-		return fail("mixed_team_policy_unresolved", `Pricing for teams that mix BULC students and students from other universities has not been confirmed. Base rates are ${formatPKR(bulc.amount)} for BULC teams and ${formatPKR(outsider.amount)} for teams from other universities.`);
-	}
-	const lines = [{
-		kind: "entry",
-		label: `${competition.name} — ${AFFILIATION_LABELS[input.affiliation]}`,
-		amount: fee.amount
-	}];
-	const notices = [];
-	let socialEntitlement = "none";
-	let requiresPolicyApproval = false;
-	if (fee.social === "included") {
-		if (input.socialAddOn) return fail("social_addon_unavailable", "A DJ Night ticket is already included in this fee.");
-		lines.push({
-			kind: "social_included",
-			label: "DJ Night ticket included",
-			amount: 0
+	return counts;
+}
+// src/domain/admin/export.ts
+/** Registrations whose fee includes or buys a DJ Night ticket. */
+function holdsDjTicket(record) {
+	return matchesDjTicketFilter(record, "with");
+}
+function matchesExportScope(record, scope) {
+	if (scope === "all") return true;
+	if (scope === "dj-night") return holdsDjTicket(record);
+	if (scope === "social") return record.mode === "social_only";
+	return record.competitionId === scope;
+}
+/** How a registration holds a DJ Night ticket, for lists and exports. */
+const DJ_TICKET_LABELS = {
+	none: "No",
+	included: "Included",
+	included_coverage_unresolved: "Included (member coverage TBC)",
+	addon: "Add-on",
+	standalone: "Standalone ticket"
+};
+/** "2026-12-01 14:12" in Asia/Karachi. */
+function formatPktTimestamp(iso) {
+	const parts = new Intl.DateTimeFormat("en-GB", {
+		timeZone: "Asia/Karachi",
+		year: "numeric",
+		month: "2-digit",
+		day: "2-digit",
+		hour: "2-digit",
+		minute: "2-digit",
+		hour12: false
+	}).formatToParts(new Date(iso));
+	const get = (type) => parts.find((part) => part.type === type)?.value ?? "";
+	return `${get("year")}-${get("month")}-${get("day")} ${get("hour")}:${get("minute")}`;
+}
+const has = (competition, key) => competition?.extraFields.some((field) => field.key === key) ?? false;
+/**
+* Columns for an export. Each competition list includes only the fields that
+* competition collects. Payment screenshots, pitch files and CNICs are never
+* exported; payments are identified by sender details with the account masked
+* (or the transaction ID on legacy records).
+*/
+function exportColumns(competition) {
+	const columns = [
+		{
+			header: "Registration ID",
+			value: (r) => r.id
+		},
+		{
+			header: "Status",
+			value: (r) => REGISTRATION_STATUS_LABELS[r.status]
+		},
+		{
+			header: "Submitted (PKT)",
+			value: (r) => formatPktTimestamp(r.createdAt)
+		},
+		{
+			header: "Affiliation",
+			value: (r) => AFFILIATION_LABELS[r.affiliation]
+		},
+		{
+			header: competition?.entry.kind === "team" ? "Captain name" : "Full name",
+			value: (r) => r.participant.fullName
+		},
+		{
+			header: "Email",
+			value: (r) => r.participant.email
+		},
+		{
+			header: "WhatsApp",
+			value: (r) => r.participant.phone
+		},
+		{
+			header: "University",
+			value: (r) => r.participant.university
+		},
+		{
+			header: "Department / program",
+			value: (r) => r.participant.department
+		},
+		{
+			header: "Semester",
+			value: (r) => r.participant.semester
+		},
+		{
+			header: "Enrollment number",
+			value: (r) => r.participant.enrollmentNumber
+		}
+	];
+	if (competition === null) columns.push({
+		header: "Registration type",
+		value: (r) => r.mode === "social_only" ? "DJ Night ticket only" : "Competition entry"
+	}, {
+		header: "Competition",
+		value: (r) => r.competitionId ?? ""
+	});
+	if (competition?.entry.kind === "team") {
+		const pubg = has(competition, "inGameId");
+		const pitch = has(competition, "startupDescription");
+		if (has(competition, "teamName")) columns.push({
+			header: `${competition.entry.unitNoun === "squad" ? "Squad" : "Team"} name`,
+			value: (r) => r.team?.teamName
 		});
-		if (fee.socialCoverage === "unresolved_team") {
-			socialEntitlement = "included_coverage_unresolved";
-			notices.push(COVERAGE_NOTICE);
-			requiresPolicyApproval = true;
-		} else socialEntitlement = "included";
-	} else if (input.socialAddOn) {
-		if (fee.socialCoverage === "unresolved_team") return fail("team_social_policy_unresolved", "DJ Night tickets for teams are not available yet: the organizers have not confirmed whether one ticket covers the captain or every member.");
-		lines.push({
-			kind: "social_addon",
-			label: "DJ Night ticket add-on",
-			amount: content.djNight.bulcAddOn
+		columns.push({
+			header: "Team size",
+			value: (r) => r.team ? r.team.members.length + 1 : 1
+		}, {
+			header: "Other members (name | WhatsApp | university)",
+			value: (r) => r.team?.members.map((m) => `${m.name} | ${m.phone} | ${m.university}`).join("; ") ?? ""
 		});
-		socialEntitlement = "addon";
+		if (pubg) columns.push({
+			header: "Captain in-game ID",
+			value: (r) => r.team?.captainInGameId
+		}, {
+			header: "Member in-game IDs",
+			value: (r) => r.team?.members.map((m) => m.inGameId || "(none)").join("; ")
+		});
+		else columns.push({
+			header: "Member emails",
+			value: (r) => r.team?.members.map((m) => m.email).join("; ")
+		});
+		if (pitch) columns.push({
+			header: "Startup / idea",
+			value: (r) => r.team?.startupName
+		}, {
+			header: "Description",
+			value: (r) => r.team?.startupDescription
+		}, {
+			header: "Prototype link",
+			value: (r) => r.team?.prototypeLink
+		}, {
+			header: "Pitch deck file",
+			value: (r) => r.pitch?.deck.name
+		}, {
+			header: "Product visuals",
+			value: (r) => r.pitch?.visuals.map((file) => file.name).join("; ")
+		});
 	}
+	if (has(competition, "gamingHandle")) columns.push({
+		header: "In-game handle",
+		value: (r) => r.extras.gamingHandle
+	});
+	if (has(competition, "munExperience")) columns.push({
+		header: "Prior MUN experience",
+		value: (r) => r.extras.munExperience
+	}, {
+		header: "Portfolio preference",
+		value: (r) => r.extras.munPortfolioPreference
+	});
+	columns.push({
+		header: "DJ Night ticket",
+		value: (r) => DJ_TICKET_LABELS[r.socialEntitlement]
+	}, {
+		header: "Subtotal (PKR)",
+		value: (r) => r.quote.discount?.subtotal ?? r.quote.total
+	}, {
+		header: "Discount code",
+		value: (r) => r.quote.discount?.code ?? ""
+	}, {
+		header: "Discount (PKR)",
+		value: (r) => r.quote.discount?.discount ?? 0
+	}, {
+		header: "Amount due (PKR)",
+		value: (r) => r.quote.total
+	}, {
+		header: "Paid from",
+		value: (r) => paymentReference(r.payment)
+	});
+	return columns;
+}
+function exportRegistrationsCsv(records, competition) {
+	return toCsv(records, exportColumns(competition));
+}
+function exportFileName(scope, now) {
+	return `bulcathon-2026-${scope}-${formatPktTimestamp(now.toISOString()).replace(/[: ]/g, "-")}.csv`;
+}
+// src/domain/eventDate.ts
+/** Parses an ISO-8601 timestamp; returns `null` for missing or invalid values. */
+function parseTimestamp(value) {
+	if (!value) return null;
+	if (!/(Z|[+-]\d{2}:\d{2})$/.test(value)) return null;
+	const date = new Date(value);
+	return Number.isNaN(date.getTime()) ? null : date;
+}
+// src/domain/admin/settings.ts
+function settingsFromContent(content) {
+	return {
+		globalOpen: content.registration.globalOpen,
+		deadline: content.registration.deadline,
+		competitions: Object.fromEntries(content.competitions.map((competition) => [competition.id, {
+			registrationOpen: competition.registrationOpen,
+			cap: competition.capacity.cap,
+			deadline: competition.registrationDeadline ?? null
+		}]))
+	};
+}
+/**
+* Validates organizer settings. A cap may never drop below the entries that
+* already hold seats (pending + confirmed).
+*/
+function validateSettingsUpdate(content, update, activeHolds) {
+	const errors = {};
+	if (update.deadline !== null && !parseTimestamp(update.deadline)) errors.deadline = "Enter a valid date and time.";
+	for (const competition of content.competitions) {
+		const settings = update.competitions[competition.id];
+		if (settings?.deadline && !parseTimestamp(settings.deadline)) errors[`deadline.${competition.id}`] = "Enter a valid date and time.";
+		if (!settings || settings.cap === null) continue;
+		if (!Number.isInteger(settings.cap) || settings.cap < 1) {
+			errors[`cap.${competition.id}`] = "Use a whole number of at least 1, or leave empty for no cap.";
+			continue;
+		}
+		const held = activeHolds(competition.id);
+		if (settings.cap < held) errors[`cap.${competition.id}`] = `${held} ${held === 1 ? "entry already holds a seat" : "entries already hold seats"}; the cap cannot be lower.`;
+	}
+	return errors;
+}
+/**
+* Applies validated settings to content. These settings do not affect fees, so
+* the fee config version (used to detect price changes mid-registration) is kept.
+*/
+function applySettingsUpdate(content, update) {
+	return {
+		...content,
+		registration: {
+			...content.registration,
+			globalOpen: update.globalOpen,
+			deadline: update.deadline
+		},
+		competitions: content.competitions.map((competition) => {
+			const settings = update.competitions[competition.id];
+			if (!settings) return competition;
+			return {
+				...competition,
+				registrationOpen: settings.registrationOpen,
+				registrationDeadline: settings.deadline ?? null,
+				capacity: {
+					...competition.capacity,
+					cap: settings.cap
+				}
+			};
+		})
+	};
+}
+// src/domain/registration/status.ts
+const TRANSITIONS = {
+	pending_verification: ["confirmed", "rejected"],
+	confirmed: [],
+	rejected: []
+};
+function canTransition(from, to) {
+	return TRANSITIONS[from].includes(to);
+}
+// src/services/contracts/result.ts
+function ok(data) {
 	return {
 		ok: true,
-		quote: {
-			lines,
-			total: lines.reduce((sum, line) => sum + line.amount, 0),
-			currency: "PKR",
-			configVersion,
-			feeBasis: FEE_BASIS_LABELS[competition.fee.basis],
-			socialEntitlement,
-			notices,
-			requiresPolicyApproval
+		data
+	};
+}
+function fail(code, message, extra = {}) {
+	return {
+		ok: false,
+		error: {
+			code,
+			message,
+			...extra
 		}
 	};
 }
-// src/domain/registration/request.ts
-function hasField(competition, key) {
-	return competition.extraFields.some((field) => field.key === key);
-}
-/** Demo mode applies until live registration is approved. */
-function isDemoRegistration(content) {
-	return !content.registration.liveRegistrationEnabled;
-}
+// src/domain/capacity.ts
 /**
-* Full validation of a submitted request, as a trusted server would run it.
-* Rejects incompatible fields instead of silently ignoring them.
+* Remaining seats for a capped competition: `max(0, cap - active holds)`.
+* Active holds are pending-verification plus confirmed entries.
+* Returns `null` when the competition has no cap.
 */
-function validateRegistrationRequest(content, request) {
-	const problems = [];
-	const options = { demo: isDemoRegistration(content) };
-	let fieldErrors = {
-		...validateParticipant(request.mode, request.affiliation, request.participant, options),
-		...validatePayment(request.payment.sender, request.payment.screenshot, content.payment.evidence)
+function computeRemaining(capacity, activeHolds) {
+	if (capacity.cap === null) return null;
+	if (!Number.isInteger(activeHolds) || activeHolds < 0) throw new RangeError(`Active holds must be a non-negative integer, received ${activeHolds}`);
+	return Math.max(0, capacity.cap - activeHolds);
+}
+// src/services/mock/mockContentService.ts
+/** Pending and confirmed counts: synthetic presets plus active demo records. */
+function countHolds(state, id) {
+	let { pending, confirmed } = state.syntheticHolds[id] ?? {
+		pending: 0,
+		confirmed: 0
 	};
-	const fields = participantFieldsFor(request.mode, request.affiliation);
-	if (!fields.cnic && request.participant.cnic) problems.push("A CNIC is asked only from students of other universities.");
-	if (!fields.enrollmentNumber && request.participant.enrollmentNumber) problems.push("Enrollment numbers apply only to BULC students.");
-	if (!fields.studyDetails && (request.participant.department || request.participant.semester)) problems.push("A DJ Night ticket does not need department or semester details.");
-	if (request.mode === "social_only") {
-		if (request.competitionId || request.team || request.pitch || request.socialAddOn || Object.keys(request.extras).length) problems.push("A DJ Night ticket cannot include competition details.");
-		return {
-			fieldErrors,
-			problems
-		};
-	}
-	const competition = content.competitions.find((candidate) => candidate.id === request.competitionId);
-	if (!competition || !competition.visible) {
-		problems.push("Choose a valid competition.");
-		return {
-			fieldErrors,
-			problems
-		};
-	}
-	if (competition.entry.kind === "team") {
-		if (!request.team) problems.push("Team details are required for this competition.");
-		else fieldErrors = {
-			...fieldErrors,
-			...validateTeam(competition, request.participant, request.team, options)
-		};
-		if (hasField(competition, "pitchDeck")) fieldErrors = {
-			...fieldErrors,
-			...validatePitchFiles(request.pitch?.deck ?? null, request.pitch?.visuals ?? [], content.registration.uploads)
-		};
-		else if (request.pitch) problems.push("File uploads do not apply to this competition.");
-		if (Object.keys(request.extras).length) problems.push("Individual details do not apply to team competitions.");
-	} else {
-		if (request.team) problems.push("Team details do not apply to individual competitions.");
-		if (request.pitch) problems.push("File uploads do not apply to this competition.");
-		const allowed = new Set(competition.extraFields.map((field) => field.key));
-		if (Object.keys(request.extras).some((key) => !allowed.has(key))) problems.push("Some details do not apply to this competition.");
-		fieldErrors = {
-			...fieldErrors,
-			...validateExtras(competition, request.extras)
-		};
+	for (const record of state.registrations) {
+		if (record.competitionId !== id || !isActiveStatus(record.status)) continue;
+		if (record.status === "confirmed") confirmed += 1;
+		else pending += 1;
 	}
 	return {
-		fieldErrors,
-		problems
+		pending,
+		confirmed
 	};
 }
-// src/domain/registration/coupons.ts
-/** Message shown when a discount would leave nothing to pay. */
-const ZERO_PAYABLE_MESSAGE = "This discount leaves nothing to pay. Registrations without a payment can’t be submitted until the organizers approve how they are reviewed.";
+function availabilityFor(state, id) {
+	const competition = state.content.competitions.find((candidate) => candidate.id === id);
+	if (!competition) return void 0;
+	const { pending, confirmed } = countHolds(state, id);
+	return {
+		competitionId: id,
+		cap: competition.capacity.cap,
+		unit: competition.capacity.unit,
+		pending,
+		confirmed,
+		remaining: computeRemaining(competition.capacity, pending + confirmed),
+		isDemoData: true
+	};
+}
+// src/services/mock/mockAdminService.ts
+const MAX_REASON$1 = 300;
+/**
+* Phase 1 organizer operations over the demo store. Mirrors the rules a
+* Phase 2 server transaction must enforce: session required, valid status
+* transitions only, one email event per decision and capacity released on
+* rejection (rejected entries no longer count as holds).
+*/
+function createMockAdminService(store) {
+	const requireSession = () => store.getState().adminSession ? null : fail("unauthorized", "Please sign in to the organizer demo.");
+	return {
+		async getDashboardSummary() {
+			const denied = requireSession();
+			if (denied) return denied;
+			const state = store.getState();
+			const breakdown = [...state.content.competitions.map((competition) => ({
+				id: competition.id,
+				label: competition.shortName,
+				counts: countByStatus(state.registrations.filter((r) => r.competitionId === competition.id))
+			})), {
+				id: "social",
+				label: "DJ Night ticket only",
+				counts: countByStatus(state.registrations.filter((r) => r.mode === "social_only"))
+			}];
+			return ok({
+				counts: countByStatus(state.registrations),
+				breakdown,
+				capped: state.content.competitions.filter((competition) => competition.capacity.cap !== null).map((competition) => availabilityFor(state, competition.id)).filter((entry) => entry !== void 0),
+				simulatedEmails: state.emailEvents.length,
+				isDemo: true
+			});
+		},
+		async listRegistrations(query) {
+			const denied = requireSession();
+			if (denied) return denied;
+			return ok(queryRegistrations(store.getState().registrations, query));
+		},
+		async getRegistration(id) {
+			const denied = requireSession();
+			if (denied) return denied;
+			const state = store.getState();
+			const record = state.registrations.find((candidate) => candidate.id === id);
+			if (!record) return fail("not_found", "Registration not found.");
+			return ok({
+				record,
+				emailEvents: state.emailEvents.filter((event) => event.registrationId === id)
+			});
+		},
+		async verifyPayment(id, decision) {
+			const denied = requireSession();
+			if (denied) return denied;
+			const state = store.getState();
+			const record = state.registrations.find((candidate) => candidate.id === id);
+			if (!record) return fail("not_found", "Registration not found.");
+			const target = decision.decision === "approve" ? "confirmed" : "rejected";
+			if (!canTransition(record.status, target)) return fail("conflict", `This registration is already ${REGISTRATION_STATUS_LABELS[record.status].toLowerCase()}; it can no longer be changed here.`);
+			let note = null;
+			if (decision.decision === "reject") {
+				note = decision.reason.trim();
+				if (!note) return fail("validation", "A reason is required to reject a payment.", { fieldErrors: { reason: "Enter a reason for the participant and other organizers." } });
+				if (note.length > MAX_REASON$1) return fail("validation", `Keep the reason under ${MAX_REASON$1} characters.`, { fieldErrors: { reason: `Keep the reason under ${MAX_REASON$1} characters.` } });
+			}
+			const at = store.now().toISOString();
+			const actor = state.adminSession?.displayName ?? "Organizer";
+			const updated = {
+				...record,
+				status: target,
+				history: [...record.history, {
+					status: target,
+					at,
+					actor,
+					note
+				}]
+			};
+			const type = target === "confirmed" ? "registration_confirmed" : "registration_rejected";
+			const email = {
+				id: `${id}:${type}`,
+				type,
+				registrationId: id,
+				to: record.participant.email,
+				at,
+				delivery: "simulated"
+			};
+			store.setState((current) => ({
+				...current,
+				registrations: current.registrations.map((candidate) => candidate.id === id ? updated : candidate),
+				emailEvents: current.emailEvents.some((event) => event.id === email.id) ? current.emailEvents : [...current.emailEvents, email]
+			}));
+			return ok(updated);
+		},
+		async exportRegistrations(scope) {
+			const denied = requireSession();
+			if (denied) return denied;
+			const state = store.getState();
+			const crossCutting = scope === "all" || scope === "social" || scope === "dj-night";
+			const competition = crossCutting ? null : state.content.competitions.find((candidate) => candidate.id === scope) ?? null;
+			if (!crossCutting && !competition) return fail("not_found", "Competition not found.");
+			const rows = state.registrations.filter((record) => matchesExportScope(record, scope)).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+			return ok({
+				fileName: exportFileName(scope === "social" ? "dj-night-tickets-only" : scope === "dj-night" ? "dj-night-guests" : scope, store.now()),
+				csv: exportRegistrationsCsv(rows, competition),
+				rowCount: rows.length
+			});
+		},
+		async getRegistrationSettings() {
+			const denied = requireSession();
+			if (denied) return denied;
+			return ok(settingsFromContent(store.getState().content));
+		},
+		async updateRegistrationSettings(update) {
+			const denied = requireSession();
+			if (denied) return denied;
+			const state = store.getState();
+			const errors = validateSettingsUpdate(state.content, update, (id) => {
+				const { pending, confirmed } = countHolds(state, id);
+				return pending + confirmed;
+			});
+			if (Object.keys(errors).length > 0) return fail("validation", "Some settings need attention.", { fieldErrors: errors });
+			store.setState((current) => ({
+				...current,
+				content: applySettingsUpdate(current.content, update)
+			}));
+			return ok(settingsFromContent(store.getState().content));
+		},
+		async listCoupons() {
+			const denied = requireSession();
+			if (denied) return denied;
+			const state = store.getState();
+			const now = store.now();
+			return ok(state.coupons.map((coupon) => summarizeCoupon(coupon, state.registrations, now)));
+		},
+		async saveCoupon(input, existingCode) {
+			const denied = requireSession();
+			if (denied) return denied;
+			const state = store.getState();
+			const now = store.now();
+			const code = normalizeCouponCode(input.code) ?? input.code.trim().toUpperCase();
+			const existing = existingCode === null ? null : state.coupons.find((coupon) => coupon.code === existingCode);
+			if (existingCode !== null && !existing) return fail("not_found", "Coupon not found.");
+			if (existing?.archived) return fail("conflict", "Archived coupons cannot be edited.");
+			if (existing && code !== existing.code) return fail("validation", "The code cannot be changed after the coupon is created.", { fieldErrors: { code: "The code cannot be changed. Archive it and create a new one." } });
+			const at = now.toISOString();
+			const actor = state.adminSession?.displayName ?? "Organizer";
+			const candidate = {
+				...input,
+				code,
+				note: input.note.trim(),
+				archived: false,
+				createdAt: existing?.createdAt ?? at,
+				updatedAt: at,
+				history: [...existing?.history ?? [], {
+					action: existing ? "edited" : "created",
+					at,
+					actor
+				}]
+			};
+			const formats = [...state.content.competitions.map((competition) => competition.id), "dj-only"];
+			const errors = validateCoupon(candidate, state.coupons.filter((coupon) => coupon.code !== existing?.code), formats);
+			const summary = summarizeCoupon(candidate, state.registrations, now);
+			if (!errors.maxRedemptions && candidate.maxRedemptions !== null && candidate.maxRedemptions < summary.uses) errors.maxRedemptions = `${summary.uses} registrations already use this code; the limit cannot be lower.`;
+			if (Object.keys(errors).length > 0) return fail("validation", "Some coupon details need attention.", { fieldErrors: errors });
+			store.setState((current) => ({
+				...current,
+				coupons: existing ? current.coupons.map((coupon) => coupon.code === existing.code ? candidate : coupon) : [...current.coupons, candidate]
+			}));
+			return ok(summary);
+		},
+		async setCouponEnabled(code, enabled) {
+			return changeCoupon(code, enabled ? "enabled" : "disabled", (coupon) => ({
+				...coupon,
+				enabled
+			}));
+		},
+		async archiveCoupon(code) {
+			return changeCoupon(code, "archived", (coupon) => ({
+				...coupon,
+				enabled: false,
+				archived: true
+			}));
+		},
+		subscribe: (listener) => store.subscribe(listener)
+	};
+	function changeCoupon(code, action, change) {
+		const denied = requireSession();
+		if (denied) return Promise.resolve(denied);
+		const state = store.getState();
+		const coupon = state.coupons.find((candidate) => candidate.code === code);
+		if (!coupon) return Promise.resolve(fail("not_found", "Coupon not found."));
+		if (coupon.archived) return Promise.resolve(fail("conflict", "This coupon is archived and can no longer change."));
+		const at = store.now().toISOString();
+		const actor = state.adminSession?.displayName ?? "Organizer";
+		const updated = {
+			...change(coupon),
+			updatedAt: at,
+			history: [...coupon.history, {
+				action,
+				at,
+				actor
+			}]
+		};
+		store.setState((current) => ({
+			...current,
+			coupons: current.coupons.map((candidate) => candidate.code === code ? updated : candidate)
+		}));
+		return Promise.resolve(ok(summarizeCoupon(updated, state.registrations, store.now())));
+	}
+}
+// server/http.ts
+/** JSON response with no caching; API responses carry personal data. */
+function json(body, status = 200, headers = {}) {
+	return new Response(JSON.stringify(body), {
+		status,
+		headers: {
+			"Content-Type": "application/json; charset=utf-8",
+			"Cache-Control": "no-store",
+			...headers
+		}
+	});
+}
+const STATUS = {
+	not_found: 404,
+	invalid_content: 500,
+	unavailable: 503,
+	validation: 422,
+	conflict: 409,
+	closed: 409,
+	sold_out: 409,
+	duplicate: 409,
+	quote_changed: 409,
+	policy_unresolved: 422,
+	coupon_invalid: 422,
+	unauthorized: 401,
+	unknown: 500
+};
+function errorResponse(error, headers = {}) {
+	return json({
+		ok: false,
+		error
+	}, STATUS[error.code], headers);
+}
+function okResponse(data, status = 200) {
+	return json({
+		ok: true,
+		data
+	}, status);
+}
+/** Thrown inside handlers to end the request with a typed error. */
+var HttpError = class extends Error {
+	body;
+	constructor(body) {
+		super(body.message);
+		this.body = body;
+	}
+};
+function httpError(code, message, extra = {}) {
+	return new HttpError({
+		code,
+		message,
+		...extra
+	});
+}
+const UNAVAILABLE_MESSAGE = "The registration service is temporarily unavailable. Nothing was submitted — please try again shortly.";
 // src/domain/registrationStatus.ts
 /**
 * Public wording. A full competition reads exactly like a closed one: seat
@@ -1918,21 +2630,7 @@ function getCompetitionRegistrationStatus(content, competition, remaining, now =
 	if (typeof remaining === "number" && remaining <= 0) return blocked("sold_out");
 	return OPEN;
 }
-// src/domain/capacity.ts
-/**
-* Remaining seats for a capped competition: `max(0, cap - active holds)`.
-* Active holds are pending-verification plus confirmed entries.
-* Returns `null` when the competition has no cap.
-*/
-function computeRemaining(capacity, activeHolds) {
-	if (capacity.cap === null) return null;
-	if (!Number.isInteger(activeHolds) || activeHolds < 0) throw new RangeError(`Active holds must be a non-negative integer, received ${activeHolds}`);
-	return Math.max(0, capacity.cap - activeHolds);
-}
 // server/submission.ts
-/** Competitions whose live registration needs uploads this server does not take yet. */
-const LIVE_UNSUPPORTED_COMPETITIONS = ["launchpad-live"];
-const LIVE_UNSUPPORTED_MESSAGE = "Online registration for this competition opens soon. Its pitch deck upload is not available yet.";
 /** Lookup keys for duplicate and clash checks: normalized emails and phones. */
 function identityKeys(request) {
 	const keys = /* @__PURE__ */ new Set();
@@ -1954,17 +2652,14 @@ function evaluateSubmission(request, state) {
 	const { content, now } = state;
 	const competitionName = (id) => content.competitions.find((c) => c.id === id)?.name ?? "a competition";
 	if (!content.registration.liveRegistrationEnabled) throw httpError("closed", "Registration has not opened yet.");
-	if (request.competitionId && LIVE_UNSUPPORTED_COMPETITIONS.includes(request.competitionId)) throw httpError("closed", LIVE_UNSUPPORTED_MESSAGE);
 	const quoted = quoteRegistration(content, {
 		mode: request.mode,
 		affiliation: request.affiliation,
 		competitionId: request.competitionId,
-		socialAddOn: request.socialAddOn,
-		memberAffiliations: request.team?.members.map((member) => member.affiliation)
+		socialAddOn: request.socialAddOn
 	});
 	if (!quoted.ok) throw httpError("policy_unresolved", quoted.message);
-	const quote = quoted.quote;
-	if (quote.requiresPolicyApproval) throw httpError("policy_unresolved", COVERAGE_BLOCKED_MESSAGE);
+	let quote = quoted.quote;
 	const validation = validateRegistrationRequest(content, request);
 	if (validation.problems.length || Object.keys(validation.fieldErrors).length) throw httpError("validation", "Some details need attention before you can submit.", {
 		details: validation.problems,
@@ -1979,7 +2674,17 @@ function evaluateSubmission(request, state) {
 		const status = getGlobalRegistrationStatus(content, now);
 		if (!status.open) throw httpError("closed", status.message);
 	}
-	if (request.couponCode) throw httpError("coupon_invalid", "Discount codes are not available yet. The code has been removed from your total.");
+	if (request.couponCode) {
+		const priced = quoteWithCoupon(quote, request.couponCode, state.coupons ?? [], {
+			mode: request.mode,
+			affiliation: request.affiliation,
+			competitionId: request.competitionId,
+			now,
+			registrations: state.couponRegistrations ?? []
+		});
+		if (!priced.ok) throw httpError("coupon_invalid", `${priced.message} It has been removed from your total.`);
+		quote = priced.quote;
+	}
 	if (quote.total === 0 && !content.registration.allowZeroPayable) throw httpError("policy_unresolved", ZERO_PAYABLE_MESSAGE);
 	if (quote.total !== request.acknowledgedQuote.total || quote.configVersion !== request.acknowledgedQuote.configVersion) throw httpError("quote_changed", "The fee changed while you were registering. Please review the updated amount.");
 	if (state.transactionUsed) throw httpError("duplicate", "This transaction ID has already been used for another registration. Each payment can be used for one registration only.", { fieldErrors: { "payment.sender.transactionId": "This transaction ID has already been used." } });
@@ -1998,7 +2703,7 @@ function newRegistrationId() {
 	const bytes = crypto.getRandomValues(/* @__PURE__ */ new Uint8Array(8));
 	return `BULC-${Array.from(bytes, (byte) => ID_ALPHABET[byte % 31]).join("")}`;
 }
-/** The record to store; the screenshot's Drive ID is kept outside it. */
+/** The record to store; Drive file IDs are kept outside it. */
 function buildRecord(id, request, quote, at) {
 	return {
 		id,
@@ -2009,7 +2714,7 @@ function buildRecord(id, request, quote, at) {
 		participant: request.participant,
 		studentIdFile: null,
 		team: request.team,
-		pitch: null,
+		pitch: request.pitch,
 		extras: request.extras,
 		socialEntitlement: quote.socialEntitlement,
 		quote,
@@ -2029,6 +2734,10 @@ function buildRecord(id, request, quote, at) {
 }
 // server/store.ts
 const sha256 = (value) => createHash("sha256").update(value).digest("hex");
+function couponLock(raw) {
+	const code = raw ? normalizeCouponCode(raw) : null;
+	return code ? sha256(`coupon:${code}`) : null;
+}
 async function readLiveConfig(db, tx) {
 	const ref = db.doc("config/registration");
 	const data = (tx ? await tx.get(ref) : await ref.get()).data() ?? {};
@@ -2045,11 +2754,7 @@ function liveContent(config, organizerTest = false) {
 		registration: {
 			...base.registration,
 			liveRegistrationEnabled: config.liveEnabled || organizerTest
-		},
-		competitions: base.competitions.map((competition) => LIVE_UNSUPPORTED_COMPETITIONS.includes(competition.id) ? {
-			...competition,
-			registrationOpen: false
-		} : competition)
+		}
 	};
 }
 /** The record as the app sees it, without server-only fields. */
@@ -2065,10 +2770,12 @@ async function loadState(db, request, tx) {
 	if (request.mode === "competition" && request.competitionId) activeHolds = (await get(db.collection("registrations").where("competitionId", "==", request.competitionId))).docs.filter((doc) => isActiveStatus(doc.data().status)).length;
 	const txnRef = db.doc(`transactions/${sha256(transactionKey(request.payment.sender.transactionId))}`);
 	const transactionUsed = (tx ? await tx.get(txnRef) : await txnRef.get()).exists;
+	const couponData = await couponState(db, request.couponCode, tx);
 	return {
 		related,
 		activeHolds,
-		transactionUsed
+		transactionUsed,
+		...couponData
 	};
 }
 /** Finds an earlier submission with the same idempotency key. */
@@ -2096,7 +2803,11 @@ async function precheckSubmission(db, request, now, organizerTest = false) {
 */
 async function saveSubmission(db, request, options) {
 	const keys = identityKeys(request);
-	const lockIds = [...keys.map((key) => sha256(key)), ...request.competitionId ? [sha256(`cap:${request.competitionId}`)] : []];
+	const lockIds = [
+		...keys.map((key) => sha256(key)),
+		...request.competitionId ? [sha256(`cap:${request.competitionId}`)] : [],
+		...couponLock(request.couponCode) ? [couponLock(request.couponCode)] : []
+	];
 	const txnKey = transactionKey(request.payment.sender.transactionId);
 	return db.runTransaction(async (tx) => {
 		const idemRef = db.doc(`idempotency/${options.idempotencyKey}`);
@@ -2176,6 +2887,89 @@ async function listRegistrations(db) {
 }
 async function screenshotFileId(db, id) {
 	return (await db.doc(`registrations/${id}`).get()).data()?.screenshotFileId ?? null;
+}
+// server/coupons.ts
+/**
+* Discount codes in Firestore (`coupons/{CODE}`). Admin changes reuse the
+* same coupon rules as the demo (validation, immutable code, archive-only,
+* limits not below current uses, change history) and are then saved. Usage
+* is always derived from registrations: pending and confirmed hold a use,
+* rejected and deleted test registrations release it.
+*/
+async function loadCoupons(db) {
+	return (await db.collection("coupons").get()).docs.map((doc) => doc.data());
+}
+/** The coupon and the registrations using it, read inside a transaction when given. */
+async function couponState(db, rawCode, tx) {
+	const code = rawCode ? normalizeCouponCode(rawCode) : null;
+	if (!code) return {
+		coupons: [],
+		couponRegistrations: []
+	};
+	const ref = db.doc(`coupons/${code}`);
+	const query = db.collection("registrations").where("quote.discount.code", "==", code);
+	const [doc, uses] = tx ? await Promise.all([tx.get(ref), tx.get(query)]) : await Promise.all([ref.get(), query.get()]);
+	return {
+		coupons: doc.exists ? [doc.data()] : [],
+		couponRegistrations: uses.docs.map((d) => ({
+			status: d.get("status"),
+			quote: d.get("quote")
+		}))
+	};
+}
+/** Runs one coupon operation with the shared rules, then saves what changed. */
+async function couponOperation(db, admin, now, run) {
+	const [coupons, registrations, config] = await Promise.all([
+		loadCoupons(db),
+		listRegistrations(db),
+		readLiveConfig(db)
+	]);
+	const store = createDemoStore({
+		content: liveContent(config),
+		coupons,
+		registrations,
+		now: () => now
+	});
+	store.setState((state) => ({
+		...state,
+		adminSession: {
+			displayName: admin.displayName,
+			role: "demo_organizer",
+			isDemo: true
+		}
+	}));
+	const result = await run(createMockAdminService(store));
+	if (!result.ok) throw new HttpError(result.error);
+	const before = new Map(coupons.map((coupon) => [coupon.code, JSON.stringify(coupon)]));
+	const batch = db.batch();
+	let changed = 0;
+	for (const coupon of store.getState().coupons) {
+		if (before.get(coupon.code) === JSON.stringify(coupon)) continue;
+		batch.set(db.doc(`coupons/${coupon.code}`), coupon);
+		changed += 1;
+	}
+	if (changed) await batch.commit();
+	return result.data;
+}
+// server/firebase.ts
+let app = null;
+function adminApp(config) {
+	if (app) return app;
+	app = getApps()[0] ?? initializeApp({
+		credential: cert({
+			projectId: config.projectId,
+			clientEmail: config.clientEmail,
+			privateKey: config.privateKey
+		}),
+		projectId: config.projectId
+	});
+	return app;
+}
+function firestore(config) {
+	return getFirestore(adminApp(config));
+}
+function adminAuth(config) {
+	return getAuth(adminApp(config));
 }
 // server/admin.ts
 const MAX_REASON = 300;
@@ -2528,9 +3322,13 @@ async function readSubmission(request) {
 		key,
 		request: {
 			...parsed,
+			team: parsed.team ? inheritLeaderClassification(parsed.team, parsed.participant, parsed.affiliation) : null,
 			pitch: null,
 			payment: {
-				...parsed.payment,
+				sender: {
+					senderName: String(parsed.payment.sender.senderName ?? ""),
+					transactionId: String(parsed.payment.sender.transactionId ?? "")
+				},
 				screenshot: {
 					name: file.name.slice(0, 120),
 					size: bytes.length,
@@ -2586,6 +3384,29 @@ async function submit(request, ctx) {
 		if (!await deleteDriveFile(ctx.config, fileId)) console.error("orphaned screenshot could not be removed:", fileId);
 		throw error;
 	}
+}
+/** Fee preview with a discount code, priced and validated on the server. */
+async function previewCoupon(request, ctx) {
+	await enforceRateLimit(ctx.db, ctx.config, request, "check");
+	const body = await request.json().catch(() => null);
+	if (!body || typeof body.couponCode !== "string") throw httpError("validation", "Enter a discount code.");
+	const base = quoteRegistration(liveContent(await readLiveConfig(ctx.db)), {
+		mode: body.mode === "social_only" ? "social_only" : "competition",
+		affiliation: body.affiliation === "outsider" ? "outsider" : "bulc",
+		competitionId: body.competitionId ?? null,
+		socialAddOn: body.socialAddOn === true
+	});
+	if (!base.ok) throw httpError("policy_unresolved", base.message);
+	const { coupons, couponRegistrations } = await couponState(ctx.db, body.couponCode);
+	const priced = quoteWithCoupon(base.quote, body.couponCode, coupons, {
+		mode: body.mode === "social_only" ? "social_only" : "competition",
+		affiliation: body.affiliation === "outsider" ? "outsider" : "bulc",
+		competitionId: body.competitionId ?? null,
+		now: ctx.now(),
+		registrations: couponRegistrations
+	});
+	if (!priced.ok) throw httpError("coupon_invalid", priced.message);
+	return okResponse(priced.quote);
 }
 async function checkConflicts(request, ctx) {
 	await enforceRateLimit(ctx.db, ctx.config, request, "check");
@@ -2658,6 +3479,7 @@ async function route(request, ctx) {
 	if (method === "GET" && path === "/api/public/config") return okResponse(await publicConfig(ctx));
 	if (method === "POST" && path === "/api/registrations") return submit(request, ctx);
 	if (method === "POST" && path === "/api/registrations/check") return checkConflicts(request, ctx);
+	if (method === "POST" && path === "/api/coupons/preview") return previewCoupon(request, ctx);
 	if (path.startsWith("/api/admin/")) {
 		const admin = await requireAdmin(request, ctx.config);
 		if (method === "GET" && path === "/api/admin/session") return okResponse({ displayName: admin.displayName });
@@ -2669,6 +3491,19 @@ async function route(request, ctx) {
 			return okResponse(await verifyPayment(ctx.db, match[1], body, admin, ctx.now()));
 		}
 		if (match?.[1] && match[2] === "screenshot" && method === "GET") return screenshot(match[1], ctx);
+		if (path === "/api/admin/coupons" && method === "GET") return okResponse(await couponOperation(ctx.db, admin, ctx.now(), (s) => s.listCoupons()));
+		if (path === "/api/admin/coupons" && method === "POST") {
+			const body = await request.json().catch(() => null);
+			if (!body?.input) throw httpError("validation", "Invalid coupon.");
+			const input = body.input;
+			return okResponse(await couponOperation(ctx.db, admin, ctx.now(), (s) => s.saveCoupon(input, body.existingCode ?? null)));
+		}
+		const couponMatch = /^\/api\/admin\/coupons\/([A-Z0-9-]{3,24})\/(enabled|archive)$/.exec(path);
+		if (couponMatch?.[1] && method === "POST") {
+			const code = couponMatch[1];
+			const body = await request.json().catch(() => ({}));
+			return okResponse(await couponOperation(ctx.db, admin, ctx.now(), (s) => couponMatch[2] === "archive" ? s.archiveCoupon(code) : s.setCouponEnabled(code, body.enabled === true)));
+		}
 		if (path === "/api/admin/test-registrations" && method === "DELETE") {
 			const result = await deleteTestRegistrations(ctx.db, (fileId) => deleteDriveFile(ctx.config, fileId));
 			publicCache = null;

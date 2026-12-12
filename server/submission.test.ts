@@ -3,8 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { sniffImageType } from './files';
 import { HttpError } from './http';
 import { liveContent } from './store';
-import { evaluateSubmission, identityKeys, newRegistrationId, transactionKey } from './submission';
-import { ctfRequest, PNG_BYTES } from './testRequests';
+import {
+  buildRecord,
+  evaluateSubmission,
+  identityKeys,
+  newRegistrationId,
+  transactionKey,
+} from './submission';
+import { ctfRequest, launchpadRequest, PNG_BYTES } from './testRequests';
 
 const content = liveContent({ liveEnabled: true, settings: null });
 const base = {
@@ -70,54 +76,55 @@ describe('live submission checks', () => {
     ).toBe('closed');
   });
 
-  it('keeps Launchpad Live closed until pitch deck uploads exist', () => {
-    const request = { ...ctfRequest(content), competitionId: 'launchpad-live' as const };
-    expect(errorOf(() => evaluateSubmission(request, base))?.code).toBe('closed');
+  it.each([
+    ['bulc', 1000],
+    ['outsider', 2500],
+  ] as const)(
+    'accepts Launchpad Live teams of 1–4 led by a %s student at Rs %i, without a pitch deck',
+    (affiliation, fee) => {
+      for (const size of [1, 2, 3, 4]) {
+        const request = launchpadRequest(content, { affiliation, members: size - 1 });
+        const quote = evaluateSubmission(request, base);
+        expect(quote.total).toBe(fee);
+        expect(quote.requiresPolicyApproval).toBe(false);
+        expect(buildRecord('BULC-AAAAAAAA', request, quote, 'x').pitch).toBeNull();
+      }
+    },
+  );
+
+  it('keeps the included DJ Night coverage question open instead of refusing (V5)', () => {
+    const quote = evaluateSubmission(launchpadRequest(content, { affiliation: 'outsider' }), base);
+    expect(quote.socialEntitlement).toBe('included_coverage_unresolved');
+    expect(quote.notices).toHaveLength(1);
   });
 
-  it('refuses options whose DJ Night coverage is unresolved (V5)', async () => {
-    const { quoteRegistration } = await import('@/domain/registration/fees');
-    const { member, participant } = await import('@/tests/registrationFactory');
-    const quoted = quoteRegistration(content, {
-      mode: 'competition',
-      affiliation: 'outsider',
-      competitionId: 'pubg-mobile',
-      socialAddOn: false,
-      memberAffiliations: ['outsider', 'outsider', 'outsider'],
-    });
-    if (!quoted.ok) throw new Error(quoted.message);
-    expect(quoted.quote.requiresPolicyApproval).toBe(true);
+  it('refuses pitch files sent with a registration', () => {
     const request = {
-      ...ctfRequest(content),
-      affiliation: 'outsider' as const,
+      ...launchpadRequest(content),
+      pitch: { deck: { name: 'deck.pdf', size: 10, type: 'application/pdf' }, visuals: [] },
+    };
+    expect(errorOf(() => evaluateSubmission(request, base))?.details).toContain(
+      'File uploads do not apply to this competition.',
+    );
+  });
+
+  it('accepts an external PUBG Mobile squad at its flat squad fee', () => {
+    const request = launchpadRequest(content, { affiliation: 'outsider', members: 3 });
+    const team = request.team;
+    if (!team) throw new Error('team expected');
+    const pubg = {
+      ...request,
       competitionId: 'pubg-mobile' as const,
-      participant: participant({
-        university: 'Another University',
-        department: '',
-        semester: '',
-        enrollmentNumber: '',
-        cnic: '3520212345671',
-      }),
       team: {
+        ...team,
         teamName: '',
-        captainInGameId: '',
         startupName: '',
         startupDescription: '',
-        prototypeLink: '',
-        members: [2, 3, 4].map((n) =>
-          member(n, {
-            affiliation: 'outsider',
-            university: 'Another University',
-            cnic: `352021234567${n}`,
-          }),
-        ),
+        captainInGameId: 'captain1',
+        members: team.members.map((m, i) => ({ ...m, inGameId: `player${i}` })),
       },
-      acknowledgedQuote: { total: quoted.quote.total, configVersion: quoted.quote.configVersion },
     };
-    expect(errorOf(() => evaluateSubmission(request, base))).toMatchObject({
-      code: 'policy_unresolved',
-      message: expect.stringMatching(/DJ Night ticket covers every team member/) as string,
-    });
+    expect(evaluateSubmission(pubg, base).total).toBe(2500);
   });
 
   it('refuses discount codes until they are server-validated', () => {

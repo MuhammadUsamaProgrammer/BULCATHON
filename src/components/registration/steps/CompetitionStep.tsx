@@ -206,6 +206,14 @@ function TeamEditor({
         </p>
       </div>
 
+      {draft.team.members.length > 0 && (
+        <p className="text-sm text-fg-muted">
+          As team leader, your university and fee category apply to the whole {unitNoun}, so
+          teammates are not asked for theirs. The {unitNoun} fee is not multiplied by the number of
+          members.
+        </p>
+      )}
+
       {draft.team.members.map((member, index) => {
         const base = `team.members.${index}`;
         const number = index + 2;
@@ -215,19 +223,6 @@ function TeamEditor({
             className="space-y-4 rounded-xl border border-line-strong p-4 sm:p-5"
           >
             <legend className="px-1 text-sm font-semibold text-fg">Member {number}</legend>
-            <ChoiceCards
-              path={`${base}.affiliation`}
-              legend={<span className="text-sm font-medium">Member {number} studies at</span>}
-              columns={2}
-              value={member.affiliation}
-              onChange={(affiliation) =>
-                dispatch({ type: 'setMemberAffiliation', index, affiliation })
-              }
-              options={[
-                { value: 'bulc', label: 'BULC' },
-                { value: 'outsider', label: 'Another university' },
-              ]}
-            />
             <div className="grid gap-4 sm:grid-cols-2">
               <TextField
                 path={`${base}.name`}
@@ -259,16 +254,7 @@ function TeamEditor({
                 }
                 error={errors[`${base}.phone`]}
               />
-              <TextField
-                path={`${base}.university`}
-                label={`Member ${number} university`}
-                value={member.university}
-                onValueChange={(value) =>
-                  dispatch({ type: 'setMember', index, field: 'university', value })
-                }
-                error={errors[`${base}.university`]}
-              />
-              {member.affiliation === 'outsider' && (
+              {draft.affiliation === 'outsider' && (
                 <TextField
                   path={`${base}.cnic`}
                   label={`Member ${number} CNIC number`}
@@ -409,8 +395,13 @@ export function CompetitionStep(
       )}
 
       {selected?.entry.kind === 'team' && <TeamEditor {...props} competition={selected} />}
-      {selected?.extraFields.some((field) => field.key === 'pitchDeck') && (
+      {selected?.extraFields.some((field) => field.key === 'startupDescription') && (
         <PitchEditor {...props} competition={selected} />
+      )}
+      {selected?.submissionNotice && (
+        <Notice tone="info" title="Submission after registration">
+          {selected.submissionNotice}
+        </Notice>
       )}
       {selected?.entry.kind === 'individual' && <ExtrasEditor {...props} competition={selected} />}
     </div>

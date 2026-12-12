@@ -150,7 +150,6 @@ export function createMockRegistrationService(
         affiliation: request.affiliation,
         competitionId: request.competitionId,
         socialAddOn: request.socialAddOn,
-        memberAffiliations: request.team?.members.map((member) => member.affiliation),
       });
       if (!quoted.ok) return fail('policy_unresolved', quoted.message);
       // Re-validate the code at submission with authoritative prices and usage.

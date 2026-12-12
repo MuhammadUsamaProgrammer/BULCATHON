@@ -521,22 +521,7 @@ interface Confirm {
   summary: CouponSummary;
 }
 
-/** Discount codes stay disabled on the live site until server-side codes exist. */
 export function AdminCouponsPage() {
-  const { demo } = useServices();
-  if (!demo) {
-    return (
-      <div className="space-y-3">
-        <PageMeta title="Discount codes" />
-        <h1 className="text-3xl font-bold">Discount codes</h1>
-        <Notice tone="info">Discount codes are not available yet.</Notice>
-      </div>
-    );
-  }
-  return <CouponsManager />;
-}
-
-function CouponsManager() {
   const { admin, demo } = useServices();
   const formatName = useFormatName();
   const load = useCallback(() => admin.listCoupons(), [admin]);
@@ -614,10 +599,13 @@ function CouponsManager() {
         )}
       </div>
 
-      <Notice tone="demo" title="Demo codes only">
-        Codes live in this tab’s demo state and reset when the page reloads. Coupon rules (stacking,
-        100% codes, which fees can be discounted) are proposals until the organizers confirm them.
-      </Notice>
+      {demo && (
+        <Notice tone="demo" title="Demo codes only">
+          Codes live in this tab’s demo state and reset when the page reloads. Coupon rules
+          (stacking, 100% codes, which fees can be discounted) are proposals until the organizers
+          confirm them.
+        </Notice>
+      )}
 
       <div role="status" aria-live="polite">
         {message && <Notice tone={message.tone}>{message.text}</Notice>}

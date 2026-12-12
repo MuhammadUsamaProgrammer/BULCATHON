@@ -56,10 +56,10 @@ Phase 2 begins only after explicit owner approval of Phase 1.
 | Plan       | Architecture, schema, APIs, security, limits (STOP)   | COMPLETE — awaiting approval         |
 | P0         | Foundations and function bundling spike               | DONE (MVP)                           |
 | P1         | Server core: repositories, auth, rate limits, logging | DONE (MVP)                           |
-| P2         | Google Drive storage                                  | DONE (screenshots)                   |
-| P3         | Registration backend and transactions                 | DONE (MVP; coupons pending)          |
+| P2         | Google Drive storage                                  | DONE (screenshots, pitch files)      |
+| P3         | Registration backend and transactions                 | DONE (incl. coupons, Launchpad)      |
 | P4         | Live public services in the frontend                  | DONE (MVP)                           |
-| P5         | Live admin                                            | DONE (MVP; coupons pending)          |
+| P5         | Live admin                                            | DONE (incl. coupons, pitch download) |
 | P6         | Hardening and staging QA                              | EMULATOR QA DONE; prod check pending |
 | P7         | Go-live gate (STOP)                                   | WAITING FOR OWNER                    |
 

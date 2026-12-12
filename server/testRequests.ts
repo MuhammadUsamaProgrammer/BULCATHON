@@ -1,7 +1,7 @@
 import { quoteRegistration } from '@/domain/registration/fees';
 import type { RegistrationRequest } from '@/domain/registration/types';
 import type { EventContent } from '@/domain/types';
-import { participant } from '@/tests/registrationFactory';
+import { member, participant } from '@/tests/registrationFactory';
 
 /** A valid synthetic CTF entry (individual, BULC) priced from `content`. */
 export function ctfRequest(
@@ -31,11 +31,67 @@ export function ctfRequest(
       sender: {
         senderName: 'Synthetic Sender',
         transactionId: overrides.transactionId ?? 'TEST-TXN-0001',
-        paidAmount: String(quoted.quote.total),
       },
       screenshot: { name: 'proof.png', size: 100, type: 'image/png' },
     },
     couponCode: null,
+    acknowledgedQuote: { total: quoted.quote.total, configVersion: quoted.quote.configVersion },
+  };
+}
+
+/**
+ * A valid synthetic Launchpad Live entry (no pitch deck at registration): a
+ * team of `members + 1` led by a BULC or external student. Teammates carry
+ * the leader's university and tier, as the server derives them.
+ */
+export function launchpadRequest(
+  content: EventContent,
+  overrides: {
+    email?: string;
+    phone?: string;
+    transactionId?: string;
+    affiliation?: 'bulc' | 'outsider';
+    members?: number;
+  } = {},
+): RegistrationRequest {
+  const affiliation = overrides.affiliation ?? 'bulc';
+  const quoted = quoteRegistration(content, {
+    mode: 'competition',
+    affiliation,
+    competitionId: 'launchpad-live',
+    socialAddOn: false,
+  });
+  if (!quoted.ok) throw new Error(quoted.message);
+  const base = ctfRequest(content, overrides);
+  const outsider = affiliation === 'outsider';
+  const leader = outsider
+    ? {
+        ...base.participant,
+        university: 'Synthetic University',
+        enrollmentNumber: '',
+        cnic: '3520212345670',
+      }
+    : base.participant;
+  return {
+    ...base,
+    affiliation,
+    competitionId: 'launchpad-live',
+    participant: leader,
+    team: {
+      teamName: 'Synthetic Founders',
+      members: Array.from({ length: overrides.members ?? 0 }, (_, i) => ({
+        ...member(i + 2),
+        university: leader.university,
+        affiliation,
+        inGameId: '',
+        cnic: outsider ? `352021234567${i + 1}` : '',
+      })),
+      captainInGameId: '',
+      startupName: 'Synthetic Startup',
+      startupDescription: 'A synthetic startup idea used only for automated tests.',
+      prototypeLink: '',
+    },
+    pitch: null,
     acknowledgedQuote: { total: quoted.quote.total, configVersion: quoted.quote.configVersion },
   };
 }
