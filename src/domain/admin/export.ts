@@ -6,7 +6,7 @@ import type { Competition } from '../types';
 import { type CsvColumn, toCsv } from './csv';
 import { type CompetitionFilter, matchesDjTicketFilter } from './registrations';
 
-/** A competition, DJ Night tickets only, every DJ Night ticket holder, or all. */
+/** A competition, DJ Night tickets only, the DJ Night guest list, or all. */
 export type ExportScope = CompetitionFilter | 'dj-night';
 
 /** Registrations whose fee includes or buys a DJ Night ticket. */
@@ -16,7 +16,8 @@ export function holdsDjTicket(record: RegistrationRecord): boolean {
 
 export function matchesExportScope(record: RegistrationRecord, scope: ExportScope): boolean {
   if (scope === 'all') return true;
-  if (scope === 'dj-night') return holdsDjTicket(record);
+  // Guest list: admission only for verified (confirmed) registrations.
+  if (scope === 'dj-night') return holdsDjTicket(record) && record.status === 'confirmed';
   if (scope === 'social') return record.mode === 'social_only';
   return record.competitionId === scope;
 }
@@ -25,7 +26,7 @@ export function matchesExportScope(record: RegistrationRecord, scope: ExportScop
 export const DJ_TICKET_LABELS: Record<SocialEntitlement, string> = {
   none: 'No',
   included: 'Included',
-  included_coverage_unresolved: 'Included (member coverage TBC)',
+  included_coverage_unresolved: 'Included (team leader; teammates TBC)',
   addon: 'Add-on',
   standalone: 'Standalone ticket',
 };

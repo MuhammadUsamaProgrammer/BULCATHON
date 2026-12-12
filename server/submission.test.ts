@@ -98,6 +98,64 @@ describe('live submission checks', () => {
     expect(quote.notices).toHaveLength(1);
   });
 
+  it('prices a BULC team’s optional DJ Night ticket on the server and refuses it where included', async () => {
+    const { quoteRegistration } = await import('@/domain/registration/fees');
+    const quoted = quoteRegistration(content, {
+      mode: 'competition',
+      affiliation: 'bulc',
+      competitionId: 'launchpad-live',
+      socialAddOn: true,
+    });
+    if (!quoted.ok) throw new Error(quoted.message);
+    const withTicket = {
+      ...launchpadRequest(content, { members: 2 }),
+      socialAddOn: true,
+      acknowledgedQuote: { total: quoted.quote.total, configVersion: quoted.quote.configVersion },
+    };
+    const quote = evaluateSubmission(withTicket, base);
+    expect([quote.total, quote.socialEntitlement]).toEqual([1500, 'addon']);
+    // A browser cannot drop the charge while keeping the ticket.
+    expect(
+      errorOf(() =>
+        evaluateSubmission(
+          { ...withTicket, acknowledgedQuote: { ...withTicket.acknowledgedQuote, total: 1000 } },
+          base,
+        ),
+      )?.code,
+    ).toBe('quote_changed');
+    // External fees already include it: no second charge.
+    const external = {
+      ...launchpadRequest(content, { affiliation: 'outsider' }),
+      socialAddOn: true,
+    };
+    expect(errorOf(() => evaluateSubmission(external, base))?.code).toBe('policy_unresolved');
+  });
+
+  it('refuses a second DJ Night ticket for someone who already holds one', () => {
+    const held = buildRecord(
+      'BULC-AAAAAAAA',
+      launchpadRequest(content, { affiliation: 'outsider' }),
+      evaluateSubmission(launchpadRequest(content, { affiliation: 'outsider' }), base),
+      '2026-12-12T00:00:00Z',
+    );
+    const leader = launchpadRequest(content, { affiliation: 'outsider' });
+    const standalone = {
+      ...leader,
+      mode: 'social_only' as const,
+      competitionId: null,
+      team: null,
+      participant: { ...leader.participant, department: '', semester: '' },
+      payment: { ...leader.payment, sender: { ...leader.payment.sender, transactionId: 'DJ-1' } },
+      acknowledgedQuote: { total: 1000, configVersion: content.registration.configVersion },
+    };
+    // Valid on its own…
+    expect(evaluateSubmission(standalone, base).total).toBe(1000);
+    // …but refused once the person already holds a ticket.
+    expect(errorOf(() => evaluateSubmission(standalone, { ...base, related: [held] }))?.code).toBe(
+      'duplicate',
+    );
+  });
+
   it('refuses pitch files sent with a registration', () => {
     const request = {
       ...launchpadRequest(content),

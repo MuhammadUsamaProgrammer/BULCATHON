@@ -303,7 +303,7 @@ function findRegistrationConflicts(content, existing, candidate) {
 				continue;
 			}
 			if (person !== candidate.people[0]) continue;
-			const holdsTicket = record.socialEntitlement === "standalone" || record.socialEntitlement === "addon" || record.socialEntitlement === "included";
+			const holdsTicket = record.socialEntitlement === "standalone" || record.socialEntitlement === "addon" || record.socialEntitlement === "included" || record.socialEntitlement === "included_coverage_unresolved";
 			const wantsTicket = candidate.mode === "social_only" || candidate.buysSocialTicket;
 			if (!holdsTicket || !wantsTicket) continue;
 			const matchedOn = match(person, registrant);
@@ -507,7 +507,9 @@ const fail$1 = (code, message) => ({
 	code,
 	message
 });
-const COVERAGE_NOTICE = "Whether the included DJ Night ticket covers every team member has not been confirmed by the organizers yet.";
+/** Team registrations: the ticket is the registering leader's; teammates are unconfirmed (V5). */
+const TEAM_INCLUDED_NOTICE = "DJ Night admission is included for you as team leader. Whether your teammates are also admitted has not been confirmed by the organizers yet.";
+const TEAM_ADDON_NOTICE = "The DJ Night ticket is for you as team leader. Whether your teammates are also admitted has not been confirmed by the organizers yet.";
 /**
 * Calculates the amount due for one registration from canonical config.
 *
@@ -515,7 +517,11 @@ const COVERAGE_NOTICE = "Whether the included DJ Night ticket covers every team 
 * optional social ticket) or one standalone social ticket. Team fees are flat
 * per team and set by the team leader's tier alone (owner decision, 12 Dec
 * 2026): teammates inherit it, and the fee is never multiplied by team size.
-* Team DJ Night add-ons, which the brief leaves open, return an error.
+* DJ Night (owner rules, 12 Dec 2026): included for students of other
+* universities with every paid competition and for MUN delegates; BULC
+* students elsewhere may add one ticket for the add-on price. In a team
+* registration the ticket belongs to the registering team leader; whether
+* teammates are admitted is not decided and is flagged on the quote.
 */
 function quoteRegistration(content, input) {
 	const configVersion = content.registration.configVersion;
@@ -559,10 +565,10 @@ function quoteRegistration(content, input) {
 		});
 		if (fee.socialCoverage === "unresolved_team") {
 			socialEntitlement = "included_coverage_unresolved";
-			notices.push(COVERAGE_NOTICE);
+			notices.push(TEAM_INCLUDED_NOTICE);
 		} else socialEntitlement = "included";
 	} else if (input.socialAddOn) {
-		if (fee.socialCoverage === "unresolved_team") return fail$1("team_social_policy_unresolved", "DJ Night tickets for teams are not available yet: the organizers have not confirmed whether one ticket covers the captain or every member.");
+		if (fee.socialCoverage === "unresolved_team") notices.push(TEAM_ADDON_NOTICE);
 		lines.push({
 			kind: "social_addon",
 			label: "DJ Night ticket add-on",
@@ -1817,7 +1823,11 @@ const eventContent = {
 		{
 			id: "dj-night",
 			question: "Is the DJ Night included?",
-			answer: ["Yes for outsiders with any paid registration and for all MUN delegates. BULC students in other competitions can add it for {{dj.bulcAddOn}}.", "A DJ Night ticket on its own (no competition) costs {{dj.standalone.bulc}} for BULC students and {{dj.standalone.outsider}} for outsiders."],
+			answer: [
+				"Yes for outsiders with any paid registration and for all MUN delegates. BULC students in any other competition can add it for {{dj.bulcAddOn}} or register without it.",
+				"In team competitions the ticket is for the team leader; whether teammates are also admitted will be confirmed by the organizers.",
+				"A DJ Night ticket on its own (no competition) costs {{dj.standalone.bulc}} for BULC students and {{dj.standalone.outsider}} for outsiders."
+			],
 			link: {
 				label: "About DJ Night",
 				to: "/dj-night"
@@ -2017,7 +2027,7 @@ function holdsDjTicket(record) {
 }
 function matchesExportScope(record, scope) {
 	if (scope === "all") return true;
-	if (scope === "dj-night") return holdsDjTicket(record);
+	if (scope === "dj-night") return holdsDjTicket(record) && record.status === "confirmed";
 	if (scope === "social") return record.mode === "social_only";
 	return record.competitionId === scope;
 }
@@ -2025,7 +2035,7 @@ function matchesExportScope(record, scope) {
 const DJ_TICKET_LABELS = {
 	none: "No",
 	included: "Included",
-	included_coverage_unresolved: "Included (member coverage TBC)",
+	included_coverage_unresolved: "Included (team leader; teammates TBC)",
 	addon: "Add-on",
 	standalone: "Standalone ticket"
 };

@@ -111,10 +111,10 @@ function SummaryCards() {
               <Button
                 size="sm"
                 variant="secondary"
-                onClick={() => void exportScope('dj-night', 'DJ Night ticket holder')}
+                onClick={() => void exportScope('dj-night', 'verified DJ Night ticket holder')}
                 leadingIcon={<Download aria-hidden className="size-4" />}
               >
-                DJ Night guest list (CSV)
+                DJ Night guest list, verified only (CSV)
               </Button>
               <Button
                 size="sm"

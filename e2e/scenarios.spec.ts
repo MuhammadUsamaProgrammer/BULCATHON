@@ -21,7 +21,9 @@ test.describe('registration scenarios', () => {
     await expect(page.getByText('DJ Night ticket only')).toBeVisible();
   });
 
-  test('Launchpad Live team of 1 (BULC) costs Rs 1,000', async ({ page }) => {
+  test('Launchpad Live team of 1 (BULC) costs Rs 1,000, or Rs 1,500 with DJ Night', async ({
+    page,
+  }) => {
     await page.goto('/register?competition=launchpad-live');
     await startRegistration(page, /^BULC student/);
     await expectStep(page, 'Competition');
@@ -32,7 +34,15 @@ test.describe('registration scenarios', () => {
     await expect(page.getByLabel('Pitch deck')).toHaveCount(0);
     await expect(page.getByText(/Pitch deck submission is mandatory/)).toBeVisible();
     await continueStep(page);
-    await expect(page.getByText('Team DJ Night ticket policy TBC')).toBeVisible();
+    // Optional DJ Night ticket for BULC teams: "No" by default, +Rs 500 for "Yes".
+    await expect(
+      page.getByRole('radio', { name: 'No, competition registration only' }),
+    ).toBeChecked();
+    await page.getByRole('radio', { name: /Yes, add DJ Night ticket \(\+Rs 500\)/ }).check();
+    await continueStep(page);
+    expect(await totalDue(page)).toBe('Rs 1,500');
+    await page.getByRole('button', { name: 'Edit dj night ticket' }).click();
+    await page.getByRole('radio', { name: 'No, competition registration only' }).check();
     await continueStep(page);
     expect(await totalDue(page)).toBe('Rs 1,000');
     await payAndSubmit(page);

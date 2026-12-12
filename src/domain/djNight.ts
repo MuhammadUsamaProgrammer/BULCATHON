@@ -72,10 +72,12 @@ export function getDjTicketRules(content: EventContent): DjTicketRules {
       },
       {
         id: 'bulc-add-on',
-        audience: 'BULC students in other competitions',
+        audience: bothTiers.length
+          ? `BULC students in competitions other than ${bothTiers.map((c) => c.shortName).join(', ')}`
+          : 'BULC students in any competition',
         kind: 'add-on',
         amount: djNight.bulcAddOn,
-        note: 'Added to your competition registration',
+        note: 'Optional, added to your competition registration',
       },
     ],
   };

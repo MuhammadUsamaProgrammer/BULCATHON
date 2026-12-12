@@ -55,7 +55,7 @@ describe('registration wizard', { timeout: 20_000 }, () => {
     await next(user);
 
     await heading('DJ Night ticket');
-    await user.click(screen.getByRole('checkbox', { name: /Add DJ Night ticket — Rs 500/ }));
+    await user.click(screen.getByRole('radio', { name: /Yes, add DJ Night ticket \(\+Rs 500\)/ }));
     await next(user);
 
     await heading('Fee summary');
@@ -262,7 +262,7 @@ describe('registration wizard', { timeout: 20_000 }, () => {
     await chooseEntry(user, /^BULC student/);
     await fillPersonal(user);
     await next(user);
-    await user.click(screen.getByRole('checkbox', { name: /Add DJ Night ticket/ }));
+    await user.click(screen.getByRole('radio', { name: /Yes, add DJ Night ticket/ }));
     await next(user);
     await next(user, /Continue to payment/);
     await heading('Payment');
@@ -306,7 +306,11 @@ describe('registration wizard', { timeout: 20_000 }, () => {
     }
     await next(user);
     await heading('DJ Night ticket');
-    expect(screen.getByText('Team DJ Night ticket policy TBC')).toBeInTheDocument();
+    // BULC teams may add the leader's DJ Night ticket, or register without it.
+    expect(screen.getByRole('radio', { name: 'No, competition registration only' })).toBeChecked();
+    expect(
+      screen.getByRole('radio', { name: /Yes, add DJ Night ticket \(\+Rs 500\)/ }),
+    ).toBeInTheDocument();
     await next(user);
     await heading('Fee summary');
     expect(
@@ -376,7 +380,7 @@ describe('discount codes', { timeout: 20_000 }, () => {
     await heading('Competition');
     await next(user);
     await heading('DJ Night ticket');
-    await user.click(screen.getByRole('checkbox', { name: /Add DJ Night ticket — Rs 500/ }));
+    await user.click(screen.getByRole('radio', { name: /Yes, add DJ Night ticket \(\+Rs 500\)/ }));
     await next(user);
     await heading('Fee summary');
   }
@@ -443,7 +447,7 @@ describe('discount codes', { timeout: 20_000 }, () => {
 
     await user.click(screen.getByRole('button', { name: 'Edit dj night ticket' }));
     await heading('DJ Night ticket');
-    await user.click(screen.getByRole('checkbox', { name: /Add DJ Night ticket — Rs 500/ }));
+    await user.click(screen.getByRole('radio', { name: 'No, competition registration only' }));
     await next(user);
     await heading('Fee summary');
     // Rs 300 less 10%: the old Rs 770 is never shown for the new selection.
@@ -468,7 +472,7 @@ describe('discount codes', { timeout: 20_000 }, () => {
 
     await user.click(screen.getByRole('button', { name: 'Edit dj night ticket' }));
     await heading('DJ Night ticket');
-    await user.click(screen.getByRole('checkbox', { name: /Add DJ Night ticket — Rs 500/ }));
+    await user.click(screen.getByRole('radio', { name: 'No, competition registration only' }));
     await next(user);
     await heading('Fee summary');
     const field = await screen.findByRole('textbox', { name: /Discount code/ });
