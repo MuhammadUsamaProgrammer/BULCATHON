@@ -330,7 +330,8 @@ describe('mock admin coupons', () => {
     if (!result.ok) throw new Error(result.error.message);
     expect(result.data.fileName).toMatch(/dj-night-guests/);
     expect(result.data.rowCount).toBe(
-      DEMO_REGISTRATIONS.filter((r) => r.socialEntitlement !== 'none').length,
+      DEMO_REGISTRATIONS.filter((r) => r.socialEntitlement !== 'none' && r.status === 'confirmed')
+        .length,
     );
     expect(result.data.csv).not.toMatch(/cnic/i);
   });

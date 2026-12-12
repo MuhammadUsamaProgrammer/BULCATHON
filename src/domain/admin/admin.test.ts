@@ -189,10 +189,11 @@ describe('DJ Night and discount views', () => {
     expect(none.total).toBe(DEMO_REGISTRATIONS.length - withTicket.length);
   });
 
-  it('scopes exports: DJ-only tickets, every DJ Night guest, or a competition', () => {
+  it('scopes exports: DJ-only tickets, verified DJ Night guests, or a competition', () => {
     const count = (scope: Parameters<typeof matchesExportScope>[1]) =>
       DEMO_REGISTRATIONS.filter((r) => matchesExportScope(r, scope)).length;
-    expect(count('dj-night')).toBe(withTicket.length);
+    // The guest list admits verified (confirmed) registrations only.
+    expect(count('dj-night')).toBe(withTicket.filter((r) => r.status === 'confirmed').length);
     expect(count('social')).toBe(DEMO_REGISTRATIONS.filter((r) => r.mode === 'social_only').length);
     expect(count('all')).toBe(DEMO_REGISTRATIONS.length);
     expect(DEMO_REGISTRATIONS.filter(holdsDjTicket)).toEqual(withTicket);

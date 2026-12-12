@@ -34,7 +34,7 @@ export const CONFIRMED_POLICY_DECISIONS = {
 
 /** Points still open on the legal pages. */
 export const LEGAL_OPEN_ITEMS: Record<LegalOpenItemId, string> = {
-  V5: 'Whether a team’s included DJ Night ticket covers every member.',
+  V5: 'Whether teammates in a team registration are also admitted to DJ Night.',
 };
 
 const refundTerms =
@@ -495,8 +495,10 @@ export const TERMS_AND_CONDITIONS: LegalDocument = {
         {
           kind: 'list',
           items: [
-            'Participants from other universities get a DJ Night ticket with any paid competition registration, and every MUN delegate gets one.',
-            'BULC students in other competitions can add a DJ Night ticket for {{dj.bulcAddOn}}.',
+            'Participants from other universities get a DJ Night ticket with any paid competition registration, at no extra charge, and every MUN delegate gets one.',
+            'BULC students in any competition other than MUN can add a DJ Night ticket for {{dj.bulcAddOn}}, or register without one.',
+            'In a team registration, the DJ Night ticket, included or added, is for the team leader who registers the team.',
+            'Nobody is charged for a second DJ Night ticket: someone who already holds one cannot buy another.',
             'A DJ Night ticket on its own costs {{dj.standalone.bulc}} for BULC students and {{dj.standalone.outsider}} for participants from other universities.',
             'Only verified registrations are eligible for DJ Night admission.',
             'DJ Night passes are non-transferable.',
@@ -506,7 +508,7 @@ export const TERMS_AND_CONDITIONS: LegalDocument = {
         {
           kind: 'pending',
           item: 'V5',
-          text: 'Whether a team’s included DJ Night ticket covers every member of the team.',
+          text: 'Whether teammates in a team registration are also admitted to DJ Night.',
         },
       ],
     },

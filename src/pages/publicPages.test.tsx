@@ -216,7 +216,7 @@ describe('DJ Night page', () => {
     expect(cards.map((card) => card.textContent)).toEqual([
       expect.stringMatching(/DJ Night only.*BULC students.*Rs 500/),
       expect.stringMatching(/DJ Night only.*Outsiders.*Rs 1,000/),
-      expect.stringMatching(/Add-on.*BULC students in other competitions.*Rs 500/),
+      expect.stringMatching(/Add-on.*BULC students in competitions other than MUN.*Rs 500/),
     ]);
     expect(
       within(tickets).getByRole('link', { name: 'Buy DJ Night ticket, Outsiders, Rs 1,000' }),

@@ -99,7 +99,9 @@ export type SocialTicketPolicy = 'included' | 'optional_addon';
 /**
  * Who the social policy covers.
  * - `registrant`: the single registrant (individual formats).
- * - `unresolved_team`: the brief does not say whether the ticket covers the
+ * - `unresolved_team`: team entries; the ticket (included or added) is the
+ *   registering team leader's, and whether it also admits teammates is not
+ *   decided (V5). Former meaning: the brief does not say whether the ticket covers the
  *   captain or every member; no team social total may be presented until
  *   organizers approve a policy.
  */

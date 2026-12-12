@@ -40,7 +40,7 @@ test('participant registers for CTF and an organizer approves the payment', asyn
   await expect(page.getByRole('radio', { name: /Capture the Flag/ })).toBeChecked();
   await continueStep(page);
   await expectStep(page, 'DJ Night ticket');
-  await page.getByRole('checkbox', { name: /Add DJ Night ticket — Rs 500/ }).check();
+  await page.getByRole('radio', { name: /Yes, add DJ Night ticket \(\+Rs 500\)/ }).check();
   await continueStep(page);
   expect(await totalDue(page)).toBe('Rs 800');
   const id = await payAndSubmit(page);

@@ -119,6 +119,18 @@ describe('findRegistrationConflicts', () => {
     ).toMatchObject([{ kind: 'duplicate_social_ticket' }]);
   });
 
+  it('counts an external team leader’s included ticket as theirs', () => {
+    const team = [
+      record({
+        competitionId: 'launchpad-live',
+        socialEntitlement: 'included_coverage_unresolved',
+      }),
+    ];
+    expect(
+      findRegistrationConflicts(eventContent, team, candidate(null, undefined, 'social_only')),
+    ).toMatchObject([{ kind: 'social_already_held' }]);
+  });
+
   it('flags a social ticket for someone whose entry already includes one', () => {
     const entry = [record({ competitionId: 'mun', socialEntitlement: 'included' })];
     expect(

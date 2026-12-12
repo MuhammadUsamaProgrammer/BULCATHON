@@ -1,5 +1,5 @@
 import { PartyPopper } from 'lucide-react';
-import { CheckboxField } from '@/components/ui/form';
+import { ChoiceCards } from '@/components/ui/form';
 import { Notice } from '@/components/ui/Notice';
 import { formatPKR } from '@/domain/money';
 import { socialAddOnOffer } from '@/domain/registration/fees';
@@ -35,29 +35,35 @@ export function SocialTicketStep({ content, draft, errors, dispatch }: StepProps
   return (
     <div className="space-y-4">
       {offer === 'offer' && (
-        <CheckboxField
+        <ChoiceCards<'yes' | 'no'>
           path="socialAddOn"
-          label={`Add DJ Night ticket — ${formatPKR(djNight.bulcAddOn)}`}
-          description={`${djNight.description} Optional for BULC students.`}
-          checked={draft.socialAddOn}
-          onChange={(value) => dispatch({ type: 'setSocialAddOn', value })}
+          legend="Do you want a DJ Night ticket?"
+          hint={`${djNight.description} DJ Night is not included in this competition’s fee for BULC students; you can register without it.${
+            isTeam ? ' The ticket is for you as team leader.' : ''
+          }`}
+          columns={2}
+          value={draft.socialAddOn ? 'yes' : 'no'}
+          onChange={(choice) => dispatch({ type: 'setSocialAddOn', value: choice === 'yes' })}
           error={errors.quote}
+          options={[
+            {
+              value: 'yes',
+              label: `Yes, add DJ Night ticket (+${formatPKR(djNight.bulcAddOn)})`,
+            },
+            { value: 'no', label: 'No, competition registration only' },
+          ]}
         />
       )}
       {offer === 'included' && (
         <Notice tone="success" title="DJ Night ticket included">
-          Your registration fee already includes the DJ Night ticket, so there is nothing to add.
+          DJ Night admission is included in your competition registration fee, at no extra charge.
           {isTeam &&
-            ' Whether it covers every team member has not been confirmed by the organizers yet.'}
+            ' It is for you as team leader; whether your teammates are also admitted has not been confirmed by the organizers yet.'}
         </Notice>
       )}
-      {offer === 'unresolved' && (
-        <Notice tone="warning" title="Team DJ Night ticket policy TBC">
-          The organizers have not yet confirmed whether a BULC team DJ Night ticket covers the
-          captain or every member, so it cannot be added here. Your team fee below does not include
-          one.
-        </Notice>
-      )}
+      <p className="text-sm text-fg-muted">
+        Admission is issued once your payment has been verified.
+      </p>
     </div>
   );
 }

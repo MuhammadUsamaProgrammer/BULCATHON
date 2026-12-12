@@ -152,21 +152,47 @@ describe('fee engine acceptance matrix', () => {
     },
   );
 
-  it('BULC team social add-on: explicit policy error, no total', () => {
-    expect(
-      socialAddOnOffer(eventContent, {
-        mode: 'competition',
-        affiliation: 'bulc',
-        competitionId: 'launchpad-live',
-      }),
-    ).toBe('unresolved');
-    expect(
-      quote({
-        affiliation: 'bulc',
-        competitionId: 'launchpad-live',
-        socialAddOn: true,
-      }),
-    ).toMatchObject({ ok: false, code: 'team_social_policy_unresolved' });
+  it.each(['launchpad-live', 'pubg-mobile', 'chess'] as CompetitionId[])(
+    'BULC %s entry: optional DJ Night ticket for Rs 500, or none',
+    (competitionId) => {
+      expect(
+        socialAddOnOffer(eventContent, { mode: 'competition', affiliation: 'bulc', competitionId }),
+      ).toBe('offer');
+      const base = quote({ affiliation: 'bulc', competitionId });
+      const withTicket = quote({ affiliation: 'bulc', competitionId, socialAddOn: true });
+      if (!base.ok || !withTicket.ok) throw new Error('quote failed');
+      expect(withTicket.quote.total - base.quote.total).toBe(500);
+      expect(withTicket.quote.socialEntitlement).toBe('addon');
+      expect(base.quote.socialEntitlement).toBe('none');
+    },
+  );
+
+  it('BULC MUN delegate: Rs 1,000 with DJ Night included and no add-on', () => {
+    const result = quote({ affiliation: 'bulc', competitionId: 'mun' });
+    expect(result.ok && [result.quote.total, result.quote.socialEntitlement]).toEqual([
+      1000,
+      'included',
+    ]);
+    expect(quote({ affiliation: 'bulc', competitionId: 'mun', socialAddOn: true })).toMatchObject({
+      ok: false,
+      code: 'social_addon_unavailable',
+    });
+  });
+
+  it('every external paid entry includes DJ Night at no extra charge', () => {
+    for (const competition of eventContent.competitions) {
+      const result = quote({ affiliation: 'outsider', competitionId: competition.id });
+      if (!result.ok) throw new Error(result.message);
+      expect(result.quote.lines.find((l) => l.kind === 'social_included')?.amount).toBe(0);
+      expect(
+        quote({ affiliation: 'outsider', competitionId: competition.id, socialAddOn: true }),
+      ).toMatchObject({ ok: false, code: 'social_addon_unavailable' });
+    }
+  });
+
+  it('standalone DJ Night tickets: Rs 500 BULC, Rs 1,000 external', () => {
+    expect(total({ mode: 'social_only', affiliation: 'bulc' })).toBe(500);
+    expect(total({ mode: 'social_only', affiliation: 'outsider' })).toBe(1000);
   });
 
   it('requires a known competition in competition mode', () => {

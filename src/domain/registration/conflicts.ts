@@ -97,10 +97,12 @@ export function findRegistrationConflicts(
 
       // DJ Night ticket overlaps concern the registrant who holds the ticket.
       if (person !== candidate.people[0]) continue;
+      // An external team leader's included ticket counts as theirs.
       const holdsTicket =
         record.socialEntitlement === 'standalone' ||
         record.socialEntitlement === 'addon' ||
-        record.socialEntitlement === 'included';
+        record.socialEntitlement === 'included' ||
+        record.socialEntitlement === 'included_coverage_unresolved';
       const wantsTicket = candidate.mode === 'social_only' || candidate.buysSocialTicket;
       if (!holdsTicket || !wantsTicket) continue;
       const matchedOn = match(person, registrant);

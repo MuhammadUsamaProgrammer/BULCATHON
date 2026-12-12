@@ -335,6 +335,8 @@ describe('admin discount codes', () => {
     const holders = DEMO_REGISTRATIONS.filter((r) => r.socialEntitlement !== 'none').length;
     await user.selectOptions(screen.getByLabelText('DJ Night ticket'), 'with');
     expect(await screen.findByText(`${holders} registrations found.`)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'DJ Night guest list (CSV)' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'DJ Night guest list, verified only (CSV)' }),
+    ).toBeInTheDocument();
   });
 });

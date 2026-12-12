@@ -241,6 +241,15 @@ an included DJ Night ticket: they register normally, with the open question
 of whether that ticket covers every member recorded on the entry and shown as
 a notice (V5, still open for DJ Night entitlement only).
 
+**DJ Night rules (owner, 12 Dec 2026):** external participants get DJ Night
+with every paid competition at no extra charge; DJ Night only costs PKR 1,000
+for them. For BULC students MUN (PKR 1,000) is the only competition that
+includes it; every other competition, team ones included, offers an optional
+PKR 500 ticket; DJ Night only costs PKR 500. Eligibility and price are
+decided on the server, a second ticket is refused, and the guest list lists
+verified registrations only. In team registrations the ticket is the team
+leader's; teammate admission stays open (V5).
+
 The payment account (V2) was confirmed by the owner on 12 Dec 2026: bank
 transfer to Allied Bank (ABL), account title MUHAMMAD SHAH ZAMAN, PKR. It is
 shown only in live mode; the demo never displays it.

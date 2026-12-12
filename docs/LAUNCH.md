@@ -177,9 +177,16 @@ used.
 ## Not in this release (owner decisions, 12 Dec 2026)
 
 - Free sessions: unavailable until official session details are provided.
-- V5, still open: whether the DJ Night ticket included in an external team's
-  fee covers every member. Such teams can register; their entry is recorded
-  with the coverage marked unresolved and a notice is shown. Team DJ Night
-  add-ons for BULC teams stay unavailable. The organizers decide admission.
+- DJ Night (owner rules, 12 Dec 2026): included at no extra charge with every
+  paid competition for students of other universities and with MUN for BULC
+  students (MUN Rs 1,000). Other BULC entries, including Launchpad Live and
+  PUBG Mobile, choose "Yes, add DJ Night ticket (+PKR 500)" or "No,
+  competition registration only". DJ Night only: PKR 500 BULC, PKR 1,000
+  external. The server decides eligibility and price; someone who already
+  holds a ticket cannot buy another. The guest list export contains only
+  confirmed (payment-verified) registrations.
+- V5, still open: in a team registration the ticket, included or added, is
+  the team leader's; whether teammates are also admitted is not decided. The
+  entry is marked and a notice is shown.
 - Refunds for competitions the organizers cancel: handled manually by the
   organizing committee.
