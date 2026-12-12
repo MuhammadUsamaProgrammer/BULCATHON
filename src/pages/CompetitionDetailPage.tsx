@@ -10,6 +10,7 @@ import { RegistrationStatusBadge } from '@/components/event/RegistrationStatusBa
 import { SocietyLogo } from '@/components/event/SocietyLogo';
 import { PageMeta } from '@/components/layout/PageMeta';
 import { Badge } from '@/components/ui/Badge';
+import { Notice } from '@/components/ui/Notice';
 import { Card } from '@/components/ui/Card';
 import { Container } from '@/components/ui/Container';
 import { CATEGORY_LABELS } from '@/domain/content';
@@ -264,6 +265,12 @@ export function CompetitionDetailPage() {
                 <p className="mt-2 text-xs text-fg-subtle">{prizes.awardNote}</p>
               )}
             </div>
+
+            {competition.submissionNotice && (
+              <Notice tone="info" title="Pitch deck">
+                {competition.submissionNotice}
+              </Notice>
+            )}
 
             <CompetitionRegisterCta competition={competition} status={status} fullWidth />
           </Card>

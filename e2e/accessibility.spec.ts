@@ -45,10 +45,8 @@ test.describe('automated accessibility (axe, WCAG 2.1 A/AA)', () => {
     await continueStep(page);
     await expectStep(page, 'Competition');
     await page.getByRole('button', { name: 'Add a team member' }).click();
-    await page.getByRole('radio', { name: 'Another university' }).check();
-    await expect(page.getByLabel('Member 2 CNIC number')).toBeVisible();
     await continueStep(page);
-    await expect(page.getByText('Pitch deck is required.')).toBeVisible();
+    await expect(page.getByText('Member 2 name is required.')).toBeVisible();
     expect(await axeViolations(page)).toEqual([]);
   });
 

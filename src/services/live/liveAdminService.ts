@@ -21,10 +21,7 @@ const STALE_MS = 15_000;
 export function createLiveAdminService(
   auth: LiveAuthService,
   contentService: LiveContentService,
-): AdminService & {
-  getPaymentScreenshot(id: string): Promise<Result<Blob>>;
-  getPitchFile(id: string, index: number): Promise<Result<Blob>>;
-} {
+): AdminService & { getPaymentScreenshot(id: string): Promise<Result<Blob>> } {
   const store = createDemoStore({ content: eventContent });
   const local = createMockAdminService(store);
   let loadedAt = 0;
@@ -149,18 +146,6 @@ export function createLiveAdminService(
         return ok(await response.blob());
       } catch {
         return fail('unavailable', 'The payment screenshot could not be loaded. Try again.');
-      }
-    },
-    async getPitchFile(id, index) {
-      try {
-        const response = await fetch(
-          `/api/admin/registrations/${encodeURIComponent(id)}/files/${index}`,
-          { headers: { Authorization: `Bearer ${(await token()) ?? ''}` } },
-        );
-        if (!response.ok) return fail('not_found', 'The file could not be loaded.');
-        return ok(await response.blob());
-      } catch {
-        return fail('unavailable', 'The file could not be loaded. Try again.');
       }
     },
     subscribe: (listener) => store.subscribe(listener),

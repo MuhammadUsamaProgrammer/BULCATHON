@@ -276,7 +276,6 @@ export function validateTeam(
     const label = `Member ${index + 2}`;
     set(errors, `${base}.name`, required(member.name, `${label} name`));
     set(errors, `${base}.phone`, validatePhoneField(member.phone, `${label} WhatsApp number`));
-    set(errors, `${base}.university`, required(member.university, `${label} university`));
     if (member.affiliation === 'outsider') {
       set(errors, `${base}.cnic`, validateCnicField(member.cnic, `${label} CNIC`, options));
     }

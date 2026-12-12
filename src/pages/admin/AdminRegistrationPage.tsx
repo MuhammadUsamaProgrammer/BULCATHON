@@ -62,53 +62,6 @@ function PaymentScreenshot({ id }: { id: string }) {
   );
 }
 
-/** Downloads a private Launchpad file through the server, for the signed-in organizer. */
-function PitchFileLink({
-  id,
-  index,
-  name,
-  label,
-}: {
-  id: string;
-  index: number;
-  name: string;
-  label: string;
-}) {
-  const { admin } = useServices();
-  const [state, setState] = useState<'idle' | 'loading' | string>('idle');
-  const fetchFile = admin.getPitchFile?.bind(admin);
-  if (!fetchFile) return null;
-  const download = async () => {
-    setState('loading');
-    const result = await fetchFile(id, index);
-    if (!result.ok) {
-      setState(result.error.message);
-      return;
-    }
-    const url = URL.createObjectURL(result.data);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = name;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    setState('idle');
-  };
-  return (
-    <span className="ml-2 inline-flex flex-wrap items-center gap-2">
-      <Button
-        variant="secondary"
-        size="sm"
-        disabled={state === 'loading'}
-        onClick={() => void download()}
-        aria-label={`Download ${label}: ${name}`}
-      >
-        {state === 'loading' ? 'Downloading…' : 'Download'}
-      </Button>
-      {state !== 'idle' && state !== 'loading' && <span className="text-danger">{state}</span>}
-    </span>
-  );
-}
-
 const EMAIL_LABELS = {
   registration_received: 'Registration received',
   registration_confirmed: 'Registration confirmed',
@@ -413,29 +366,13 @@ export function AdminRegistrationPage() {
                 <p className="font-medium text-fg">
                   Pitch files{record.isDemo ? ' (not stored in demo)' : ''}
                 </p>
-                <ul className="mt-1 list-disc space-y-1 pl-5 text-fg-muted">
+                <ul className="mt-1 list-disc pl-5 text-fg-muted">
                   <li>
                     Deck: {record.pitch.deck.name} ({formatBytes(record.pitch.deck.size)})
-                    {!record.isDemo && (
-                      <PitchFileLink
-                        id={record.id}
-                        index={0}
-                        name={record.pitch.deck.name}
-                        label="pitch deck"
-                      />
-                    )}
                   </li>
-                  {record.pitch.visuals.map((file, index) => (
+                  {record.pitch.visuals.map((file) => (
                     <li key={file.name}>
                       Visual: {file.name} ({formatBytes(file.size)})
-                      {!record.isDemo && (
-                        <PitchFileLink
-                          id={record.id}
-                          index={index + 1}
-                          name={file.name}
-                          label="product visual"
-                        />
-                      )}
                     </li>
                   ))}
                 </ul>

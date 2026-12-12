@@ -8,7 +8,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import type { Firestore } from 'firebase-admin/firestore';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { liveContent } from './store';
-import { ctfRequest, launchpadRequest, PNG_BYTES, pdfBytes } from './testRequests';
+import { ctfRequest, launchpadRequest, PNG_BYTES } from './testRequests';
 
 const EMULATOR = process.env.FIRESTORE_EMULATOR_HOST;
 const AUTH_EMULATOR = process.env.FIREBASE_AUTH_EMULATOR_HOST;
@@ -17,8 +17,6 @@ const content = liveContent({ liveEnabled: true, settings: null });
 
 const drive = {
   files: new Map<string, Uint8Array<ArrayBuffer>>(),
-  /** Resumable upload sessions: declared size and the bytes received so far. */
-  sessions: new Map<string, { size: number; received: Uint8Array<ArrayBuffer>[] }>(),
   uploads: 0,
   deletes: 0,
   failUpload: false,
@@ -37,30 +35,6 @@ function fakeDrive(realFetch: typeof fetch): typeof fetch {
       });
     if (url.startsWith('https://oauth2.googleapis.com/token')) {
       return reply({ access_token: 'fake-access-token', expires_in: 3600 });
-    }
-    const session = /upload_id=([\w-]+)/.exec(url)?.[1];
-    if (session) {
-      const state = drive.sessions.get(session);
-      if (!state || init?.method !== 'PUT') return reply({}, 404);
-      state.received.push(new Uint8Array(init.body as Uint8Array));
-      const total = state.received.reduce((sum, chunk) => sum + chunk.length, 0);
-      if (total < state.size) return new Response(null, { status: 308 });
-      drive.uploads += 1;
-      const id = `file-${drive.uploads}`;
-      drive.files.set(id, new Uint8Array(await new Blob(state.received).arrayBuffer()));
-      drive.sessions.delete(session);
-      return reply({ id });
-    }
-    if (url.includes('uploadType=resumable')) {
-      const id = `session-${drive.sessions.size + 1}-${Math.random().toString(36).slice(2)}`;
-      const size = Number(new Headers(init?.headers).get('x-upload-content-length'));
-      drive.sessions.set(id, { size, received: [] });
-      return new Response(null, {
-        status: 200,
-        headers: {
-          Location: `https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&upload_id=${id}`,
-        },
-      });
     }
     if (url.includes('/upload/drive/v3/files')) {
       if (drive.failUpload) return reply({}, 500);
@@ -144,7 +118,6 @@ describe.skipIf(!EMULATOR || !AUTH_EMULATOR)('live API (emulators)', () => {
       { method: 'DELETE' },
     );
     drive.files.clear();
-    drive.sessions.clear();
     drive.uploads = 0;
     drive.deletes = 0;
     drive.failUpload = false;
@@ -590,120 +563,49 @@ describe.skipIf(!EMULATOR || !AUTH_EMULATOR)('live API (emulators)', () => {
     expect((await submit(await couponRequest('ONCE', 3), { token: adminToken })).status).toBe(201);
   });
 
-  /** Uploads `bytes` in chunks the way the browser does; returns the upload ID. */
-  async function uploadPitch(
-    name: string,
-    bytes: Uint8Array<ArrayBuffer>,
-    options: { token?: string; kind?: string } = {},
-  ): Promise<string> {
-    const started = await send(
-      'POST',
-      '/api/uploads',
-      { kind: options.kind ?? 'pitchDeck', name, size: bytes.length },
-      options.token,
-    );
-    expect(started.status).toBe(201);
-    const { uploadId, chunkBytes } = (
-      (await started.json()) as { data: { uploadId: string; chunkBytes: number } }
-    ).data;
-    for (let offset = 0; offset < bytes.length; offset += chunkBytes) {
-      const response = await handle(
-        new Request(`https://bulcathon.test/api/uploads/${uploadId}?offset=${offset}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/octet-stream' },
-          body: bytes.slice(offset, offset + chunkBytes),
-        }),
-      );
-      expect(response.status).toBe(200);
+  it('opens Launchpad Live without a pitch deck, priced by the team leader alone', async () => {
+    const cases = [
+      { affiliation: 'bulc', members: 0, fee: 1000 },
+      { affiliation: 'bulc', members: 3, fee: 1000 },
+      { affiliation: 'outsider', members: 1, fee: 2500 },
+      { affiliation: 'outsider', members: 3, fee: 2500 },
+    ] as const;
+    for (const [n, c] of cases.entries()) {
+      const body = launchpadRequest(content, {
+        affiliation: c.affiliation,
+        members: c.members,
+        email: `leader${n}@example.com`,
+        phone: `0300 44400${n}0`,
+        transactionId: `LP-TXN-${n}`,
+      });
+      // Member-level university and tier sent by a browser are not trusted.
+      const forged = {
+        ...body,
+        team: body.team && {
+          ...body.team,
+          members: body.team.members.map((m, i) => ({
+            ...m,
+            email: `mate${n}${i}@example.com`,
+            phone: `0311 55${n}${i}000`,
+            university: 'Forged University',
+            affiliation: c.affiliation === 'bulc' ? ('outsider' as const) : ('bulc' as const),
+          })),
+        },
+      };
+      const response = await submit(forged);
+      expect(response.status).toBe(201);
+      const id = ((await response.json()) as { data: { registrationId: string } }).data
+        .registrationId;
+      const stored = (await db.doc(`registrations/${id}`).get()).data();
+      expect(stored?.quote.total).toBe(c.fee);
+      expect(stored?.pitch).toBeNull();
+      for (const mate of stored?.team.members ?? []) {
+        expect(mate).toMatchObject({
+          affiliation: c.affiliation,
+          university: body.participant.university,
+        });
+      }
     }
-    return uploadId;
-  }
-
-  it('takes a Launchpad Live pitch deck in chunks into private Drive', async () => {
-    const MB = 1024 * 1024;
-    // Validated before anything reaches Drive.
-    expect(
-      (await send('POST', '/api/uploads', { kind: 'pitchDeck', name: 'deck.exe', size: 10 }))
-        .status,
-    ).toBe(422);
-    expect(
-      (await send('POST', '/api/uploads', { kind: 'pitchDeck', name: 'deck.pdf', size: 11 * MB }))
-        .status,
-    ).toBe(422);
-    // Contents must match the type.
-    const fake = await send('POST', '/api/uploads', {
-      kind: 'pitchDeck',
-      name: 'deck.pdf',
-      size: 1000,
-    });
-    const fakeId = ((await fake.json()) as { data: { uploadId: string } }).data.uploadId;
-    const wrong = await handle(
-      new Request(`https://bulcathon.test/api/uploads/${fakeId}?offset=0`, {
-        method: 'PUT',
-        body: new Uint8Array(1000).fill(7),
-      }),
-    );
-    expect(wrong.status).toBe(422);
-
-    const deck = pdfBytes(7 * MB);
-    const uploadId = await uploadPitch('Synthetic Deck.pdf', deck);
-    const body = launchpadRequest(content);
-    body.pitch = {
-      deck: { name: 'deck.pdf', size: 2048, type: 'application/pdf', uploadId },
-      visuals: [],
-    };
-    const response = await submit(body);
-    expect(response.status).toBe(201);
-    const id = ((await response.json()) as { data: { registrationId: string } }).data
-      .registrationId;
-    const stored = (await db.doc(`registrations/${id}`).get()).data();
-    // The server's own record of the file wins over the browser's claim.
-    expect(stored?.pitch.deck).toEqual({
-      name: 'Synthetic Deck.pdf',
-      size: 7 * MB,
-      type: 'application/pdf',
-    });
-    expect(stored?.pitchFileIds).toHaveLength(1);
-    expect(drive.files.get(stored?.pitchFileIds[0])?.length).toBe(7 * MB);
-
-    // An upload belongs to one registration only.
-    const reuse = launchpadRequest(content, {
-      email: 'other.founder@example.com',
-      phone: '0300 5550000',
-      transactionId: 'LP-TXN-2',
-    });
-    reuse.pitch = {
-      deck: { name: 'deck.pdf', size: 2048, type: 'application/pdf', uploadId },
-      visuals: [],
-    };
-    expect((await submit(reuse)).status).toBe(422);
-
-    // Admin-only download; server-only file IDs never reach the app.
-    expect((await adminGet(`/api/admin/registrations/${id}/files/0`, otherToken)).status).toBe(401);
-    const download = await adminGet(`/api/admin/registrations/${id}/files/0`);
-    expect(download.status).toBe(200);
-    expect(download.headers.get('content-disposition')).toMatch(/^attachment/);
-    const listed = await adminGet('/api/admin/registrations');
-    expect(JSON.stringify(await listed.json())).not.toContain('pitchFileIds');
-  });
-
-  it('accepts pitch uploads while closed only from the organizer, and cleans them up', async () => {
-    await db.doc('config/registration').set({ liveEnabled: false });
-    expect(
-      (await send('POST', '/api/uploads', { kind: 'pitchDeck', name: 'deck.pdf', size: 100 }))
-        .status,
-    ).toBe(409);
-    const uploadId = await uploadPitch('deck.pdf', pdfBytes(5000), { token: adminToken });
-    const body = launchpadRequest(content);
-    body.pitch = {
-      deck: { name: 'deck.pdf', size: 2048, type: 'application/pdf', uploadId },
-      visuals: [],
-    };
-    expect((await submit(body, { token: adminToken })).status).toBe(201);
-    expect(drive.files.size).toBe(2);
-    await send('DELETE', '/api/admin/test-registrations', undefined, adminToken);
-    expect(drive.files.size).toBe(0);
-    expect((await db.collection('uploads').get()).size).toBe(0);
   });
 
   it('refuses cross-origin writes', async () => {

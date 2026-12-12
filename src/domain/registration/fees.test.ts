@@ -77,7 +77,6 @@ describe('fee engine acceptance matrix', () => {
       total({
         affiliation: 'bulc',
         competitionId: 'pubg-mobile',
-        memberAffiliations: ['bulc', 'bulc', 'bulc'],
       }),
     ).toBe(1000);
   });
@@ -86,39 +85,25 @@ describe('fee engine acceptance matrix', () => {
     const result = quote({
       affiliation: 'outsider',
       competitionId: 'pubg-mobile',
-      memberAffiliations: ['outsider', 'outsider', 'outsider'],
     });
     if (!result.ok) throw new Error(result.message);
     expect(result.quote.total).toBe(2500);
+    // Registration proceeds; the coverage question stays flagged (V5).
     expect(result.quote.socialEntitlement).toBe('included_coverage_unresolved');
-    expect(result.quote.requiresPolicyApproval).toBe(true);
+    expect(result.quote.requiresPolicyApproval).toBe(false);
     expect(result.quote.notices).toHaveLength(1);
   });
 
-  it.each([[[]], [['bulc', 'bulc', 'bulc']]] as Affiliation[][][])(
-    'BULC Launchpad team (other members %j): Rs 1,000 per submission',
-    (members) => {
-      expect(
-        total({
-          affiliation: 'bulc',
-          competitionId: 'launchpad-live',
-          memberAffiliations: members,
-        }),
-      ).toBe(1000);
-    },
-  );
-
-  it.each([[[]], [['outsider', 'outsider', 'outsider']]] as Affiliation[][][])(
-    'outsider Launchpad team (other members %j): Rs 2,500 base, coverage unresolved',
-    (members) => {
-      const result = quote({
-        affiliation: 'outsider',
-        competitionId: 'launchpad-live',
-        memberAffiliations: members,
-      });
+  it.each([
+    ['bulc', 1000],
+    ['outsider', 2500],
+  ] as [Affiliation, number][])(
+    'Launchpad team led by a %s student: Rs %i per team, whatever its size',
+    (affiliation, amount) => {
+      const result = quote({ affiliation, competitionId: 'launchpad-live' });
       expect(result.ok && [result.quote.total, result.quote.requiresPolicyApproval]).toEqual([
-        2500,
-        true,
+        amount,
+        false,
       ]);
     },
   );
@@ -167,19 +152,6 @@ describe('fee engine acceptance matrix', () => {
     },
   );
 
-  it('mixed BULC/outsider team: no invented total', () => {
-    for (const competitionId of ['pubg-mobile', 'launchpad-live'] as CompetitionId[]) {
-      const result = quote({
-        affiliation: 'bulc',
-        competitionId,
-        memberAffiliations: ['bulc', 'outsider'],
-      });
-      expect(result).toMatchObject({ ok: false, code: 'mixed_team_policy_unresolved' });
-      expect(result.ok ? null : result.message).toContain('Rs 1,000');
-      expect(result.ok ? null : result.message).toContain('Rs 2,500');
-    }
-  });
-
   it('BULC team social add-on: explicit policy error, no total', () => {
     expect(
       socialAddOnOffer(eventContent, {
@@ -193,7 +165,6 @@ describe('fee engine acceptance matrix', () => {
         affiliation: 'bulc',
         competitionId: 'launchpad-live',
         socialAddOn: true,
-        memberAffiliations: [],
       }),
     ).toMatchObject({ ok: false, code: 'team_social_policy_unresolved' });
   });

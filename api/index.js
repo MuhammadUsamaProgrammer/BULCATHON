@@ -132,7 +132,7 @@ function validateImageFile(file, settings, label, isRequired) {
 	if (file.size === 0) return `${label} appears to be empty.`;
 	return null;
 }
-function extensionOf$1(name) {
+function extensionOf(name) {
 	const dot = name.lastIndexOf(".");
 	return dot >= 0 ? name.slice(dot).toLowerCase() : "";
 }
@@ -144,7 +144,7 @@ function extensionOf$1(name) {
 function validateUpload(file, rule, label, isRequired) {
 	if (!file) return isRequired ? `${label} is required.` : null;
 	const typeOk = file.type === "" || rule.allowedMimeTypes.includes(file.type);
-	if (!rule.allowedExtensions.includes(extensionOf$1(file.name)) || !typeOk) return `${label} must be ${rule.label}.`;
+	if (!rule.allowedExtensions.includes(extensionOf(file.name)) || !typeOk) return `${label} must be ${rule.label}.`;
 	if (file.size === 0) return `${label} appears to be empty.`;
 	if (file.size > rule.maxFileBytes) return `${label} must be ${Math.round(rule.maxFileBytes / 1048576 * 10) / 10} MB or smaller.`;
 	return null;
@@ -199,7 +199,6 @@ function validateTeam(competition, participant, team, options) {
 		const label = `Member ${index + 2}`;
 		set(errors, `${base}.name`, required(member.name, `${label} name`));
 		set(errors, `${base}.phone`, validatePhoneField(member.phone, `${label} WhatsApp number`));
-		set(errors, `${base}.university`, required(member.university, `${label} university`));
 		if (member.affiliation === "outsider") set(errors, `${base}.cnic`, validateCnicField(member.cnic, `${label} CNIC`, options));
 		if (inGameId) set(errors, `${base}.inGameId`, check(member.inGameId, `${label} in-game name / ID`, inGameId.required, 40));
 		if (isPubg) {
@@ -331,14 +330,7 @@ function describeConflict(conflict, competitionName) {
 		case "social_already_held": return `A DJ Night ticket is already part of an existing registration with ${via}, so it isn’t needed again.`;
 	}
 }
-// src/domain/money.ts
-const groupFormatter = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
-/** Formats an integer PKR amount as `Rs 1,000`. Free amounts read `Free`. */
-function formatPKR(amount, options = {}) {
-	if (!Number.isInteger(amount)) throw new RangeError(`PKR amounts must be integers, received ${amount}`);
-	if (amount === 0 && options.zeroAsFree) return "Free";
-	return `Rs ${groupFormatter.format(amount)}`;
-}
+new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 // src/domain/content.ts
 const FEE_BASIS_LABELS = {
 	per_person: "Per person",
@@ -515,16 +507,15 @@ const fail$1 = (code, message) => ({
 	code,
 	message
 });
-/** Shown when live registration refuses an option whose DJ Night coverage is unresolved (V5). */
-const COVERAGE_BLOCKED_MESSAGE = "Registration for this option is not open yet: the organizers have not confirmed whether the included DJ Night ticket covers every team member.";
 const COVERAGE_NOTICE = "Whether the included DJ Night ticket covers every team member has not been confirmed by the organizers yet.";
 /**
 * Calculates the amount due for one registration from canonical config.
 *
 * One submission is exactly one paid competition (with its included or
 * optional social ticket) or one standalone social ticket. Team fees are flat
-* per team. Cases the brief leaves open — mixed-affiliation teams and team
-* social add-ons — return an error instead of an invented total.
+* per team and set by the team leader's tier alone (owner decision, 12 Dec
+* 2026): teammates inherit it, and the fee is never multiplied by team size.
+* Team DJ Night add-ons, which the brief leaves open, return an error.
 */
 function quoteRegistration(content, input) {
 	const configVersion = content.registration.configVersion;
@@ -552,10 +543,6 @@ function quoteRegistration(content, input) {
 	const competition = content.competitions.find((c) => c.id === input.competitionId);
 	if (!competition) return fail$1("unknown_competition", "This competition is not available.");
 	const fee = competition.fee[input.affiliation];
-	if (competition.entry.kind === "team" && input.memberAffiliations?.some((member) => member !== input.affiliation)) {
-		const { bulc, outsider } = competition.fee;
-		return fail$1("mixed_team_policy_unresolved", `Pricing for teams that mix BULC students and students from other universities has not been confirmed. Base rates are ${formatPKR(bulc.amount)} for BULC teams and ${formatPKR(outsider.amount)} for teams from other universities.`);
-	}
 	const lines = [{
 		kind: "entry",
 		label: `${competition.name} — ${AFFILIATION_LABELS[input.affiliation]}`,
@@ -563,7 +550,6 @@ function quoteRegistration(content, input) {
 	}];
 	const notices = [];
 	let socialEntitlement = "none";
-	let requiresPolicyApproval = false;
 	if (fee.social === "included") {
 		if (input.socialAddOn) return fail$1("social_addon_unavailable", "A DJ Night ticket is already included in this fee.");
 		lines.push({
@@ -574,7 +560,6 @@ function quoteRegistration(content, input) {
 		if (fee.socialCoverage === "unresolved_team") {
 			socialEntitlement = "included_coverage_unresolved";
 			notices.push(COVERAGE_NOTICE);
-			requiresPolicyApproval = true;
 		} else socialEntitlement = "included";
 	} else if (input.socialAddOn) {
 		if (fee.socialCoverage === "unresolved_team") return fail$1("team_social_policy_unresolved", "DJ Night tickets for teams are not available yet: the organizers have not confirmed whether one ticket covers the captain or every member.");
@@ -595,8 +580,91 @@ function quoteRegistration(content, input) {
 			feeBasis: FEE_BASIS_LABELS[competition.fee.basis],
 			socialEntitlement,
 			notices,
-			requiresPolicyApproval
+			requiresPolicyApproval: false
 		}
+	};
+}
+// src/domain/registration/request.ts
+function hasField(competition, key) {
+	return competition.extraFields.some((field) => field.key === key);
+}
+/** Demo mode applies until live registration is approved. */
+function isDemoRegistration(content) {
+	return !content.registration.liveRegistrationEnabled;
+}
+/**
+* Team university rule (owner decision, 12 Dec 2026), for every team
+* competition: the team leader's university and fee tier apply to the whole
+* team. Teammates are not asked for either; any values sent for them are
+* replaced. A CNIC is kept only for teams whose leader is from another
+* university, where every member gives their own.
+*/
+function inheritLeaderClassification(team, participant, affiliation) {
+	return {
+		...team,
+		members: team.members.map((member) => ({
+			...member,
+			university: participant.university,
+			affiliation,
+			cnic: affiliation === "outsider" ? member.cnic : ""
+		}))
+	};
+}
+/**
+* Full validation of a submitted request, as a trusted server would run it.
+* Rejects incompatible fields instead of silently ignoring them.
+*/
+function validateRegistrationRequest(content, request) {
+	const problems = [];
+	const options = { demo: isDemoRegistration(content) };
+	let fieldErrors = {
+		...validateParticipant(request.mode, request.affiliation, request.participant, options),
+		...validatePayment(request.payment.sender, request.payment.screenshot, content.payment.evidence)
+	};
+	const fields = participantFieldsFor(request.mode, request.affiliation);
+	if (!fields.cnic && request.participant.cnic) problems.push("A CNIC is asked only from students of other universities.");
+	if (!fields.enrollmentNumber && request.participant.enrollmentNumber) problems.push("Enrollment numbers apply only to BULC students.");
+	if (!fields.studyDetails && (request.participant.department || request.participant.semester)) problems.push("A DJ Night ticket does not need department or semester details.");
+	if (request.mode === "social_only") {
+		if (request.competitionId || request.team || request.pitch || request.socialAddOn || Object.keys(request.extras).length) problems.push("A DJ Night ticket cannot include competition details.");
+		return {
+			fieldErrors,
+			problems
+		};
+	}
+	const competition = content.competitions.find((candidate) => candidate.id === request.competitionId);
+	if (!competition || !competition.visible) {
+		problems.push("Choose a valid competition.");
+		return {
+			fieldErrors,
+			problems
+		};
+	}
+	if (competition.entry.kind === "team") {
+		if (!request.team) problems.push("Team details are required for this competition.");
+		else fieldErrors = {
+			...fieldErrors,
+			...validateTeam(competition, request.participant, request.team, options)
+		};
+		if (hasField(competition, "pitchDeck")) fieldErrors = {
+			...fieldErrors,
+			...validatePitchFiles(request.pitch?.deck ?? null, request.pitch?.visuals ?? [], content.registration.uploads)
+		};
+		else if (request.pitch) problems.push("File uploads do not apply to this competition.");
+		if (Object.keys(request.extras).length) problems.push("Individual details do not apply to team competitions.");
+	} else {
+		if (request.team) problems.push("Team details do not apply to individual competitions.");
+		if (request.pitch) problems.push("File uploads do not apply to this competition.");
+		const allowed = new Set(competition.extraFields.map((field) => field.key));
+		if (Object.keys(request.extras).some((key) => !allowed.has(key))) problems.push("Some details do not apply to this competition.");
+		fieldErrors = {
+			...fieldErrors,
+			...validateExtras(competition, request.extras)
+		};
+	}
+	return {
+		fieldErrors,
+		problems
 	};
 }
 /** The refund policy shown in the FAQ and on the payment step (D11). */
@@ -1078,7 +1146,10 @@ const competitions = [
 			],
 			submission: [{
 				heading: "At registration",
-				paragraphs: ["Submit a short description of your startup (problem, solution, beneficiaries and expected impact) and a pitch deck. Prototype links or product visuals are welcome."]
+				paragraphs: ["Submit a short description of your startup (problem, solution, beneficiaries and expected impact). A prototype link is welcome."]
+			}, {
+				heading: "Pitch deck",
+				paragraphs: ["Pitch deck submission is mandatory for Launchpad Live. Submission instructions and the deadline will be communicated separately by the organizers."]
 			}],
 			judging: [{ weights: [
 				{
@@ -1107,7 +1178,7 @@ const competitions = [
 			headline: "Pitch a startup that solves a real-world problem.",
 			tags: [
 				"Pitch and judges' Q&A",
-				"Pitch deck at registration",
+				"Pitch deck submitted separately",
 				"Prototype demo welcome"
 			],
 			highlights: [
@@ -1146,24 +1217,13 @@ const competitions = [
 				helpText: "Cover the problem, your solution, the beneficiaries and the expected impact."
 			},
 			{
-				key: "pitchDeck",
-				label: "Pitch deck",
-				required: true,
-				pendingConfirmation: false
-			},
-			{
 				key: "prototypeLink",
 				label: "Prototype or demo link",
 				required: false,
 				pendingConfirmation: false
-			},
-			{
-				key: "productVisuals",
-				label: "Product visuals",
-				required: false,
-				pendingConfirmation: false
 			}
 		],
+		submissionNotice: "Pitch deck submission is mandatory for Launchpad Live. Submission instructions and the deadline will be communicated separately by the organizers.",
 		registrationOpen: true,
 		visible: true
 	},
@@ -2521,387 +2581,6 @@ function httpError(code, message, extra = {}) {
 	});
 }
 const UNAVAILABLE_MESSAGE = "The registration service is temporarily unavailable. Nothing was submitted — please try again shortly.";
-// server/drive.ts
-/**
-* Google Drive over REST with the organizers' OAuth refresh token and the
-* `drive.file` scope: the server can only see files and folders it created.
-* Files are never shared; nothing here creates permissions or links.
-*/
-const TOKEN_URL = "https://oauth2.googleapis.com/token";
-const API = "https://www.googleapis.com/drive/v3";
-const UPLOAD = "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id";
-const FOLDER_NAMES = {
-	screenshots: "BULCATHON 2026 - Payment screenshots (private)",
-	submissions: "BULCATHON 2026 - Competition submissions (private)"
-};
-var DriveError = class extends Error {};
-let cachedToken = null;
-async function driveAccessToken(config) {
-	if (cachedToken && cachedToken.expiresAt > Date.now() + 6e4) return cachedToken.value;
-	const response = await fetch(TOKEN_URL, {
-		method: "POST",
-		headers: { "Content-Type": "application/x-www-form-urlencoded" },
-		body: new URLSearchParams({
-			client_id: config.googleClientId,
-			client_secret: config.googleClientSecret,
-			refresh_token: config.googleRefreshToken,
-			grant_type: "refresh_token"
-		})
-	});
-	if (!response.ok) {
-		const reason = (await response.json().catch(() => ({}))).error;
-		throw new DriveError(`Drive token refresh failed (${response.status} ${reason ?? ""})`.trim());
-	}
-	const body = await response.json();
-	cachedToken = {
-		value: body.access_token,
-		expiresAt: Date.now() + body.expires_in * 1e3
-	};
-	return body.access_token;
-}
-async function driveFetch(config, url, init = {}) {
-	const token = await driveAccessToken(config);
-	const response = await fetch(url, {
-		...init,
-		headers: {
-			...init.headers ?? {},
-			Authorization: `Bearer ${token}`
-		}
-	});
-	if (!response.ok && response.status !== 404) throw new DriveError(`Drive request failed (${response.status})`);
-	return response;
-}
-/** The private folder's ID, creating it once and remembering it in Firestore. */
-async function driveFolderId(config, db, folder) {
-	const ref = db.doc("config/drive");
-	const known = (await ref.get()).data()?.[folder];
-	if (known) {
-		const check = await driveFetch(config, `${API}/files/${known}?fields=id,trashed`);
-		if (check.ok && !(await check.json()).trashed) return known;
-	}
-	const { id } = await (await driveFetch(config, `${API}/files?fields=id`, {
-		method: "POST",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({
-			name: FOLDER_NAMES[folder],
-			mimeType: "application/vnd.google-apps.folder"
-		})
-	})).json();
-	await ref.set({ [folder]: id }, { merge: true });
-	return id;
-}
-async function uploadDriveFile(config, folderId, name, mimeType, bytes) {
-	const boundary = `bulcathon-${crypto.randomUUID()}`;
-	const metadata = JSON.stringify({
-		name,
-		mimeType,
-		parents: [folderId]
-	});
-	const encoder = new TextEncoder();
-	const body = new Blob([
-		encoder.encode(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n--${boundary}\r\nContent-Type: ${mimeType}\r\n\r\n`),
-		bytes,
-		encoder.encode(`\r\n--${boundary}--`)
-	]);
-	const response = await driveFetch(config, UPLOAD, {
-		method: "POST",
-		headers: { "Content-Type": `multipart/related; boundary=${boundary}` },
-		body
-	});
-	if (!response.ok) throw new DriveError(`Drive upload failed (${response.status})`);
-	return (await response.json()).id;
-}
-/** Best effort: removes a file whose registration was not saved. */
-async function deleteDriveFile(config, fileId) {
-	try {
-		const response = await driveFetch(config, `${API}/files/${fileId}`, { method: "DELETE" });
-		return response.ok || response.status === 404;
-	} catch {
-		return false;
-	}
-}
-async function downloadDriveFile(config, fileId) {
-	const response = await driveFetch(config, `${API}/files/${fileId}?alt=media`);
-	return response.ok ? response : null;
-}
-// server/files.ts
-/** Detects the real image type from the file's first bytes, ignoring its name. */
-function sniffImageType(bytes) {
-	const at = (index) => bytes[index] ?? -1;
-	if (at(0) === 255 && at(1) === 216 && at(2) === 255) return "image/jpeg";
-	if ([
-		137,
-		80,
-		78,
-		71,
-		13,
-		10,
-		26,
-		10
-	].every((value, index) => at(index) === value)) return "image/png";
-	const ascii = (start, text) => [...text].every((char, index) => at(start + index) === char.charCodeAt(0));
-	if (ascii(0, "RIFF") && ascii(8, "WEBP")) return "image/webp";
-	return null;
-}
-const EXTENSION = {
-	"image/jpeg": "jpg",
-	"image/png": "png",
-	"image/webp": "webp"
-};
-/** Drive file name: the registration ID only, never the participant's own file name. */
-function screenshotFileName(registrationId, type) {
-	return `${registrationId}-payment.${EXTENSION[type]}`;
-}
-// server/uploads.ts
-/** 12 × 256 KiB: Drive needs chunks in multiples of 256 KiB; well under 4.5 MB. */
-const CHUNK_BYTES = 3145728;
-const RULES = {
-	pitchDeck: eventContent.registration.uploads.pitchDeck,
-	productVisual: eventContent.registration.uploads.productVisuals
-};
-const UPLOAD_ID = /^[0-9a-f-]{36}$/;
-function extensionOf(name) {
-	const match = /\.[a-z0-9]+$/i.exec(name);
-	return match ? match[0].toLowerCase() : "";
-}
-/** The stored type follows the extension (browsers often report none for slides). */
-const TYPE_BY_EXTENSION = {
-	".pdf": "application/pdf",
-	".ppt": "application/vnd.ms-powerpoint",
-	".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-	".jpg": "image/jpeg",
-	".jpeg": "image/jpeg",
-	".png": "image/png",
-	".webp": "image/webp"
-};
-/** True when the first bytes match the declared type (never trust the name). */
-function signatureMatches(type, head) {
-	const starts = (...bytes) => bytes.every((value, index) => head[index] === value);
-	switch (type) {
-		case "application/pdf": return starts(37, 80, 68, 70);
-		case "application/vnd.ms-powerpoint": return starts(208, 207, 17, 224, 161, 177, 26, 225);
-		case "application/vnd.openxmlformats-officedocument.presentationml.presentation": return starts(80, 75, 3, 4);
-		default: return sniffImageType(head) === type;
-	}
-}
-async function startUpload(config, db, body, now) {
-	const kind = body.kind === "pitchDeck" || body.kind === "productVisual" ? body.kind : null;
-	const name = typeof body.name === "string" ? body.name.slice(0, 120) : "";
-	const size = typeof body.size === "number" ? body.size : 0;
-	if (!kind) throw httpError("validation", "Unknown upload.");
-	const rule = RULES[kind];
-	const label = kind === "pitchDeck" ? "Pitch deck" : "Product visual";
-	const type = TYPE_BY_EXTENSION[extensionOf(name)] ?? "";
-	if (!rule.allowedMimeTypes.includes(type) || !rule.allowedExtensions.includes(extensionOf(name))) throw httpError("validation", `${label} must be ${rule.label}.`);
-	if (!Number.isInteger(size) || size < 1 || size > rule.maxFileBytes) throw httpError("validation", `${label} must be ${Math.round(rule.maxFileBytes / 1024 / 1024)} MB or smaller.`);
-	const uploadId = crypto.randomUUID();
-	const folder = await driveFolderId(config, db, "submissions");
-	const token = await driveAccessToken(config);
-	const response = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id", {
-		method: "POST",
-		headers: {
-			Authorization: `Bearer ${token}`,
-			"Content-Type": "application/json; charset=UTF-8",
-			"X-Upload-Content-Type": type,
-			"X-Upload-Content-Length": String(size)
-		},
-		body: JSON.stringify({
-			name: `pending-${uploadId}${extensionOf(name)}`,
-			mimeType: type,
-			parents: [folder]
-		})
-	});
-	const sessionUri = response.headers.get("location");
-	if (!response.ok || !sessionUri) throw httpError("unavailable", "The file upload could not be started. Please try again.");
-	const record = {
-		kind,
-		name,
-		size,
-		type,
-		sessionUri,
-		received: 0,
-		fileId: null,
-		registrationId: null,
-		createdAt: now.toISOString()
-	};
-	await db.doc(`uploads/${uploadId}`).set(record);
-	return {
-		uploadId,
-		chunkBytes: CHUNK_BYTES
-	};
-}
-async function putChunk(db, uploadId, offset, bytes) {
-	if (!UPLOAD_ID.test(uploadId)) throw httpError("not_found", "Upload not found.");
-	const ref = db.doc(`uploads/${uploadId}`);
-	const record = (await ref.get()).data();
-	if (!record || record.registrationId) throw httpError("not_found", "Upload not found.");
-	if (record.fileId) return {
-		received: record.size,
-		complete: true
-	};
-	const end = offset + bytes.length;
-	const last = end === record.size;
-	if (offset !== record.received || bytes.length === 0 || bytes.length > 3145728 || end > record.size || !last && bytes.length % 262144 !== 0) throw httpError("conflict", "The upload got out of step. Please try again.");
-	if (offset === 0 && !signatureMatches(record.type, bytes.subarray(0, 16))) {
-		await ref.delete();
-		throw httpError("validation", "This file’s contents do not match its type. Please choose the original file.");
-	}
-	const response = await fetch(record.sessionUri, {
-		method: "PUT",
-		headers: { "Content-Range": `bytes ${offset}-${end - 1}/${record.size}` },
-		body: bytes
-	});
-	if (response.status === 308 && !last) {
-		await ref.update({ received: end });
-		return {
-			received: end,
-			complete: false
-		};
-	}
-	if ((response.status === 200 || response.status === 201) && last) {
-		const { id } = await response.json();
-		await ref.update({
-			received: end,
-			fileId: id
-		});
-		return {
-			received: end,
-			complete: true
-		};
-	}
-	throw httpError("unavailable", "Part of the file could not be uploaded. Please try again.");
-}
-/** Finished, unclaimed uploads for a registration, read inside its transaction. */
-async function readUploads(db, ids, tx) {
-	const out = {};
-	for (const id of ids) {
-		if (!UPLOAD_ID.test(id)) continue;
-		const ref = db.doc(`uploads/${id}`);
-		const doc = tx ? await tx.get(ref) : await ref.get();
-		if (doc.exists) out[id] = doc.data();
-	}
-	return out;
-}
-function uploadMeta(record) {
-	return {
-		name: record.name,
-		size: record.size,
-		type: record.type
-	};
-}
-const UPLOAD_MISSING = "Your pitch files were not fully uploaded or were already used. Please choose them again and resubmit.";
-/**
-* Checks that every named upload finished, belongs to the right field and is
-* not already claimed by another registration. Call inside the submission
-* transaction for the final check.
-*/
-async function resolvePitch(db, uploads, tx) {
-	if (!uploads) return {
-		pitch: null,
-		uploadIds: [],
-		fileIds: []
-	};
-	const ids = [uploads.deck, ...uploads.visuals];
-	if (new Set(ids).size !== ids.length) throw httpError("validation", UPLOAD_MISSING);
-	const records = await readUploads(db, ids, tx);
-	const claim = (id, kind) => {
-		const record = records[id];
-		if (!record || record.kind !== kind || !record.fileId || record.registrationId) throw httpError("validation", UPLOAD_MISSING, { fieldErrors: { [kind === "pitchDeck" ? "pitch.deck" : "pitch.visuals"]: UPLOAD_MISSING } });
-		return record;
-	};
-	const deck = claim(uploads.deck, "pitchDeck");
-	const visuals = uploads.visuals.map((id) => claim(id, "productVisual"));
-	return {
-		pitch: {
-			deck: uploadMeta(deck),
-			visuals: visuals.map(uploadMeta)
-		},
-		uploadIds: ids,
-		fileIds: [deck, ...visuals].map((record) => record.fileId)
-	};
-}
-/** Reads the upload IDs from a submitted request's `pitch`, if any. */
-function pitchUploadIds(raw) {
-	const pitch = raw;
-	if (!pitch || typeof pitch !== "object") return null;
-	const id = (file) => {
-		const value = file?.uploadId;
-		return typeof value === "string" && UPLOAD_ID.test(value) ? value : null;
-	};
-	const deck = id(pitch.deck);
-	if (!deck) throw httpError("validation", UPLOAD_MISSING);
-	const visuals = Array.isArray(pitch.visuals) ? pitch.visuals.slice(0, 4).map(id) : [];
-	if (visuals.some((value) => value === null)) throw httpError("validation", UPLOAD_MISSING);
-	return {
-		deck,
-		visuals
-	};
-}
-// src/domain/registration/request.ts
-function hasField(competition, key) {
-	return competition.extraFields.some((field) => field.key === key);
-}
-/** Demo mode applies until live registration is approved. */
-function isDemoRegistration(content) {
-	return !content.registration.liveRegistrationEnabled;
-}
-/**
-* Full validation of a submitted request, as a trusted server would run it.
-* Rejects incompatible fields instead of silently ignoring them.
-*/
-function validateRegistrationRequest(content, request) {
-	const problems = [];
-	const options = { demo: isDemoRegistration(content) };
-	let fieldErrors = {
-		...validateParticipant(request.mode, request.affiliation, request.participant, options),
-		...validatePayment(request.payment.sender, request.payment.screenshot, content.payment.evidence)
-	};
-	const fields = participantFieldsFor(request.mode, request.affiliation);
-	if (!fields.cnic && request.participant.cnic) problems.push("A CNIC is asked only from students of other universities.");
-	if (!fields.enrollmentNumber && request.participant.enrollmentNumber) problems.push("Enrollment numbers apply only to BULC students.");
-	if (!fields.studyDetails && (request.participant.department || request.participant.semester)) problems.push("A DJ Night ticket does not need department or semester details.");
-	if (request.mode === "social_only") {
-		if (request.competitionId || request.team || request.pitch || request.socialAddOn || Object.keys(request.extras).length) problems.push("A DJ Night ticket cannot include competition details.");
-		return {
-			fieldErrors,
-			problems
-		};
-	}
-	const competition = content.competitions.find((candidate) => candidate.id === request.competitionId);
-	if (!competition || !competition.visible) {
-		problems.push("Choose a valid competition.");
-		return {
-			fieldErrors,
-			problems
-		};
-	}
-	if (competition.entry.kind === "team") {
-		if (!request.team) problems.push("Team details are required for this competition.");
-		else fieldErrors = {
-			...fieldErrors,
-			...validateTeam(competition, request.participant, request.team, options)
-		};
-		if (hasField(competition, "pitchDeck")) fieldErrors = {
-			...fieldErrors,
-			...validatePitchFiles(request.pitch?.deck ?? null, request.pitch?.visuals ?? [], content.registration.uploads)
-		};
-		else if (request.pitch) problems.push("File uploads do not apply to this competition.");
-		if (Object.keys(request.extras).length) problems.push("Individual details do not apply to team competitions.");
-	} else {
-		if (request.team) problems.push("Team details do not apply to individual competitions.");
-		if (request.pitch) problems.push("File uploads do not apply to this competition.");
-		const allowed = new Set(competition.extraFields.map((field) => field.key));
-		if (Object.keys(request.extras).some((key) => !allowed.has(key))) problems.push("Some details do not apply to this competition.");
-		fieldErrors = {
-			...fieldErrors,
-			...validateExtras(competition, request.extras)
-		};
-	}
-	return {
-		fieldErrors,
-		problems
-	};
-}
 // src/domain/registrationStatus.ts
 /**
 * Public wording. A full competition reads exactly like a closed one: seat
@@ -2977,11 +2656,9 @@ function evaluateSubmission(request, state) {
 		mode: request.mode,
 		affiliation: request.affiliation,
 		competitionId: request.competitionId,
-		socialAddOn: request.socialAddOn,
-		memberAffiliations: request.team?.members.map((member) => member.affiliation)
+		socialAddOn: request.socialAddOn
 	});
 	if (!quoted.ok) throw httpError("policy_unresolved", quoted.message);
-	if (quoted.quote.requiresPolicyApproval) throw httpError("policy_unresolved", COVERAGE_BLOCKED_MESSAGE);
 	let quote = quoted.quote;
 	const validation = validateRegistrationRequest(content, request);
 	if (validation.problems.length || Object.keys(validation.fieldErrors).length) throw httpError("validation", "Some details need attention before you can submit.", {
@@ -3082,7 +2759,7 @@ function liveContent(config, organizerTest = false) {
 }
 /** The record as the app sees it, without server-only fields. */
 function toRecord(data) {
-	const { identityKeys: _keys, screenshotFileId: _file, transactionKey: _txn, pitchFileIds: _pitch, ...record } = data;
+	const { identityKeys: _keys, screenshotFileId: _file, transactionKey: _txn, ...record } = data;
 	return record;
 }
 async function loadState(db, request, tx) {
@@ -3110,14 +2787,9 @@ async function findReplay(db, idempotencyKey, fingerprint) {
 	return record.exists ? toRecord(record.data()) : null;
 }
 /** Checks without writing, so a doomed submission never uploads its screenshot. */
-async function precheckSubmission(db, request, now, organizerTest = false, pitchUploads = null) {
-	const content = liveContent(await readLiveConfig(db), organizerTest);
-	const { pitch } = await resolvePitch(db, pitchUploads);
-	evaluateSubmission({
-		...request,
-		pitch
-	}, {
-		content,
+async function precheckSubmission(db, request, now, organizerTest = false) {
+	evaluateSubmission(request, {
+		content: liveContent(await readLiveConfig(db), organizerTest),
 		now,
 		...await loadState(db, request)
 	});
@@ -3153,13 +2825,8 @@ async function saveSubmission(db, request, options) {
 		await tx.getAll(...lockRefs);
 		const config = await readLiveConfig(db, tx);
 		const loaded = await loadState(db, request, tx);
-		const files = await resolvePitch(db, options.pitchUploads ?? null, tx);
-		const claimed = {
-			...request,
-			pitch: files.pitch
-		};
 		const now = options.now();
-		const quote = evaluateSubmission(claimed, {
+		const quote = evaluateSubmission(request, {
 			content: liveContent(config, options.organizerTest),
 			now,
 			...loaded
@@ -3167,16 +2834,14 @@ async function saveSubmission(db, request, options) {
 		let id = newRegistrationId();
 		while ((await tx.get(db.doc(`registrations/${id}`))).exists) id = newRegistrationId();
 		const at = now.toISOString();
-		const record = buildRecord(id, claimed, quote, at);
+		const record = buildRecord(id, request, quote, at);
 		if (options.organizerTest) record.isTest = true;
 		tx.create(db.doc(`registrations/${id}`), {
 			...record,
 			identityKeys: keys,
 			transactionKey: txnKey,
-			screenshotFileId: options.screenshotFileId,
-			...files.fileIds.length ? { pitchFileIds: files.fileIds } : {}
+			screenshotFileId: options.screenshotFileId
 		});
-		for (const uploadId of files.uploadIds) tx.update(db.doc(`uploads/${uploadId}`), { registrationId: id });
 		tx.create(db.doc(`transactions/${sha256(txnKey)}`), {
 			registrationId: id,
 			at
@@ -3194,8 +2859,8 @@ async function saveSubmission(db, request, options) {
 	});
 }
 /**
-* Deletes every organizer test registration with its Drive files (payment
-* screenshot, pitch files), upload, transaction-ID and idempotency records. Real registrations are
+* Deletes every organizer test registration with its Drive screenshot,
+* transaction-ID record and idempotency records. Real registrations are
 * never touched.
 */
 async function deleteTestRegistrations(db, deleteFile) {
@@ -3204,10 +2869,8 @@ async function deleteTestRegistrations(db, deleteFile) {
 	for (const doc of tests.docs) {
 		const data = doc.data();
 		if (data.isTest !== true) continue;
-		for (const fileId of [data.screenshotFileId, ...data.pitchFileIds ?? []]) if (fileId && !await deleteFile(fileId)) filesNotDeleted += 1;
+		if (data.screenshotFileId && !await deleteFile(data.screenshotFileId)) filesNotDeleted += 1;
 		const batch = db.batch();
-		const uploads = await db.collection("uploads").where("registrationId", "==", doc.id).get();
-		for (const entry of uploads.docs) batch.delete(entry.ref);
 		if (data.transactionKey) batch.delete(db.doc(`transactions/${sha256(data.transactionKey)}`));
 		const idem = await db.collection("idempotency").where("registrationId", "==", doc.id).get();
 		for (const entry of idem.docs) batch.delete(entry.ref);
@@ -3221,17 +2884,6 @@ async function deleteTestRegistrations(db, deleteFile) {
 }
 async function listRegistrations(db) {
 	return (await db.collection("registrations").get()).docs.map((doc) => toRecord(doc.data())).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-}
-/** Drive ID of a registration's pitch deck (index 0) or product visual (1–3). */
-async function pitchFileId(db, id, index) {
-	const data = (await db.doc(`registrations/${id}`).get()).data();
-	const fileId = data?.pitchFileIds?.[index];
-	const meta = index === 0 ? data?.pitch?.deck : data?.pitch?.visuals[index - 1];
-	return fileId && meta ? {
-		fileId,
-		name: meta.name,
-		type: meta.type
-	} : null;
 }
 async function screenshotFileId(db, id) {
 	return (await db.doc(`registrations/${id}`).get()).data()?.screenshotFileId ?? null;
@@ -3404,6 +3056,109 @@ async function updateSettings(db, update, admin, now) {
 	}, { merge: true });
 	return readSettings(db);
 }
+// server/drive.ts
+/**
+* Google Drive over REST with the organizers' OAuth refresh token and the
+* `drive.file` scope: the server can only see files and folders it created.
+* Files are never shared; nothing here creates permissions or links.
+*/
+const TOKEN_URL = "https://oauth2.googleapis.com/token";
+const API = "https://www.googleapis.com/drive/v3";
+const UPLOAD = "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id";
+const FOLDER_NAMES = {
+	screenshots: "BULCATHON 2026 - Payment screenshots (private)",
+	submissions: "BULCATHON 2026 - Competition submissions (private)"
+};
+var DriveError = class extends Error {};
+let cachedToken = null;
+async function driveAccessToken(config) {
+	if (cachedToken && cachedToken.expiresAt > Date.now() + 6e4) return cachedToken.value;
+	const response = await fetch(TOKEN_URL, {
+		method: "POST",
+		headers: { "Content-Type": "application/x-www-form-urlencoded" },
+		body: new URLSearchParams({
+			client_id: config.googleClientId,
+			client_secret: config.googleClientSecret,
+			refresh_token: config.googleRefreshToken,
+			grant_type: "refresh_token"
+		})
+	});
+	if (!response.ok) {
+		const reason = (await response.json().catch(() => ({}))).error;
+		throw new DriveError(`Drive token refresh failed (${response.status} ${reason ?? ""})`.trim());
+	}
+	const body = await response.json();
+	cachedToken = {
+		value: body.access_token,
+		expiresAt: Date.now() + body.expires_in * 1e3
+	};
+	return body.access_token;
+}
+async function driveFetch(config, url, init = {}) {
+	const token = await driveAccessToken(config);
+	const response = await fetch(url, {
+		...init,
+		headers: {
+			...init.headers ?? {},
+			Authorization: `Bearer ${token}`
+		}
+	});
+	if (!response.ok && response.status !== 404) throw new DriveError(`Drive request failed (${response.status})`);
+	return response;
+}
+/** The private folder's ID, creating it once and remembering it in Firestore. */
+async function driveFolderId(config, db, folder) {
+	const ref = db.doc("config/drive");
+	const known = (await ref.get()).data()?.[folder];
+	if (known) {
+		const check = await driveFetch(config, `${API}/files/${known}?fields=id,trashed`);
+		if (check.ok && !(await check.json()).trashed) return known;
+	}
+	const { id } = await (await driveFetch(config, `${API}/files?fields=id`, {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({
+			name: FOLDER_NAMES[folder],
+			mimeType: "application/vnd.google-apps.folder"
+		})
+	})).json();
+	await ref.set({ [folder]: id }, { merge: true });
+	return id;
+}
+async function uploadDriveFile(config, folderId, name, mimeType, bytes) {
+	const boundary = `bulcathon-${crypto.randomUUID()}`;
+	const metadata = JSON.stringify({
+		name,
+		mimeType,
+		parents: [folderId]
+	});
+	const encoder = new TextEncoder();
+	const body = new Blob([
+		encoder.encode(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n--${boundary}\r\nContent-Type: ${mimeType}\r\n\r\n`),
+		bytes,
+		encoder.encode(`\r\n--${boundary}--`)
+	]);
+	const response = await driveFetch(config, UPLOAD, {
+		method: "POST",
+		headers: { "Content-Type": `multipart/related; boundary=${boundary}` },
+		body
+	});
+	if (!response.ok) throw new DriveError(`Drive upload failed (${response.status})`);
+	return (await response.json()).id;
+}
+/** Best effort: removes a file whose registration was not saved. */
+async function deleteDriveFile(config, fileId) {
+	try {
+		const response = await driveFetch(config, `${API}/files/${fileId}`, { method: "DELETE" });
+		return response.ok || response.status === 404;
+	} catch {
+		return false;
+	}
+}
+async function downloadDriveFile(config, fileId) {
+	const response = await driveFetch(config, `${API}/files/${fileId}?alt=media`);
+	return response.ok ? response : null;
+}
 // server/env.ts
 const REQUIRED = {
 	projectId: "FIREBASE_PROJECT_ID",
@@ -3435,6 +3190,34 @@ function readServerConfig(env = process.env) {
 function isProductionDeployment(env = process.env) {
 	return env.VERCEL_ENV === "production";
 }
+// server/files.ts
+/** Detects the real image type from the file's first bytes, ignoring its name. */
+function sniffImageType(bytes) {
+	const at = (index) => bytes[index] ?? -1;
+	if (at(0) === 255 && at(1) === 216 && at(2) === 255) return "image/jpeg";
+	if ([
+		137,
+		80,
+		78,
+		71,
+		13,
+		10,
+		26,
+		10
+	].every((value, index) => at(index) === value)) return "image/png";
+	const ascii = (start, text) => [...text].every((char, index) => at(start + index) === char.charCodeAt(0));
+	if (ascii(0, "RIFF") && ascii(8, "WEBP")) return "image/webp";
+	return null;
+}
+const EXTENSION = {
+	"image/jpeg": "jpg",
+	"image/png": "png",
+	"image/webp": "webp"
+};
+/** Drive file name: the registration ID only, never the participant's own file name. */
+function screenshotFileName(registrationId, type) {
+	return `${registrationId}-payment.${EXTENSION[type]}`;
+}
 // server/rateLimit.ts
 /**
 * Fixed-window limits per client, keyed to a one-way code of the IP address
@@ -3447,10 +3230,6 @@ const LIMITS = {
 	},
 	check: {
 		max: 40,
-		windowMs: 36e5
-	},
-	upload: {
-		max: 16,
 		windowMs: 36e5
 	}
 };
@@ -3539,11 +3318,11 @@ async function readSubmission(request) {
 	const bytes = new Uint8Array(await file.arrayBuffer());
 	const type = sniffImageType(bytes);
 	if (!type) throw httpError("validation", "Some details need attention before you can submit.", { fieldErrors: { "payment.screenshot": "Upload a JPEG, PNG or WebP image of your payment." } });
-	const pitchUploads = pitchUploadIds(parsed.pitch);
 	return {
 		key,
 		request: {
 			...parsed,
+			team: parsed.team ? inheritLeaderClassification(parsed.team, parsed.participant, parsed.affiliation) : null,
 			pitch: null,
 			payment: {
 				sender: {
@@ -3559,11 +3338,7 @@ async function readSubmission(request) {
 		},
 		bytes,
 		type,
-		fingerprint: createHash("sha256").update(JSON.stringify({
-			...parsed,
-			pitch: parsed.pitch ? "files" : null
-		})).update(bytes).digest("hex"),
-		pitchUploads
+		fingerprint: createHash("sha256").update(JSON.stringify(parsed)).update(bytes).digest("hex")
 	};
 }
 function receipt(record, content) {
@@ -3581,11 +3356,11 @@ function receipt(record, content) {
 async function submit(request, ctx) {
 	await enforceRateLimit(ctx.db, ctx.config, request, "submit");
 	const organizerTest = request.headers.has("authorization") ? (await requireAdmin(request, ctx.config), true) : false;
-	const { key, request: registration, bytes, type, fingerprint, pitchUploads } = await readSubmission(request);
+	const { key, request: registration, bytes, type, fingerprint } = await readSubmission(request);
 	const content = liveContent(await readLiveConfig(ctx.db));
 	const replay = await findReplay(ctx.db, key, fingerprint);
 	if (replay) return okResponse(receipt(replay, content));
-	await precheckSubmission(ctx.db, registration, ctx.now(), organizerTest, pitchUploads);
+	await precheckSubmission(ctx.db, registration, ctx.now(), organizerTest);
 	let fileId;
 	try {
 		const folder = await driveFolderId(ctx.config, ctx.db, "screenshots");
@@ -3600,8 +3375,7 @@ async function submit(request, ctx) {
 			fingerprint,
 			screenshotFileId: fileId,
 			now: ctx.now,
-			organizerTest,
-			pitchUploads
+			organizerTest
 		});
 		if (result.replayed) await deleteDriveFile(ctx.config, fileId);
 		publicCache = null;
@@ -3620,8 +3394,7 @@ async function previewCoupon(request, ctx) {
 		mode: body.mode === "social_only" ? "social_only" : "competition",
 		affiliation: body.affiliation === "outsider" ? "outsider" : "bulc",
 		competitionId: body.competitionId ?? null,
-		socialAddOn: body.socialAddOn === true,
-		memberAffiliations: Array.isArray(body.memberAffiliations) ? body.memberAffiliations.slice(0, 10) : void 0
+		socialAddOn: body.socialAddOn === true
 	});
 	if (!base.ok) throw httpError("policy_unresolved", base.message);
 	const { coupons, couponRegistrations } = await couponState(ctx.db, body.couponCode);
@@ -3685,36 +3458,6 @@ async function health(ctx) {
 		liveEnabled: config?.liveEnabled ?? false
 	});
 }
-/** Starts a chunked Launchpad file upload; only while registration accepts it. */
-async function beginUpload(request, ctx) {
-	await enforceRateLimit(ctx.db, ctx.config, request, "upload");
-	const organizer = request.headers.has("authorization") ? (await requireAdmin(request, ctx.config), true) : false;
-	if (!(await readLiveConfig(ctx.db)).liveEnabled && !organizer) throw httpError("closed", "Registration has not opened yet.");
-	const body = await request.json().catch(() => null) ?? {};
-	return okResponse(await startUpload(ctx.config, ctx.db, body, ctx.now()), 201);
-}
-async function uploadChunk(request, id, ctx) {
-	if (Number(request.headers.get("content-length") ?? "0") > 3145728) throw httpError("validation", "This part of the file is too large.");
-	const offset = Number(new URL(request.url).searchParams.get("offset"));
-	if (!Number.isInteger(offset) || offset < 0) throw httpError("validation", "Invalid upload.");
-	const bytes = new Uint8Array(await request.arrayBuffer());
-	return okResponse(await putChunk(ctx.db, id, offset, bytes));
-}
-/** A Launchpad file (pitch deck or product visual), downloaded by an admin. */
-async function pitchFile(id, index, ctx) {
-	const found = await pitchFileId(ctx.db, id, index);
-	if (!found) throw httpError("not_found", "No such file for this registration.");
-	const file = await downloadDriveFile(ctx.config, found.fileId);
-	if (!file?.body) throw httpError("not_found", "The file could not be found.");
-	const safeName = found.name.replace(/[^\w.\- ]+/g, "_").slice(0, 100) || "file";
-	return new Response(file.body, { headers: {
-		"Content-Type": found.type,
-		"Cache-Control": "no-store",
-		"Content-Disposition": `attachment; filename="${safeName}"`,
-		"X-Content-Type-Options": "nosniff",
-		"Content-Security-Policy": "default-src 'none'; sandbox"
-	} });
-}
 async function screenshot(id, ctx) {
 	const fileId = await screenshotFileId(ctx.db, id);
 	if (!fileId) throw httpError("not_found", "No payment screenshot for this registration.");
@@ -3737,9 +3480,6 @@ async function route(request, ctx) {
 	if (method === "POST" && path === "/api/registrations") return submit(request, ctx);
 	if (method === "POST" && path === "/api/registrations/check") return checkConflicts(request, ctx);
 	if (method === "POST" && path === "/api/coupons/preview") return previewCoupon(request, ctx);
-	if (method === "POST" && path === "/api/uploads") return beginUpload(request, ctx);
-	const uploadMatch = /^\/api\/uploads\/([0-9a-f-]{36})$/.exec(path);
-	if (method === "PUT" && uploadMatch?.[1]) return uploadChunk(request, uploadMatch[1], ctx);
 	if (path.startsWith("/api/admin/")) {
 		const admin = await requireAdmin(request, ctx.config);
 		if (method === "GET" && path === "/api/admin/session") return okResponse({ displayName: admin.displayName });
@@ -3751,8 +3491,6 @@ async function route(request, ctx) {
 			return okResponse(await verifyPayment(ctx.db, match[1], body, admin, ctx.now()));
 		}
 		if (match?.[1] && match[2] === "screenshot" && method === "GET") return screenshot(match[1], ctx);
-		const fileMatch = /^\/api\/admin\/registrations\/(BULC-[A-Z2-9]{8})\/files\/([0-3])$/.exec(path);
-		if (fileMatch?.[1] && method === "GET") return pitchFile(fileMatch[1], Number(fileMatch[2]), ctx);
 		if (path === "/api/admin/coupons" && method === "GET") return okResponse(await couponOperation(ctx.db, admin, ctx.now(), (s) => s.listCoupons()));
 		if (path === "/api/admin/coupons" && method === "POST") {
 			const body = await request.json().catch(() => null);

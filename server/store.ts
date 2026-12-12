@@ -6,7 +6,6 @@ import { isActiveStatus } from '@/domain/registration/conflicts';
 import { type Coupon, normalizeCouponCode } from '@/domain/registration/coupons';
 import type { Quote, RegistrationRecord, RegistrationRequest } from '@/domain/registration/types';
 import { couponState } from './coupons';
-import { type PitchUploads, resolvePitch } from './uploads';
 import type { EventContent } from '@/domain/types';
 import { httpError } from './http';
 import {
@@ -25,7 +24,6 @@ import {
  * - `locks/{hash}`         touched by every transaction for an identity or cap
  * - `idempotency/{key}`    { fingerprint, registrationId }
  * - `coupons/{CODE}`       discount codes managed in the admin area
- * - `uploads/{id}`         chunked Launchpad file uploads (see uploads.ts)
  */
 export interface LiveConfig {
   liveEnabled: boolean;
@@ -66,19 +64,11 @@ type StoredRegistration = RegistrationRecord & {
   identityKeys?: string[];
   screenshotFileId?: string;
   transactionKey?: string;
-  /** Drive IDs of the pitch deck, then the product visuals, in `pitch` order. */
-  pitchFileIds?: string[];
 };
 
 /** The record as the app sees it, without server-only fields. */
 export function toRecord(data: StoredRegistration): RegistrationRecord {
-  const {
-    identityKeys: _keys,
-    screenshotFileId: _file,
-    transactionKey: _txn,
-    pitchFileIds: _pitch,
-    ...record
-  } = data;
+  const { identityKeys: _keys, screenshotFileId: _file, transactionKey: _txn, ...record } = data;
   return record;
 }
 
@@ -149,11 +139,9 @@ export async function precheckSubmission(
   request: RegistrationRequest,
   now: Date,
   organizerTest = false,
-  pitchUploads: PitchUploads | null = null,
 ): Promise<void> {
   const content = liveContent(await readLiveConfig(db), organizerTest);
-  const { pitch } = await resolvePitch(db, pitchUploads);
-  evaluateSubmission({ ...request, pitch }, { content, now, ...(await loadState(db, request)) });
+  evaluateSubmission(request, { content, now, ...(await loadState(db, request)) });
 }
 
 /**
@@ -173,8 +161,6 @@ export async function saveSubmission(
     now: () => Date;
     /** Submitted by the verified organizer: saved as a deletable test record. */
     organizerTest?: boolean;
-    /** Finished Launchpad uploads to claim for this registration. */
-    pitchUploads?: PitchUploads | null;
   },
 ): Promise<SubmissionResult> {
   const keys = identityKeys(request);
@@ -206,11 +192,8 @@ export async function saveSubmission(
     await tx.getAll(...lockRefs);
     const config = await readLiveConfig(db, tx);
     const loaded = await loadState(db, request, tx);
-    // The pitch metadata comes from the server's upload records.
-    const files = await resolvePitch(db, options.pitchUploads ?? null, tx);
-    const claimed: RegistrationRequest = { ...request, pitch: files.pitch };
     const now = options.now();
-    const quote = evaluateSubmission(claimed, {
+    const quote = evaluateSubmission(request, {
       content: liveContent(config, options.organizerTest),
       now,
       ...loaded,
@@ -219,7 +202,7 @@ export async function saveSubmission(
     let id = newRegistrationId();
     while ((await tx.get(db.doc(`registrations/${id}`))).exists) id = newRegistrationId();
     const at = now.toISOString();
-    const record = buildRecord(id, claimed, quote, at);
+    const record = buildRecord(id, request, quote, at);
     if (options.organizerTest) record.isTest = true;
 
     tx.create(db.doc(`registrations/${id}`), {
@@ -227,12 +210,7 @@ export async function saveSubmission(
       identityKeys: keys,
       transactionKey: txnKey,
       screenshotFileId: options.screenshotFileId,
-      ...(files.fileIds.length ? { pitchFileIds: files.fileIds } : {}),
     });
-    // Claimed: an upload can belong to one registration only.
-    for (const uploadId of files.uploadIds) {
-      tx.update(db.doc(`uploads/${uploadId}`), { registrationId: id });
-    }
     tx.create(db.doc(`transactions/${sha256(txnKey)}`), { registrationId: id, at });
     tx.set(idemRef, { fingerprint: options.fingerprint, registrationId: id, at });
     for (const ref of lockRefs) tx.set(ref, { at });
@@ -241,8 +219,8 @@ export async function saveSubmission(
 }
 
 /**
- * Deletes every organizer test registration with its Drive files (payment
- * screenshot, pitch files), upload, transaction-ID and idempotency records. Real registrations are
+ * Deletes every organizer test registration with its Drive screenshot,
+ * transaction-ID record and idempotency records. Real registrations are
  * never touched.
  */
 export async function deleteTestRegistrations(
@@ -254,12 +232,8 @@ export async function deleteTestRegistrations(
   for (const doc of tests.docs) {
     const data = doc.data() as StoredRegistration;
     if (data.isTest !== true) continue;
-    for (const fileId of [data.screenshotFileId, ...(data.pitchFileIds ?? [])]) {
-      if (fileId && !(await deleteFile(fileId))) filesNotDeleted += 1;
-    }
+    if (data.screenshotFileId && !(await deleteFile(data.screenshotFileId))) filesNotDeleted += 1;
     const batch = db.batch();
-    const uploads = await db.collection('uploads').where('registrationId', '==', doc.id).get();
-    for (const entry of uploads.docs) batch.delete(entry.ref);
     if (data.transactionKey) batch.delete(db.doc(`transactions/${sha256(data.transactionKey)}`));
     const idem = await db.collection('idempotency').where('registrationId', '==', doc.id).get();
     for (const entry of idem.docs) batch.delete(entry.ref);
@@ -274,18 +248,6 @@ export async function listRegistrations(db: Firestore): Promise<RegistrationReco
   return snapshot.docs
     .map((doc) => toRecord(doc.data() as StoredRegistration))
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-}
-
-/** Drive ID of a registration's pitch deck (index 0) or product visual (1–3). */
-export async function pitchFileId(
-  db: Firestore,
-  id: string,
-  index: number,
-): Promise<{ fileId: string; name: string; type: string } | null> {
-  const data = (await db.doc(`registrations/${id}`).get()).data() as StoredRegistration | undefined;
-  const fileId = data?.pitchFileIds?.[index];
-  const meta = index === 0 ? data?.pitch?.deck : data?.pitch?.visuals[index - 1];
-  return fileId && meta ? { fileId, name: meta.name, type: meta.type } : null;
 }
 
 export async function screenshotFileId(db: Firestore, id: string): Promise<string | null> {

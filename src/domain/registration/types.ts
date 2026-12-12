@@ -23,11 +23,6 @@ export interface FileMeta {
   name: string;
   size: number;
   type: string;
-  /**
-   * Live mode, Launchpad files only: the finished chunked upload holding the
-   * file. Sent with the request; the server stores its own metadata instead.
-   */
-  uploadId?: string;
 }
 
 export interface ParticipantDetails {
@@ -50,11 +45,13 @@ export interface TeamMemberInput {
   name: string;
   email: string;
   phone: string;
+  /** Inherited from the team leader; teammates are not asked (12 Dec 2026). */
   university: string;
+  /** Inherited from the team leader; teammates are not asked (12 Dec 2026). */
   affiliation: Affiliation;
   /** PUBG Mobile only, optional. */
   inGameId: string;
-  /** Members from other universities only: 13 digits once normalized. */
+  /** Teams led by a student of another university only: 13 digits once normalized. */
   cnic: string;
 }
 
@@ -128,8 +125,9 @@ export interface Quote {
   /** Policy notices that must be shown with the quote. */
   notices: string[];
   /**
-   * `true` when the quote depends on a policy organizers have not approved.
-   * Allowed in the Phase 1 demo; blocks live checkout.
+   * Legacy: `true` on older records whose quote depended on a policy the
+   * organizers had not approved. New quotes are always `false`; an open DJ
+   * Night coverage question is recorded in `socialEntitlement` and `notices`.
    */
   requiresPolicyApproval: boolean;
   /** Applied discount code, if any (absent on quotes made before coupons). */
@@ -141,8 +139,6 @@ export interface QuoteInput {
   affiliation: Affiliation;
   competitionId: CompetitionId | null;
   socialAddOn: boolean;
-  /** Affiliations of team members other than the captain. */
-  memberAffiliations?: Affiliation[];
   /** Optional discount code to preview or apply. */
   couponCode?: string | null;
 }

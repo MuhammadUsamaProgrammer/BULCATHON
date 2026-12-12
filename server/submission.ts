@@ -1,5 +1,5 @@
 import { describeConflict, findRegistrationConflicts } from '@/domain/registration/conflicts';
-import { COVERAGE_BLOCKED_MESSAGE, quoteRegistration } from '@/domain/registration/fees';
+import { quoteRegistration } from '@/domain/registration/fees';
 import { validateRegistrationRequest } from '@/domain/registration/request';
 import type { Quote, RegistrationRecord, RegistrationRequest } from '@/domain/registration/types';
 import { normalizeTransactionId, submissionIdentities } from '@/domain/registration/validation';
@@ -54,18 +54,14 @@ export function evaluateSubmission(request: RegistrationRequest, state: Submissi
     throw httpError('closed', 'Registration has not opened yet.');
   }
 
-  // Priced first: options with unresolved pricing or coverage are refused outright.
+  // Priced first: options with unresolved pricing (team DJ add-ons) are refused.
   const quoted = quoteRegistration(content, {
     mode: request.mode,
     affiliation: request.affiliation,
     competitionId: request.competitionId,
     socialAddOn: request.socialAddOn,
-    memberAffiliations: request.team?.members.map((member) => member.affiliation),
   });
   if (!quoted.ok) throw httpError('policy_unresolved', quoted.message);
-  if (quoted.quote.requiresPolicyApproval) {
-    throw httpError('policy_unresolved', COVERAGE_BLOCKED_MESSAGE);
-  }
   let quote = quoted.quote;
 
   const validation = validateRegistrationRequest(content, request);

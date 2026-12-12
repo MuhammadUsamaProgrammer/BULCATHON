@@ -152,7 +152,7 @@ describe('validateTeam', () => {
     expect(errors).toEqual({});
   });
 
-  it('still requires PUBG player names, phones and universities', () => {
+  it('still requires PUBG player names and phones, but not a university per member', () => {
     const errors = validateTeam(
       pubg,
       participant(),
@@ -161,11 +161,7 @@ describe('validateTeam', () => {
       }),
       demo,
     );
-    expect(Object.keys(errors).sort()).toEqual([
-      'team.members.0.name',
-      'team.members.0.phone',
-      'team.members.0.university',
-    ]);
+    expect(Object.keys(errors).sort()).toEqual(['team.members.0.name', 'team.members.0.phone']);
   });
 
   it('requires member email, team name and a description for Launchpad Live; startup name is optional', () => {

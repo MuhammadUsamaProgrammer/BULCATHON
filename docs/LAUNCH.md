@@ -71,15 +71,6 @@ largest possible request (4 MB file, team of 10, maximal text fields): it is
 under 4.25 MB, below Vercel's 4.5 MB limit. Anything larger is refused with
 a clear "4 MB or smaller" message.
 
-Launchpad Live files (pitch deck up to 10 MB, up to three 5 MB product
-visuals) are sent before the registration, in 3 MiB chunks to
-`/api/uploads`; the server forwards each chunk into a private Google Drive
-resumable upload in the submissions folder. Every request stays under the
-limit, and the Drive upload address and credentials never leave the server.
-The file type is checked from its first bytes. A registration claims its
-finished uploads inside the submission transaction; an upload can belong to
-one registration only.
-
 ## Admin-only production smoke test (registrations stay closed)
 
 With `liveEnabled` still `false`:
@@ -122,11 +113,11 @@ it as a **test** registration. Nobody else can submit.
    code (e.g. `TESTCODE`, fixed Rs 100, limit 1). Apply it on the fee summary
    of a new test: subtotal, discount and total are shown. A second test with
    the same code is refused (limit reached). Archive the code afterwards.
-7. Optional, Launchpad Live: register a BULC team with a small PDF as the
-   pitch deck. On the registration page in the admin, **Download** the deck.
+7. Optional, Launchpad Live: register a team of 2 (BULC leader): the fee is
+   Rs 1,000, teammates are not asked for a university, and the confirmation
+   says the pitch deck is submitted separately.
 8. Dashboard → **Delete test registrations**. It removes the test records,
-   their screenshots and pitch files in Drive, their upload, transaction-ID
-   and retry records, so `TEST-0001` can be used again and discount-code uses
+   their screenshots in Drive, and their transaction-ID and retry records, so `TEST-0001` can be used again and discount-code uses
    are released. Real registrations are never touched.
 9. Firebase console: `config/registration.liveEnabled` is still `false`.
 
@@ -151,7 +142,7 @@ Deletion is manual; nothing deletes data automatically.
 1. Keep only what an exception requires (open payment disputes, legal
    recordkeeping) and anonymized counts.
 2. Firestore: delete `registrations`, `transactions`, `idempotency`, `locks`,
-   `rateLimits`, `uploads`, `coupons` and `health`.
+   `rateLimits`, `coupons` and `health`.
 3. Google Drive: delete the two private BULCATHON folders, then empty the trash.
 4. Record the date and who did it.
 
@@ -169,21 +160,26 @@ other inside a Firestore transaction, so a limit cannot be exceeded. No codes
 exist until an organizer creates them; the demo's synthetic codes are not
 used.
 
-## Pending Launchpad uploads
+## Launchpad Live and team registrations (owner decisions, 12 Dec 2026)
 
-A file uploaded by someone who then never submits stays in the private
-submissions folder as `pending-<id>`, with an `uploads` record without a
-`registrationId`. Delete such files and records by hand if needed; they are
-never linked to a registration.
+- Launchpad Live is open: PKR 1,000 per team led by a BULC student, PKR 2,500
+  per team led by a student of another university, for teams of 1–4; the fee
+  is never multiplied by team size.
+- No pitch deck is collected at registration. Every form step, the competition
+  page and the confirmation say: "Pitch deck submission is mandatory for
+  Launchpad Live. Submission instructions and the deadline will be
+  communicated separately by the organizers."
+- Every team competition: the team leader's university and fee category apply
+  to the whole team. Teammates are not asked for either; the server replaces
+  any values sent for them with the leader's. Teams led by a student of
+  another university still give each member's CNIC.
 
 ## Not in this release (owner decisions, 12 Dec 2026)
 
-- Launchpad Live teams from other universities (PKR 2,500 with an included
-  DJ Night ticket) fall under V5 below and are refused until the owner
-  decides their DJ Night coverage; BULC teams can register.
 - Free sessions: unavailable until official session details are provided.
-- Options with unresolved mixed-team pricing or DJ Night coverage (V5), such
-  as squads from other universities with an included DJ Night ticket: refused
-  in the form and on the server.
+- V5, still open: whether the DJ Night ticket included in an external team's
+  fee covers every member. Such teams can register; their entry is recorded
+  with the coverage marked unresolved and a notice is shown. Team DJ Night
+  add-ons for BULC teams stay unavailable. The organizers decide admission.
 - Refunds for competitions the organizers cancel: handled manually by the
   organizing committee.

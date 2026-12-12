@@ -321,22 +321,19 @@ describe('registration wizard', { timeout: 20_000 }, () => {
     expect(entry?.quote.total).toBe(1000);
   });
 
-  it('requires a Launchpad Live pitch deck and records file metadata only', async () => {
+  it('registers a Launchpad Live team without a pitch deck and says it comes later', async () => {
+    const notice =
+      'Pitch deck submission is mandatory for Launchpad Live. Submission instructions and the deadline will be communicated separately by the organizers.';
     const { user, services } = setup('/register?competition=launchpad-live');
     await chooseEntry(user, /^BULC student/);
     await fillPersonal(user);
     await heading('Competition');
+    expect(screen.getByText(notice)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Pitch deck')).not.toBeInTheDocument();
     await user.type(screen.getByLabelText('Team name'), 'Demo Founders');
     await user.type(
       screen.getByLabelText('Short startup description'),
       'Problem, solution, beneficiaries and impact.',
-    );
-    await next(user);
-    expect(await screen.findByText('Pitch deck is required.')).toBeInTheDocument();
-
-    await user.upload(
-      screen.getByLabelText('Pitch deck'),
-      new File([new Uint8Array(4096)], 'deck.pdf', { type: 'application/pdf' }),
     );
     await user.type(screen.getByLabelText(/Prototype or demo link/), 'https://example.com/demo');
     await next(user);
@@ -346,11 +343,10 @@ describe('registration wizard', { timeout: 20_000 }, () => {
     await next(user, /Continue to payment/);
     await pay(user);
     await heading('You’re registered');
+    expect(screen.getByText(notice)).toBeInTheDocument();
     const [entry] = services.store.getState().registrations;
-    expect(entry?.pitch).toEqual({
-      deck: { name: 'deck.pdf', size: 4096, type: 'application/pdf' },
-      visuals: [],
-    });
+    expect(entry?.pitch).toBeNull();
+    expect(entry?.quote.total).toBe(1000);
     expect(entry?.team?.prototypeLink).toBe('https://example.com/demo');
   });
 

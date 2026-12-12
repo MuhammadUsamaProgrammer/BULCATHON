@@ -524,7 +524,13 @@ const competitions: Competition[] = [
         {
           heading: 'At registration',
           paragraphs: [
-            'Submit a short description of your startup (problem, solution, beneficiaries and expected impact) and a pitch deck. Prototype links or product visuals are welcome.',
+            'Submit a short description of your startup (problem, solution, beneficiaries and expected impact). A prototype link is welcome.',
+          ],
+        },
+        {
+          heading: 'Pitch deck',
+          paragraphs: [
+            'Pitch deck submission is mandatory for Launchpad Live. Submission instructions and the deadline will be communicated separately by the organizers.',
           ],
         },
       ],
@@ -542,7 +548,7 @@ const competitions: Competition[] = [
     },
     featured: {
       headline: 'Pitch a startup that solves a real-world problem.',
-      tags: ["Pitch and judges' Q&A", 'Pitch deck at registration', 'Prototype demo welcome'],
+      tags: ["Pitch and judges' Q&A", 'Pitch deck submitted separately', 'Prototype demo welcome'],
       // Short labels for the winning-team opportunity above; its full text,
       // context and conditions stay on the competition page and the card.
       highlights: [
@@ -566,20 +572,17 @@ const competitions: Competition[] = [
         pendingConfirmation: false,
         helpText: 'Cover the problem, your solution, the beneficiaries and the expected impact.',
       },
-      { key: 'pitchDeck', label: 'Pitch deck', required: true, pendingConfirmation: false },
       {
         key: 'prototypeLink',
         label: 'Prototype or demo link',
         required: false,
         pendingConfirmation: false,
       },
-      {
-        key: 'productVisuals',
-        label: 'Product visuals',
-        required: false,
-        pendingConfirmation: false,
-      },
     ],
+    // Owner decision, 12 Dec 2026: the pitch deck is submitted after
+    // registration, by instructions the organizers send separately.
+    submissionNotice:
+      'Pitch deck submission is mandatory for Launchpad Live. Submission instructions and the deadline will be communicated separately by the organizers.',
     registrationOpen: true,
     visible: true,
   },

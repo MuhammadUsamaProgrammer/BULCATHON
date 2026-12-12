@@ -5,8 +5,6 @@ import { CheckboxField, TextField } from '@/components/ui/form';
 import { Notice } from '@/components/ui/Notice';
 import { AFFILIATION_LABELS } from '@/domain/feeDisplay';
 import { ZERO_PAYABLE_MESSAGE } from '@/domain/registration/coupons';
-import { COVERAGE_BLOCKED_MESSAGE } from '@/domain/registration/fees';
-import { isDemoRegistration } from '@/domain/registration/request';
 import { formatPKR } from '@/domain/money';
 import type { Quote } from '@/domain/registration/types';
 import { QuoteBreakdown } from '../QuoteBreakdown';
@@ -217,18 +215,11 @@ export function FeeSummaryStep({
         </Notice>
       )}
 
-      {quote?.notices.map((notice) =>
-        isDemoRegistration(content) ? (
-          <Notice key={notice} tone="warning" title="Policy not yet confirmed">
-            {notice} In this demo you can continue; live registration stays closed until the
-            organizers approve a policy.
-          </Notice>
-        ) : (
-          <Notice key={notice} tone="danger" role="alert" title="Not open yet">
-            {COVERAGE_BLOCKED_MESSAGE}
-          </Notice>
-        ),
-      )}
+      {quote?.notices.map((notice) => (
+        <Notice key={notice} tone="warning" title="To be confirmed by the organizers">
+          {notice}
+        </Notice>
+      ))}
 
       {quote && changedSince !== null && (
         <div className="space-y-3">

@@ -6,7 +6,6 @@ import {
   continueStep,
   expectStep,
   payAndSubmit,
-  PDF,
   startRegistration,
   totalDue,
 } from './helpers';
@@ -29,18 +28,18 @@ test.describe('registration scenarios', () => {
     await expect(page.getByText('1 member', { exact: true })).toBeVisible();
     await page.getByLabel('Team name').fill('Solo Founders');
     await page.getByLabel('Short startup description').fill('A synthetic pitch.');
-    await continueStep(page);
-    await expect(page.getByText('Pitch deck is required.')).toBeVisible();
-    await page.setInputFiles('input[name="pitch.deck"]', PDF);
-    await expect(page.getByText('demo-deck.pdf')).toBeVisible();
+    // The pitch deck is submitted after registration.
+    await expect(page.getByLabel('Pitch deck')).toHaveCount(0);
+    await expect(page.getByText(/Pitch deck submission is mandatory/)).toBeVisible();
     await continueStep(page);
     await expect(page.getByText('Team DJ Night ticket policy TBC')).toBeVisible();
     await continueStep(page);
     expect(await totalDue(page)).toBe('Rs 1,000');
     await payAndSubmit(page);
+    await expect(page.getByText(/Pitch deck submission is mandatory/)).toBeVisible();
   });
 
-  test('Launchpad Live team of 4 (other universities) shows the unresolved coverage notice', async ({
+  test('Launchpad Live team of 4 led by an external student: Rs 2,500, teammates inherit the university', async ({
     page,
   }) => {
     await page.goto('/register?competition=launchpad-live');
@@ -55,16 +54,15 @@ test.describe('registration scenarios', () => {
       await page.getByLabel(`Member ${n} name`).fill(`Member ${n}`);
       await page.getByLabel(`Member ${n} email`).fill(`member${n}.e2e@example.com`);
       await page.getByLabel(`Member ${n} WhatsApp number`).fill(`0300 55500${n}${n}`);
-      await page.getByLabel(`Member ${n} university`).fill('Demo University of Technology');
       await page.getByLabel(`Member ${n} CNIC number`).fill(`00000-0000000-${n}`);
     }
     await page.getByLabel('Startup or idea name').fill('Demo Idea');
     await page.getByLabel('Short startup description').fill('A synthetic pitch.');
-    await page.setInputFiles('input[name="pitch.deck"]', PDF);
+    await expect(page.getByLabel('Member 2 university')).toHaveCount(0);
     await continueStep(page);
     await continueStep(page);
     expect(await totalDue(page)).toBe('Rs 2,500');
-    await expect(page.getByText('Policy not yet confirmed')).toBeVisible();
+    await expect(page.getByText('To be confirmed by the organizers')).toBeVisible();
     await payAndSubmit(page);
   });
 

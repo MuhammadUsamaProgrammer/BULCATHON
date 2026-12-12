@@ -1,7 +1,7 @@
 import { quoteRegistration } from '@/domain/registration/fees';
 import type { RegistrationRequest } from '@/domain/registration/types';
 import type { EventContent } from '@/domain/types';
-import { participant } from '@/tests/registrationFactory';
+import { member, participant } from '@/tests/registrationFactory';
 
 /** A valid synthetic CTF entry (individual, BULC) priced from `content`. */
 export function ctfRequest(
@@ -39,44 +39,61 @@ export function ctfRequest(
   };
 }
 
-/** A valid synthetic Launchpad Live entry (BULC team of one) with a pitch deck. */
+/**
+ * A valid synthetic Launchpad Live entry (no pitch deck at registration): a
+ * team of `members + 1` led by a BULC or external student. Teammates carry
+ * the leader's university and tier, as the server derives them.
+ */
 export function launchpadRequest(
   content: EventContent,
-  overrides: { email?: string; phone?: string; transactionId?: string } = {},
+  overrides: {
+    email?: string;
+    phone?: string;
+    transactionId?: string;
+    affiliation?: 'bulc' | 'outsider';
+    members?: number;
+  } = {},
 ): RegistrationRequest {
+  const affiliation = overrides.affiliation ?? 'bulc';
   const quoted = quoteRegistration(content, {
     mode: 'competition',
-    affiliation: 'bulc',
+    affiliation,
     competitionId: 'launchpad-live',
     socialAddOn: false,
-    memberAffiliations: [],
   });
   if (!quoted.ok) throw new Error(quoted.message);
   const base = ctfRequest(content, overrides);
+  const outsider = affiliation === 'outsider';
+  const leader = outsider
+    ? {
+        ...base.participant,
+        university: 'Synthetic University',
+        enrollmentNumber: '',
+        cnic: '3520212345670',
+      }
+    : base.participant;
   return {
     ...base,
+    affiliation,
     competitionId: 'launchpad-live',
+    participant: leader,
     team: {
       teamName: 'Synthetic Founders',
-      members: [],
+      members: Array.from({ length: overrides.members ?? 0 }, (_, i) => ({
+        ...member(i + 2),
+        university: leader.university,
+        affiliation,
+        inGameId: '',
+        cnic: outsider ? `352021234567${i + 1}` : '',
+      })),
       captainInGameId: '',
       startupName: 'Synthetic Startup',
       startupDescription: 'A synthetic startup idea used only for automated tests.',
       prototypeLink: '',
     },
-    pitch: {
-      deck: { name: 'deck.pdf', size: 2048, type: 'application/pdf' },
-      visuals: [],
-    },
+    pitch: null,
     acknowledgedQuote: { total: quoted.quote.total, configVersion: quoted.quote.configVersion },
   };
-}
-
-/** Synthetic PDF bytes: the `%PDF` signature plus padding. */
-export function pdfBytes(size: number): Uint8Array<ArrayBuffer> {
-  const bytes = new Uint8Array(size);
-  bytes.set([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34]);
-  return bytes;
 }
 
 /** Smallest valid PNG signature plus padding. */

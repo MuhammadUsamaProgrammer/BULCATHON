@@ -5,6 +5,7 @@ import {
   emptyDraft,
   emptyMember,
   emptyTeam,
+  inheritLeaderClassification,
   isDemoRegistration,
   type RegistrationDraft,
 } from '@/domain/registration/request';
@@ -80,7 +81,6 @@ export type DraftAction =
       field: keyof Omit<TeamMemberInput, 'affiliation'>;
       value: string;
     }
-  | { type: 'setMemberAffiliation'; index: number; affiliation: Affiliation }
   | { type: 'setExtra'; key: keyof IndividualExtras; value: string }
   | { type: 'setSocialAddOn'; value: boolean }
   | { type: 'setSender'; field: keyof SenderAccountDetails; value: string }
@@ -291,33 +291,6 @@ export function updateDraft(
         notice: null,
       };
 
-    case 'setMemberAffiliation':
-      return {
-        draft: {
-          ...draft,
-          team: {
-            ...draft.team,
-            members: draft.team.members.map((member, index) => {
-              if (index !== action.index || member.affiliation === action.affiliation)
-                return member;
-              const university =
-                action.affiliation === 'bulc'
-                  ? BULC_UNIVERSITY_NAME
-                  : member.university === BULC_UNIVERSITY_NAME
-                    ? ''
-                    : member.university;
-              return {
-                ...member,
-                affiliation: action.affiliation,
-                university,
-                cnic: action.affiliation === 'outsider' ? member.cnic : '',
-              };
-            }),
-          },
-        },
-        notice: null,
-      };
-
     case 'setExtra':
       return {
         draft: { ...draft, extras: { ...draft.extras, [action.key]: action.value } },
@@ -412,9 +385,16 @@ export function validateStep(step: StepId, context: StepContext): FieldErrors {
       if (!status.open) return { competitionId: status.message };
       const errors =
         competition.entry.kind === 'team'
-          ? validateTeam(competition, draft.participant, draft.team, {
-              demo: isDemoRegistration(content),
-            })
+          ? validateTeam(
+              competition,
+              draft.participant,
+              inheritLeaderClassification(
+                draft.team,
+                draft.participant,
+                draft.affiliation ?? 'bulc',
+              ),
+              { demo: isDemoRegistration(content) },
+            )
           : validateExtras(competition, draft.extras);
       if (competition.extraFields.some((field) => field.key === 'pitchDeck')) {
         Object.assign(
@@ -436,7 +416,6 @@ export function validateStep(step: StepId, context: StepContext): FieldErrors {
           affiliation: draft.affiliation,
           competitionId: competition.id,
           socialAddOn: false,
-          memberAffiliations: draft.team.members.map((member) => member.affiliation),
         });
         if (!quote.ok) errors.quote = quote.message;
       }
@@ -451,7 +430,6 @@ export function validateStep(step: StepId, context: StepContext): FieldErrors {
         affiliation: draft.affiliation,
         competitionId: draft.competitionId,
         socialAddOn: draft.socialAddOn,
-        memberAffiliations: draft.team.members.map((member) => member.affiliation),
       });
       return quote.ok ? {} : { quote: quote.message };
     }

@@ -1,6 +1,5 @@
 import { FEE_BASIS_LABELS } from '../content';
 import { AFFILIATION_LABELS } from '../feeDisplay';
-import { formatPKR } from '../money';
 import type { EventContent } from '../types';
 import type { Quote, QuoteInput, QuoteLine, SocialEntitlement } from './types';
 
@@ -8,17 +7,12 @@ export type QuoteErrorCode =
   | 'competition_required'
   | 'unknown_competition'
   | 'social_addon_unavailable'
-  | 'team_social_policy_unresolved'
-  | 'mixed_team_policy_unresolved';
+  | 'team_social_policy_unresolved';
 
 export type QuoteResult =
   { ok: true; quote: Quote } | { ok: false; code: QuoteErrorCode; message: string };
 
 const fail = (code: QuoteErrorCode, message: string): QuoteResult => ({ ok: false, code, message });
-
-/** Shown when live registration refuses an option whose DJ Night coverage is unresolved (V5). */
-export const COVERAGE_BLOCKED_MESSAGE =
-  'Registration for this option is not open yet: the organizers have not confirmed whether the included DJ Night ticket covers every team member.';
 
 const COVERAGE_NOTICE =
   'Whether the included DJ Night ticket covers every team member has not been confirmed by the organizers yet.';
@@ -28,8 +22,9 @@ const COVERAGE_NOTICE =
  *
  * One submission is exactly one paid competition (with its included or
  * optional social ticket) or one standalone social ticket. Team fees are flat
- * per team. Cases the brief leaves open — mixed-affiliation teams and team
- * social add-ons — return an error instead of an invented total.
+ * per team and set by the team leader's tier alone (owner decision, 12 Dec
+ * 2026): teammates inherit it, and the fee is never multiplied by team size.
+ * Team DJ Night add-ons, which the brief leaves open, return an error.
  */
 export function quoteRegistration(content: EventContent, input: QuoteInput): QuoteResult {
   const configVersion = content.registration.configVersion;
@@ -66,15 +61,6 @@ export function quoteRegistration(content: EventContent, input: QuoteInput): Quo
   }
 
   const fee = competition.fee[input.affiliation];
-  const isTeam = competition.entry.kind === 'team';
-
-  if (isTeam && input.memberAffiliations?.some((member) => member !== input.affiliation)) {
-    const { bulc, outsider } = competition.fee;
-    return fail(
-      'mixed_team_policy_unresolved',
-      `Pricing for teams that mix BULC students and students from other universities has not been confirmed. Base rates are ${formatPKR(bulc.amount)} for BULC teams and ${formatPKR(outsider.amount)} for teams from other universities.`,
-    );
-  }
 
   const lines: QuoteLine[] = [
     {
@@ -85,7 +71,6 @@ export function quoteRegistration(content: EventContent, input: QuoteInput): Quo
   ];
   const notices: string[] = [];
   let socialEntitlement: SocialEntitlement = 'none';
-  let requiresPolicyApproval = false;
 
   if (fee.social === 'included') {
     if (input.socialAddOn) {
@@ -93,9 +78,10 @@ export function quoteRegistration(content: EventContent, input: QuoteInput): Quo
     }
     lines.push({ kind: 'social_included', label: 'DJ Night ticket included', amount: 0 });
     if (fee.socialCoverage === 'unresolved_team') {
+      // Registration proceeds; whether the ticket covers every member stays
+      // an open question for the organizers (V5), recorded on the entry.
       socialEntitlement = 'included_coverage_unresolved';
       notices.push(COVERAGE_NOTICE);
-      requiresPolicyApproval = true;
     } else {
       socialEntitlement = 'included';
     }
@@ -124,7 +110,7 @@ export function quoteRegistration(content: EventContent, input: QuoteInput): Quo
       feeBasis: FEE_BASIS_LABELS[competition.fee.basis],
       socialEntitlement,
       notices,
-      requiresPolicyApproval,
+      requiresPolicyApproval: false,
     },
   };
 }

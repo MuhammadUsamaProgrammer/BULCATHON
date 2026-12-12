@@ -272,6 +272,12 @@ export interface Competition {
   registrationOpen: boolean;
   /** This competition's own deadline (ISO-8601 with offset, PKT); `null`/absent = none (D13). */
   registrationDeadline?: string | null;
+  /**
+   * A required submission handled outside registration (Launchpad Live's
+   * pitch deck), shown on the competition page, in the form and on the
+   * confirmation. Never names a deadline the organizers have not announced.
+   */
+  submissionNotice?: string;
   visible: boolean;
 }
 

@@ -10,9 +10,12 @@ import { useState } from 'react';
 export function ConfirmationStep({
   receipt,
   onRegisterAnother,
+  submissionNotice,
 }: {
   receipt: SubmissionReceipt;
   onRegisterAnother: () => void;
+  /** A required submission handled after registration (Launchpad Live's pitch deck). */
+  submissionNotice?: string;
 }) {
   const [copyMessage, setCopyMessage] = useState('');
 
@@ -85,14 +88,19 @@ export function ConfirmationStep({
         </dl>
       </div>
 
+      {submissionNotice && (
+        <Notice tone="warning" title="Pitch deck still required">
+          {submissionNotice}
+        </Notice>
+      )}
+
       <section aria-labelledby="next-steps-heading">
         <h3 id="next-steps-heading" className="font-semibold text-fg">
           Next steps
         </h3>
         <ol className="mt-3 list-decimal space-y-2 pl-5 text-fg-muted">
           <li>
-            An organizer matches your transaction ID, amount paid and payment screenshot to the
-            payment received.
+            An organizer matches your transaction ID and payment screenshot to the payment received.
           </li>
           <li>
             Your status changes from Pending verification to Confirmed once the payment is verified.

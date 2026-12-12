@@ -238,7 +238,10 @@ describe('canonical event content', () => {
     expect(text('cloud-quest')).not.toContain('PDF');
     expect(text('data-hackathon')).toContain('submission.csv');
     expect(text('graphic-design')).toContain('AI-generated images, designs or text');
-    expect(text('launchpad-live')).toContain('pitch deck');
+    expect(text('launchpad-live')).toContain(
+      'Pitch deck submission is mandatory for Launchpad Live. Submission instructions and the deadline will be communicated separately by the organizers.',
+    );
+    expect(competition('launchpad-live').extraFields.map((f) => f.key)).not.toContain('pitchDeck');
     expect(
       competition('mun').sections.rules?.find((b) => b.heading === 'Proceedings')?.steps,
     ).toHaveLength(7);

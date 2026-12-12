@@ -107,6 +107,29 @@ export function isDemoRegistration(content: EventContent): boolean {
 }
 
 /**
+ * Team university rule (owner decision, 12 Dec 2026), for every team
+ * competition: the team leader's university and fee tier apply to the whole
+ * team. Teammates are not asked for either; any values sent for them are
+ * replaced. A CNIC is kept only for teams whose leader is from another
+ * university, where every member gives their own.
+ */
+export function inheritLeaderClassification(
+  team: TeamInput,
+  participant: Pick<ParticipantDetails, 'university'>,
+  affiliation: Affiliation,
+): TeamInput {
+  return {
+    ...team,
+    members: team.members.map((member) => ({
+      ...member,
+      university: participant.university,
+      affiliation,
+      cnic: affiliation === 'outsider' ? member.cnic : '',
+    })),
+  };
+}
+
+/**
  * Builds the request to submit from the draft, keeping only fields that apply
  * to the chosen mode, affiliation and competition. Hidden or stale values from
  * earlier choices are never sent.
@@ -148,10 +171,11 @@ export function buildRegistrationRequest(
         name: trim(member.name),
         email: trim(member.email),
         phone: trim(member.phone),
-        university: trim(member.university),
-        affiliation: member.affiliation,
+        // Inherited from the team leader (see inheritLeaderClassification).
+        university: participant.university,
+        affiliation: draft.affiliation as Affiliation,
         inGameId: has('inGameId') ? trim(member.inGameId) : '',
-        cnic: member.affiliation === 'outsider' ? cnicValue(member.cnic) : '',
+        cnic: draft.affiliation === 'outsider' ? cnicValue(member.cnic) : '',
       })),
       captainInGameId: has('inGameId') ? trim(draft.team.captainInGameId) : '',
       startupName: has('startupName') ? trim(draft.team.startupName) : '',

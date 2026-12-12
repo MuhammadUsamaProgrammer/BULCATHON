@@ -53,7 +53,7 @@ export interface RegistrationService {
   submitRegistration(
     request: RegistrationRequest,
     idempotencyKey: string,
-    /** The selected files; the live service uploads them to private storage. */
-    files?: { screenshot: File | null; pitchDeck?: File | null; productVisuals?: File[] },
+    /** The selected files; the live service uploads the payment screenshot. */
+    files?: { screenshot: File | null },
   ): Promise<Result<SubmissionReceipt>>;
 }

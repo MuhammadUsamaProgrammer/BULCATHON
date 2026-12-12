@@ -34,7 +34,7 @@ export const CONFIRMED_POLICY_DECISIONS = {
 
 /** Points still open on the legal pages. */
 export const LEGAL_OPEN_ITEMS: Record<LegalOpenItemId, string> = {
-  V5: 'Fees for teams mixing BULC and other students, and whether a team’s included DJ Night ticket covers every member.',
+  V5: 'Whether a team’s included DJ Night ticket covers every member.',
 };
 
 const refundTerms =
@@ -96,7 +96,7 @@ export const PRIVACY_POLICY: LegalDocument = {
           items: [
             'Full name, email address and WhatsApp or phone number.',
             'University, department and semester.',
-            'For team entries, the name, email address, phone number and university of each teammate, given by the person who registers the team. Please tell your teammates before you share their details.',
+            'For team entries, the name, email address and phone number of each teammate, given by the team leader who registers the team. Teammates are recorded under the team leader’s university and fee category and are not asked for their own. Please tell your teammates before you share their details.',
           ],
         },
         { kind: 'subheading', text: 'University enrollment numbers' },
@@ -107,7 +107,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         { kind: 'subheading', text: 'CNIC numbers' },
         {
           kind: 'paragraph',
-          text: 'Participants who are not BULC students give their CNIC number; in a team, each of them gives their own. It is used to identify participants from outside BULC and to confirm that the correct fee applies. We ask for the number only, not a photo of the card.',
+          text: 'Participants who are not BULC students give their CNIC number; in a team whose leader is not a BULC student, each member gives their own. It is used to identify participants from outside BULC and to confirm that the correct fee applies. We ask for the number only, not a photo of the card.',
         },
         { kind: 'subheading', text: 'Competition details and submissions' },
         {
@@ -115,7 +115,7 @@ export const PRIVACY_POLICY: LegalDocument = {
           items: [
             'The competition you enter, your team name where the format has one, and in-game names or gaming handles for gaming competitions.',
             'MUN experience and portfolio preference, if you choose to give them.',
-            'For Launchpad Live: your startup’s name and description, your pitch deck and, if you choose, a prototype link and product visuals.',
+            'For Launchpad Live: your startup’s name and description and, if you choose, a prototype link. The pitch deck is submitted separately, as the organizers will explain.',
           ],
         },
         { kind: 'subheading', text: 'Payment information' },
@@ -399,15 +399,12 @@ export const TERMS_AND_CONDITIONS: LegalDocument = {
             'Register through this website. You can enter a competition, or buy a DJ Night ticket on its own.',
             'Choose the fee tier that applies to you: BULC students, or other universities.',
             'Competitions run in parallel, so you can enter only one of the competitions running at the same time.',
-            'If you register a team, you register the whole team and give your teammates’ details with their agreement.',
+            'If you register a team, you register the whole team as its leader and give your teammates’ details with their agreement.',
+            'The team leader’s university and fee category apply to the whole team. The team fee is paid once and is not multiplied by the number of members.',
+            'For Launchpad Live, submitting a pitch deck is mandatory. Submission instructions and the deadline will be communicated separately by the organizers.',
             'The total shown before you submit is the amount to pay. If fees or a discount change before you submit, you see the new total before anything is sent.',
             'Each competition has its own registration deadline, shown in Pakistan Standard Time. The organizers may close, reopen or extend registration.',
           ],
-        },
-        {
-          kind: 'pending',
-          item: 'V5',
-          text: 'Fees for teams that mix BULC students and students from other universities.',
         },
       ],
     },
