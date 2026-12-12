@@ -53,6 +53,12 @@ export interface TeamMemberInput {
   inGameId: string;
   /** Teams led by a student of another university only: 13 digits once normalized. */
   cnic: string;
+  /**
+   * DJ Night ticket for this teammate: always `true` when the team's fee
+   * includes DJ Night; otherwise the leader's per-person selection
+   * (+ the add-on price each). Set by the server; absent on older records.
+   */
+  djNight?: boolean;
 }
 
 export interface TeamInput {
@@ -99,9 +105,10 @@ export interface IndividualExtras {
 }
 
 /**
- * Who the social ticket covers for a quote.
- * `included_coverage_unresolved`: included for the team, but whether it covers
- * every member is not yet decided by organizers.
+ * The registrant's own DJ Night ticket for a quote (teammates' tickets are on
+ * each `TeamMemberInput.djNight`).
+ * `included_coverage_unresolved`: legacy value on records made before the
+ * final team rules (12 Dec 2026); it is treated as `included`.
  */
 export type SocialEntitlement =
   'none' | 'included' | 'included_coverage_unresolved' | 'addon' | 'standalone';
@@ -126,8 +133,7 @@ export interface Quote {
   notices: string[];
   /**
    * Legacy: `true` on older records whose quote depended on a policy the
-   * organizers had not approved. New quotes are always `false`; an open DJ
-   * Night coverage question is recorded in `socialEntitlement` and `notices`.
+   * organizers had not approved. New quotes are always `false`.
    */
   requiresPolicyApproval: boolean;
   /** Applied discount code, if any (absent on quotes made before coupons). */
@@ -138,7 +144,10 @@ export interface QuoteInput {
   mode: RegistrationMode;
   affiliation: Affiliation;
   competitionId: CompetitionId | null;
+  /** The registrant's (team leader's) own optional DJ Night ticket. */
   socialAddOn: boolean;
+  /** Team entries: teammates (besides the leader) buying an optional DJ Night ticket. */
+  memberSocialAddOns?: number;
   /** Optional discount code to preview or apply. */
   couponCode?: string | null;
 }

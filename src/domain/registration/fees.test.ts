@@ -81,17 +81,19 @@ describe('fee engine acceptance matrix', () => {
     ).toBe(1000);
   });
 
-  it('outsider PUBG four-member squad: Rs 2,500 base with coverage flagged as unresolved', () => {
+  it('outsider PUBG four-member squad: Rs 2,500 with DJ Night included for every member', () => {
     const result = quote({
       affiliation: 'outsider',
       competitionId: 'pubg-mobile',
     });
     if (!result.ok) throw new Error(result.message);
     expect(result.quote.total).toBe(2500);
-    // Registration proceeds; the coverage question stays flagged (V5).
-    expect(result.quote.socialEntitlement).toBe('included_coverage_unresolved');
+    expect(result.quote.socialEntitlement).toBe('included');
+    expect(result.quote.lines.map((line) => line.label)).toContain(
+      'DJ Night included for every team member',
+    );
     expect(result.quote.requiresPolicyApproval).toBe(false);
-    expect(result.quote.notices).toHaveLength(1);
+    expect(result.quote.notices).toHaveLength(0);
   });
 
   it.each([

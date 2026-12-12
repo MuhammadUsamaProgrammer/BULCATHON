@@ -78,9 +78,10 @@ export type DraftAction =
   | {
       type: 'setMember';
       index: number;
-      field: keyof Omit<TeamMemberInput, 'affiliation'>;
+      field: keyof Omit<TeamMemberInput, 'affiliation' | 'djNight'>;
       value: string;
     }
+  | { type: 'setMemberDjNight'; index: number; value: boolean }
   | { type: 'setExtra'; key: keyof IndividualExtras; value: string }
   | { type: 'setSocialAddOn'; value: boolean }
   | { type: 'setSender'; field: keyof SenderAccountDetails; value: string }
@@ -300,6 +301,20 @@ export function updateDraft(
     case 'setSocialAddOn':
       return { draft: { ...draft, socialAddOn: action.value }, notice: null };
 
+    case 'setMemberDjNight':
+      return {
+        draft: {
+          ...draft,
+          team: {
+            ...draft.team,
+            members: draft.team.members.map((member, index) =>
+              index === action.index ? { ...member, djNight: action.value } : member,
+            ),
+          },
+        },
+        notice: null,
+      };
+
     case 'setSender':
       return {
         draft: { ...draft, sender: { ...draft.sender, [action.field]: action.value } },
@@ -430,10 +445,18 @@ export function validateStep(step: StepId, context: StepContext): FieldErrors {
         affiliation: draft.affiliation,
         competitionId: draft.competitionId,
         socialAddOn: draft.socialAddOn,
+        memberSocialAddOns: selectedMemberTickets(draft),
       });
       return quote.ok ? {} : { quote: quote.message };
     }
     default:
       return {};
   }
+}
+
+/** Teammates selected for an optional DJ Night ticket (team entries only). */
+export function selectedMemberTickets(draft: RegistrationDraft): number {
+  return draft.mode === 'competition'
+    ? draft.team.members.filter((member) => member.djNight === true).length
+    : 0;
 }

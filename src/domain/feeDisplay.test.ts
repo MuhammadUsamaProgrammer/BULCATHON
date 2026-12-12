@@ -40,12 +40,12 @@ describe('describeFees', () => {
     ]);
   });
 
-  it('offers BULC squads the add-on and flags only teammate admission as TBC', () => {
+  it('offers BULC squads a per-member add-on and includes it for every outsider member', () => {
     const { basis, lines } = describeFees(get('pubg-mobile'), eventContent.djNight);
     expect(basis).toBe('Per squad of 4');
     expect(lines.map((line) => [line.amount, line.socialNote, line.pendingPolicy])).toEqual([
-      ['Rs 1,000', 'Optional DJ Night ticket +Rs 500', false],
-      ['Rs 2,500', 'DJ Night ticket included for the team leader · teammates TBC', true],
+      ['Rs 1,000', 'Optional DJ Night +Rs 500 per member', false],
+      ['Rs 2,500', 'DJ Night included for every team member', false],
     ]);
   });
 });

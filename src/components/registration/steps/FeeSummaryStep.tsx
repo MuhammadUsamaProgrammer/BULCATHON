@@ -146,6 +146,17 @@ export function FeeSummaryStep({
 }) {
   const competition = content.competitions.find((c) => c.id === draft.competitionId);
   const p = draft.participant;
+  const isTeam = draft.mode === 'competition' && competition?.entry.kind === 'team';
+  // Who holds a DJ Night ticket in a team: everyone when included, otherwise
+  // the people the leader selected.
+  const ticketHolders = isTeam
+    ? [
+        ...(draft.socialAddOn ? [p.fullName || 'Team leader'] : []),
+        ...draft.team.members.flatMap((member, index) =>
+          member.djNight === true ? [member.name || `Member ${index + 2}`] : [],
+        ),
+      ]
+    : [];
 
   return (
     <div className="space-y-5">
@@ -180,12 +191,20 @@ export function FeeSummaryStep({
         step={draft.mode === 'social_only' ? 'type' : 'social'}
         onEdit={onEdit}
       >
-        {quote?.socialEntitlement === 'standalone' && 'Standalone DJ Night ticket.'}
-        {quote?.socialEntitlement === 'addon' && 'DJ Night ticket added.'}
-        {quote?.socialEntitlement === 'included' && 'Included in your registration fee.'}
-        {quote?.socialEntitlement === 'included_coverage_unresolved' &&
-          'Included for your team; per-member coverage not yet confirmed.'}
-        {quote?.socialEntitlement === 'none' && 'No DJ Night ticket.'}
+        {quote &&
+          (isTeam
+            ? quote.socialEntitlement === 'included'
+              ? 'Included for every team member, at no extra charge.'
+              : ticketHolders.length > 0
+                ? `DJ Night tickets for: ${ticketHolders.join(', ')}.`
+                : 'No DJ Night tickets.'
+            : {
+                standalone: 'Standalone DJ Night ticket.',
+                addon: 'DJ Night ticket added.',
+                included: 'Included in your registration fee.',
+                included_coverage_unresolved: 'Included in your registration fee.',
+                none: 'No DJ Night ticket.',
+              }[quote.socialEntitlement])}
         {!quote && '—'}
       </SummarySection>
 

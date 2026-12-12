@@ -60,7 +60,9 @@ function SummaryCards() {
     }
     downloadTextFile(result.data.fileName, result.data.csv);
     setMessage(
-      `Exported ${result.data.rowCount} ${label} registrations (${result.data.fileName}).`,
+      scope === 'dj-night'
+        ? `Exported ${result.data.rowCount} DJ Night guests from verified registrations (${result.data.fileName}).`
+        : `Exported ${result.data.rowCount} ${label} registrations (${result.data.fileName}).`,
     );
   };
 
@@ -111,7 +113,7 @@ function SummaryCards() {
               <Button
                 size="sm"
                 variant="secondary"
-                onClick={() => void exportScope('dj-night', 'verified DJ Night ticket holder')}
+                onClick={() => void exportScope('dj-night', 'DJ Night guest')}
                 leadingIcon={<Download aria-hidden className="size-4" />}
               >
                 DJ Night guest list, verified only (CSV)

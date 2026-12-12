@@ -296,8 +296,8 @@ export function FeesPrizesPage() {
 
           <ul className="mt-6 max-w-3xl list-disc space-y-1.5 pl-5 text-[0.9375rem] text-ink-secondary marker:text-ink-muted">
             <li>
-              Outsiders&apos; fees include the DJ Night ticket. BULC students buy it separately for{' '}
-              {formatPKR(djNight.bulcAddOn)}
+              Outsiders&apos; fees include the DJ Night ticket, for every member of a team. BULC
+              students buy it separately for {formatPKR(djNight.bulcAddOn)} per person
               {bulcIncluded.length > 0 && `, except ${bulcIncluded.join(', ')} delegates`}.
             </li>
             {perGame.length > 0 && (

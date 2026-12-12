@@ -7,8 +7,8 @@
  * document cannot be marked approved while one remains in it.
  */
 
-/** Open items still shown on the legal pages (mirrored in DECISIONS.md). */
-export type LegalOpenItemId = 'V5';
+/** Open items still shown on the legal pages (mirrored in DECISIONS.md); none remain. */
+export type LegalOpenItemId = never;
 
 export interface LegalListItem {
   /** Optional short label shown above the item's text. */

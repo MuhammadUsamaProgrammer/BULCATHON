@@ -1,4 +1,5 @@
 import type { CompetitionId, EventContent } from '../types';
+import { djTicketHolders } from './djTickets';
 import type { PersonIdentity } from './identity';
 import type { RegistrationRecord, RegistrationStatusValue } from './types';
 import { submissionIdentities } from './validation';
@@ -23,8 +24,10 @@ export interface RegistrationConflict {
 export interface ConflictCandidate {
   mode: 'competition' | 'social_only';
   competitionId: CompetitionId | null;
-  /** `true` when the candidate buys a social add-on. */
+  /** `true` when the registrant buys a social add-on. */
   buysSocialTicket: boolean;
+  /** Team entries: which teammates (people[1…]) buy an optional ticket. */
+  memberTicketBuyers?: boolean[];
   people: PersonIdentity[];
 }
 
@@ -51,7 +54,9 @@ function match(person: PersonIdentity, others: PersonIdentity[]): 'email' | 'pho
  * - Same competition again → `duplicate_entry`.
  * - Another competition sharing a clash group → `clash`.
  * - A second standalone social ticket → `duplicate_social_ticket`.
- * - A social ticket bought by someone who already holds one → `social_already_held`.
+ * - A ticket bought for anyone (registrant or teammate) who already holds one
+ *   → `social_already_held`. An included ticket is never a conflict, so
+ *   holding a ticket never blocks a competition entry.
  *
  * Social-only tickets never occupy a competition clash group.
  */
@@ -68,9 +73,8 @@ export function findRegistrationConflicts(
   for (const record of existing) {
     if (!isActiveStatus(record.status)) continue;
     const recordPeople = submissionIdentities(record.participant, record.team);
-    const registrant = recordPeople.slice(0, 1);
 
-    for (const person of candidate.people) {
+    for (const [index, person] of candidate.people.entries()) {
       if (
         candidate.mode === 'competition' &&
         record.mode === 'competition' &&
@@ -78,12 +82,11 @@ export function findRegistrationConflicts(
         candidate.competitionId
       ) {
         const matchedOn = match(person, recordPeople);
-        if (!matchedOn) continue;
         const sameCompetition = record.competitionId === candidate.competitionId;
         const sharesGroup = [...clashGroupIdsFor(content, record.competitionId)].some((id) =>
           candidateGroups.has(id),
         );
-        if (sameCompetition || sharesGroup) {
+        if (matchedOn && (sameCompetition || sharesGroup)) {
           conflicts.push({
             kind: sameCompetition ? 'duplicate_entry' : 'clash',
             person: person.label,
@@ -91,21 +94,18 @@ export function findRegistrationConflicts(
             existingRegistrationId: record.id,
             existingCompetitionId: record.competitionId,
           });
+          continue;
         }
-        continue;
+        // Competitions that do not clash: still no second paid DJ Night ticket.
       }
 
-      // DJ Night ticket overlaps concern the registrant who holds the ticket.
-      if (person !== candidate.people[0]) continue;
-      // An external team leader's included ticket counts as theirs.
-      const holdsTicket =
-        record.socialEntitlement === 'standalone' ||
-        record.socialEntitlement === 'addon' ||
-        record.socialEntitlement === 'included' ||
-        record.socialEntitlement === 'included_coverage_unresolved';
-      const wantsTicket = candidate.mode === 'social_only' || candidate.buysSocialTicket;
-      if (!holdsTicket || !wantsTicket) continue;
-      const matchedOn = match(person, registrant);
+      // DJ Night: only someone buying a ticket can duplicate one.
+      const buys =
+        index === 0
+          ? candidate.mode === 'social_only' || candidate.buysSocialTicket
+          : candidate.memberTicketBuyers?.[index - 1] === true;
+      if (!buys) continue;
+      const matchedOn = match(person, djTicketHolders(record));
       if (!matchedOn) continue;
       conflicts.push({
         kind:

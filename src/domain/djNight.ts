@@ -77,7 +77,7 @@ export function getDjTicketRules(content: EventContent): DjTicketRules {
           : 'BULC students in any competition',
         kind: 'add-on',
         amount: djNight.bulcAddOn,
-        note: 'Optional, added to your competition registration',
+        note: 'Optional, per person, added to your competition registration',
       },
     ],
   };

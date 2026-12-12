@@ -1,5 +1,6 @@
 import { FEE_BASIS_LABELS } from '../content';
 import { AFFILIATION_LABELS } from '../feeDisplay';
+import { formatPKR } from '../money';
 import type { EventContent } from '../types';
 import type { Quote, QuoteInput, QuoteLine, SocialEntitlement } from './types';
 
@@ -11,12 +12,6 @@ export type QuoteResult =
 
 const fail = (code: QuoteErrorCode, message: string): QuoteResult => ({ ok: false, code, message });
 
-/** Team registrations: the ticket is the registering leader's; teammates are unconfirmed (V5). */
-const TEAM_INCLUDED_NOTICE =
-  'DJ Night admission is included for you as team leader. Whether your teammates are also admitted has not been confirmed by the organizers yet.';
-const TEAM_ADDON_NOTICE =
-  'The DJ Night ticket is for you as team leader. Whether your teammates are also admitted has not been confirmed by the organizers yet.';
-
 /**
  * Calculates the amount due for one registration from canonical config.
  *
@@ -26,9 +21,9 @@ const TEAM_ADDON_NOTICE =
  * 2026): teammates inherit it, and the fee is never multiplied by team size.
  * DJ Night (owner rules, 12 Dec 2026): included for students of other
  * universities with every paid competition and for MUN delegates; BULC
- * students elsewhere may add one ticket for the add-on price. In a team
- * registration the ticket belongs to the registering team leader; whether
- * teammates are admitted is not decided and is flagged on the quote.
+ * students elsewhere may buy one for the add-on price, per person. In a
+ * team, an included ticket admits every registered member; optional tickets
+ * are bought for the members the leader selects.
  */
 export function quoteRegistration(content: EventContent, input: QuoteInput): QuoteResult {
   const configVersion = content.registration.configVersion;
@@ -80,22 +75,32 @@ export function quoteRegistration(content: EventContent, input: QuoteInput): Quo
     if (input.socialAddOn) {
       return fail('social_addon_unavailable', 'A DJ Night ticket is already included in this fee.');
     }
-    lines.push({ kind: 'social_included', label: 'DJ Night ticket included', amount: 0 });
-    if (fee.socialCoverage === 'unresolved_team') {
-      // The leader's ticket is included; teammates stay an open question (V5).
-      socialEntitlement = 'included_coverage_unresolved';
-      notices.push(TEAM_INCLUDED_NOTICE);
-    } else {
-      socialEntitlement = 'included';
-    }
-  } else if (input.socialAddOn) {
-    if (fee.socialCoverage === 'unresolved_team') notices.push(TEAM_ADDON_NOTICE);
     lines.push({
-      kind: 'social_addon',
-      label: 'DJ Night ticket add-on',
-      amount: content.djNight.bulcAddOn,
+      kind: 'social_included',
+      label:
+        fee.socialCoverage === 'every_member'
+          ? 'DJ Night included for every team member'
+          : 'DJ Night ticket included',
+      amount: 0,
     });
-    socialEntitlement = 'addon';
+    socialEntitlement = 'included';
+  } else {
+    const members =
+      fee.socialCoverage === 'every_member'
+        ? Math.max(0, Math.min(20, Math.floor(input.memberSocialAddOns ?? 0)))
+        : 0;
+    const tickets = (input.socialAddOn ? 1 : 0) + members;
+    if (tickets > 0) {
+      lines.push({
+        kind: 'social_addon',
+        label:
+          tickets === 1
+            ? 'DJ Night ticket add-on'
+            : `DJ Night tickets (${tickets} × ${formatPKR(content.djNight.bulcAddOn)})`,
+        amount: tickets * content.djNight.bulcAddOn,
+      });
+    }
+    if (input.socialAddOn) socialEntitlement = 'addon';
   }
 
   return {

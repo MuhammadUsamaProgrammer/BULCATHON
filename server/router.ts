@@ -10,6 +10,7 @@ import type {
 import { type CouponInput, quoteWithCoupon } from '@/domain/registration/coupons';
 import { quoteRegistration } from '@/domain/registration/fees';
 import { inheritLeaderClassification } from '@/domain/registration/request';
+import { applyDjNightRules } from '@/domain/registration/djTickets';
 import { couponOperation, couponState } from './coupons';
 import type { CompetitionId } from '@/domain/types';
 import type { RegistrationSettingsUpdate } from '@/domain/admin/settings';
@@ -199,8 +200,15 @@ async function submit(request: Request, ctx: Context): Promise<Response> {
   const organizerTest = request.headers.has('authorization')
     ? (await requireAdmin(request, ctx.config), true)
     : false;
-  const { key, request: registration, bytes, type, fingerprint } = await readSubmission(request);
+  const read = await readSubmission(request);
+  const { key, bytes, type, fingerprint } = read;
   const content = liveContent(await readLiveConfig(ctx.db));
+  // Teammates' DJ Night tickets follow the server's rules: all of them when
+  // the fee includes DJ Night, otherwise only explicit selections.
+  const registration: RegistrationRequest = {
+    ...read.request,
+    team: applyDjNightRules(content, read.request, read.request.team),
+  };
 
   const replay = await findReplay(ctx.db, key, fingerprint);
   if (replay) return okResponse(receipt(replay, content));
@@ -252,6 +260,8 @@ async function previewCoupon(request: Request, ctx: Context): Promise<Response> 
     affiliation: body.affiliation === 'outsider' ? 'outsider' : 'bulc',
     competitionId: body.competitionId ?? null,
     socialAddOn: body.socialAddOn === true,
+    memberSocialAddOns:
+      typeof body.memberSocialAddOns === 'number' ? body.memberSocialAddOns : undefined,
   });
   if (!base.ok) throw httpError('policy_unresolved', base.message);
   const { coupons, couponRegistrations } = await couponState(ctx.db, body.couponCode);
@@ -274,6 +284,7 @@ async function checkConflicts(request: Request, ctx: Context): Promise<Response>
     participant?: { email?: string; phone?: string };
     team?: { members?: { name?: string; email?: string; phone?: string }[] } | null;
     socialAddOn?: boolean;
+    memberTicketBuyers?: unknown[];
   } | null;
   if (!body?.participant || (body.mode !== 'competition' && body.mode !== 'social_only')) {
     throw httpError('validation', 'Invalid request.');
@@ -312,6 +323,9 @@ async function checkConflicts(request: Request, ctx: Context): Promise<Response>
     mode: body.mode,
     competitionId: body.competitionId ?? null,
     buysSocialTicket: body.socialAddOn === true,
+    memberTicketBuyers: Array.isArray(body.memberTicketBuyers)
+      ? body.memberTicketBuyers.slice(0, 10).map((value: unknown) => value === true)
+      : [],
     people,
   });
   return okResponse([...new Set(conflicts.map((c) => describeConflict(c, name)))]);

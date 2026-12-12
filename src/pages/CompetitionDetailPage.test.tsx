@@ -103,10 +103,8 @@ describe('Competition detail template', () => {
     expect(within(facts).getByText('1–4 members, including the captain')).toBeInTheDocument();
     expect(within(facts).getByText('Rs 5,000 + RIZQ mentorship')).toBeInTheDocument();
     expect(within(facts).getByText('Prizes are awarded per team.')).toBeInTheDocument();
-    expect(within(facts).getByText('Optional DJ Night ticket +Rs 500')).toBeInTheDocument();
-    expect(
-      within(facts).getByText(/included for the team leader · teammates TBC/),
-    ).toBeInTheDocument();
+    expect(within(facts).getByText('Optional DJ Night +Rs 500 per member')).toBeInTheDocument();
+    expect(within(facts).getByText('DJ Night included for every team member')).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { level: 2, name: 'Winning team opportunity' }),
     ).toBeInTheDocument();

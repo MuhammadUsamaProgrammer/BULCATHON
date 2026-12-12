@@ -3,25 +3,6 @@ import { createHash, createHmac } from "node:crypto";
 import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
-// src/domain/registration/cnic.ts
-/**
-* Pakistani CNIC helpers. These check the format only (13 digits, optionally
-* written as 12345-1234567-1); they do not verify anyone's identity.
-*/
-const DASHED = /^\d{5}-\d{7}-\d$/;
-const PLAIN = /^\d{13}$/;
-/** Prefix of the synthetic CNICs the demo accepts (no real CNIC starts with 0). */
-const SYNTHETIC_CNIC_PREFIX = "00000";
-/** Strips spaces and returns the 13 digits, or `null` when the format is wrong. */
-function normalizeCnic(raw) {
-	const value = raw.replace(/\s+/g, "");
-	if (PLAIN.test(value)) return value;
-	if (DASHED.test(value)) return value.replace(/-/g, "");
-	return null;
-}
-function isSyntheticCnic(digits) {
-	return digits.startsWith(SYNTHETIC_CNIC_PREFIX);
-}
 // src/domain/registration/identity.ts
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 /** Lower-cases and trims an email; returns `null` when it is not a valid address. */
@@ -56,6 +37,118 @@ function toIdentity(label, email, phone) {
 		email: normalizeEmail(email),
 		phone: normalizePhone(phone)
 	};
+}
+// src/domain/registration/djTickets.ts
+function includesDjNight(content, request) {
+	if (request.mode !== "competition") return false;
+	return content.competitions.find((c) => c.id === request.competitionId)?.fee[request.affiliation].social === "included";
+}
+/**
+* The teammates' DJ Night flags as the server decides them: every member when
+* the fee includes DJ Night, otherwise only explicit selections. Values sent
+* by a browser are never trusted beyond a yes/no choice.
+*/
+function applyDjNightRules(content, request, team) {
+	if (!team) return team;
+	const included = includesDjNight(content, request);
+	return {
+		...team,
+		members: team.members.map((member) => ({
+			...member,
+			djNight: included || member.djNight === true
+		}))
+	};
+}
+/** Teammates buying an optional ticket (not counting included ones). */
+function memberTicketPurchases(content, request) {
+	const included = includesDjNight(content, request);
+	return (request.team?.members ?? []).map((member) => !included && member.djNight === true);
+}
+/** The authoritative quote input for a request, counting selected teammates. */
+function quoteInputFor(content, request) {
+	return {
+		mode: request.mode,
+		affiliation: request.affiliation,
+		competitionId: request.competitionId,
+		socialAddOn: request.socialAddOn,
+		memberSocialAddOns: memberTicketPurchases(content, request).filter(Boolean).length
+	};
+}
+function registrantTicket(record) {
+	switch (record.socialEntitlement) {
+		case "standalone": return "standalone";
+		case "addon": return "addon";
+		case "included":
+		case "included_coverage_unresolved": return "included";
+		default: return null;
+	}
+}
+/** Everyone a registration admits to DJ Night, whatever its status. */
+function djNightGuests(record) {
+	const guests = [];
+	const own = registrantTicket(record);
+	if (own) guests.push({
+		name: record.participant.fullName,
+		email: record.participant.email,
+		phone: record.participant.phone,
+		role: "registrant",
+		ticket: own
+	});
+	const memberTicket = record.quote.lines.some((l) => l.kind === "social_included") ? "included" : "addon";
+	for (const member of record.team?.members ?? []) {
+		if (member.djNight !== true) continue;
+		guests.push({
+			name: member.name,
+			email: member.email,
+			phone: member.phone,
+			role: "team member",
+			ticket: memberTicket
+		});
+	}
+	return guests;
+}
+/** Identities holding a DJ Night ticket through this registration. */
+function djTicketHolders(record) {
+	return djNightGuests(record).map((guest) => toIdentity(guest.name, guest.email, guest.phone));
+}
+/**
+* The guest list: each admitted person once, from confirmed (payment-verified)
+* registrations only, matched by normalized email or phone.
+*/
+function djNightGuestList(records) {
+	const seen = [];
+	const list = [];
+	const sorted = [...records].filter((record) => record.status === "confirmed").sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+	for (const record of sorted) for (const guest of djNightGuests(record)) {
+		const identity = toIdentity(guest.name, guest.email, guest.phone);
+		if (seen.some((other) => identity.email && other.email === identity.email || identity.phone && other.phone === identity.phone)) continue;
+		seen.push(identity);
+		list.push({
+			...guest,
+			registrationId: record.id,
+			competitionId: record.competitionId
+		});
+	}
+	return list;
+}
+// src/domain/registration/cnic.ts
+/**
+* Pakistani CNIC helpers. These check the format only (13 digits, optionally
+* written as 12345-1234567-1); they do not verify anyone's identity.
+*/
+const DASHED = /^\d{5}-\d{7}-\d$/;
+const PLAIN = /^\d{13}$/;
+/** Prefix of the synthetic CNICs the demo accepts (no real CNIC starts with 0). */
+const SYNTHETIC_CNIC_PREFIX = "00000";
+/** Strips spaces and returns the 13 digits, or `null` when the format is wrong. */
+function normalizeCnic(raw) {
+	const value = raw.replace(/\s+/g, "");
+	if (PLAIN.test(value)) return value;
+	if (DASHED.test(value)) return value.replace(/-/g, "");
+	return null;
+}
+function isSyntheticCnic(digits) {
+	return digits.startsWith(SYNTHETIC_CNIC_PREFIX);
 }
 // src/domain/registration/validation.ts
 const MAX_TEXT = 120;
@@ -276,7 +369,9 @@ function match(person, others) {
 * - Same competition again → `duplicate_entry`.
 * - Another competition sharing a clash group → `clash`.
 * - A second standalone social ticket → `duplicate_social_ticket`.
-* - A social ticket bought by someone who already holds one → `social_already_held`.
+* - A ticket bought for anyone (registrant or teammate) who already holds one
+*   → `social_already_held`. An included ticket is never a conflict, so
+*   holding a ticket never blocks a competition entry.
 *
 * Social-only tickets never occupy a competition clash group.
 */
@@ -286,27 +381,24 @@ function findRegistrationConflicts(content, existing, candidate) {
 	for (const record of existing) {
 		if (!isActiveStatus(record.status)) continue;
 		const recordPeople = submissionIdentities(record.participant, record.team);
-		const registrant = recordPeople.slice(0, 1);
-		for (const person of candidate.people) {
+		for (const [index, person] of candidate.people.entries()) {
 			if (candidate.mode === "competition" && record.mode === "competition" && record.competitionId && candidate.competitionId) {
 				const matchedOn = match(person, recordPeople);
-				if (!matchedOn) continue;
 				const sameCompetition = record.competitionId === candidate.competitionId;
 				const sharesGroup = [...clashGroupIdsFor(content, record.competitionId)].some((id) => candidateGroups.has(id));
-				if (sameCompetition || sharesGroup) conflicts.push({
-					kind: sameCompetition ? "duplicate_entry" : "clash",
-					person: person.label,
-					matchedOn,
-					existingRegistrationId: record.id,
-					existingCompetitionId: record.competitionId
-				});
-				continue;
+				if (matchedOn && (sameCompetition || sharesGroup)) {
+					conflicts.push({
+						kind: sameCompetition ? "duplicate_entry" : "clash",
+						person: person.label,
+						matchedOn,
+						existingRegistrationId: record.id,
+						existingCompetitionId: record.competitionId
+					});
+					continue;
+				}
 			}
-			if (person !== candidate.people[0]) continue;
-			const holdsTicket = record.socialEntitlement === "standalone" || record.socialEntitlement === "addon" || record.socialEntitlement === "included" || record.socialEntitlement === "included_coverage_unresolved";
-			const wantsTicket = candidate.mode === "social_only" || candidate.buysSocialTicket;
-			if (!holdsTicket || !wantsTicket) continue;
-			const matchedOn = match(person, registrant);
+			if (!(index === 0 ? candidate.mode === "social_only" || candidate.buysSocialTicket : candidate.memberTicketBuyers?.[index - 1] === true)) continue;
+			const matchedOn = match(person, djTicketHolders(record));
 			if (!matchedOn) continue;
 			conflicts.push({
 				kind: candidate.mode === "social_only" && record.socialEntitlement === "standalone" ? "duplicate_social_ticket" : "social_already_held",
@@ -330,7 +422,14 @@ function describeConflict(conflict, competitionName) {
 		case "social_already_held": return `A DJ Night ticket is already part of an existing registration with ${via}, so it isn’t needed again.`;
 	}
 }
-new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+// src/domain/money.ts
+const groupFormatter = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+/** Formats an integer PKR amount as `Rs 1,000`. Free amounts read `Free`. */
+function formatPKR(amount, options = {}) {
+	if (!Number.isInteger(amount)) throw new RangeError(`PKR amounts must be integers, received ${amount}`);
+	if (amount === 0 && options.zeroAsFree) return "Free";
+	return `Rs ${groupFormatter.format(amount)}`;
+}
 // src/domain/content.ts
 const FEE_BASIS_LABELS = {
 	per_person: "Per person",
@@ -507,9 +606,6 @@ const fail$1 = (code, message) => ({
 	code,
 	message
 });
-/** Team registrations: the ticket is the registering leader's; teammates are unconfirmed (V5). */
-const TEAM_INCLUDED_NOTICE = "DJ Night admission is included for you as team leader. Whether your teammates are also admitted has not been confirmed by the organizers yet.";
-const TEAM_ADDON_NOTICE = "The DJ Night ticket is for you as team leader. Whether your teammates are also admitted has not been confirmed by the organizers yet.";
 /**
 * Calculates the amount due for one registration from canonical config.
 *
@@ -519,9 +615,9 @@ const TEAM_ADDON_NOTICE = "The DJ Night ticket is for you as team leader. Whethe
 * 2026): teammates inherit it, and the fee is never multiplied by team size.
 * DJ Night (owner rules, 12 Dec 2026): included for students of other
 * universities with every paid competition and for MUN delegates; BULC
-* students elsewhere may add one ticket for the add-on price. In a team
-* registration the ticket belongs to the registering team leader; whether
-* teammates are admitted is not decided and is flagged on the quote.
+* students elsewhere may buy one for the add-on price, per person. In a
+* team, an included ticket admits every registered member; optional tickets
+* are bought for the members the leader selects.
 */
 function quoteRegistration(content, input) {
 	const configVersion = content.registration.configVersion;
@@ -560,21 +656,19 @@ function quoteRegistration(content, input) {
 		if (input.socialAddOn) return fail$1("social_addon_unavailable", "A DJ Night ticket is already included in this fee.");
 		lines.push({
 			kind: "social_included",
-			label: "DJ Night ticket included",
+			label: fee.socialCoverage === "every_member" ? "DJ Night included for every team member" : "DJ Night ticket included",
 			amount: 0
 		});
-		if (fee.socialCoverage === "unresolved_team") {
-			socialEntitlement = "included_coverage_unresolved";
-			notices.push(TEAM_INCLUDED_NOTICE);
-		} else socialEntitlement = "included";
-	} else if (input.socialAddOn) {
-		if (fee.socialCoverage === "unresolved_team") notices.push(TEAM_ADDON_NOTICE);
-		lines.push({
+		socialEntitlement = "included";
+	} else {
+		const members = fee.socialCoverage === "every_member" ? Math.max(0, Math.min(20, Math.floor(input.memberSocialAddOns ?? 0))) : 0;
+		const tickets = (input.socialAddOn ? 1 : 0) + members;
+		if (tickets > 0) lines.push({
 			kind: "social_addon",
-			label: "DJ Night ticket add-on",
-			amount: content.djNight.bulcAddOn
+			label: tickets === 1 ? "DJ Night ticket add-on" : `DJ Night tickets (${tickets} × ${formatPKR(content.djNight.bulcAddOn)})`,
+			amount: tickets * content.djNight.bulcAddOn
 		});
-		socialEntitlement = "addon";
+		if (input.socialAddOn) socialEntitlement = "addon";
 	}
 	return {
 		ok: true,
@@ -707,12 +801,12 @@ const teamFee = (basis) => ({
 	bulc: {
 		amount: 1e3,
 		social: "optional_addon",
-		socialCoverage: "unresolved_team"
+		socialCoverage: "every_member"
 	},
 	outsider: {
 		amount: 2500,
 		social: "included",
-		socialCoverage: "unresolved_team"
+		socialCoverage: "every_member"
 	}
 });
 const munFee = {
@@ -1823,11 +1917,7 @@ const eventContent = {
 		{
 			id: "dj-night",
 			question: "Is the DJ Night included?",
-			answer: [
-				"Yes for outsiders with any paid registration and for all MUN delegates. BULC students in any other competition can add it for {{dj.bulcAddOn}} or register without it.",
-				"In team competitions the ticket is for the team leader; whether teammates are also admitted will be confirmed by the organizers.",
-				"A DJ Night ticket on its own (no competition) costs {{dj.standalone.bulc}} for BULC students and {{dj.standalone.outsider}} for outsiders."
-			],
+			answer: ["Yes for outsiders with any paid registration, for every member of their team, and for all MUN delegates. BULC students in any other competition can add it for {{dj.bulcAddOn}} per person or register without it; in a team, the leader selects who gets a ticket.", "A DJ Night ticket on its own (no competition) costs {{dj.standalone.bulc}} for BULC students and {{dj.standalone.outsider}} for outsiders."],
 			link: {
 				label: "About DJ Night",
 				to: "/dj-night"
@@ -1985,7 +2075,7 @@ function matchesCompetitionFilter(record, filter) {
 }
 function matchesDjTicketFilter(record, filter) {
 	if (filter === "all") return true;
-	return record.socialEntitlement !== "none" === (filter === "with");
+	return djNightGuests(record).length > 0 === (filter === "with");
 }
 /** Filters, sorts and paginates registrations for the admin list. */
 function queryRegistrations(records, query) {
@@ -2035,7 +2125,7 @@ function matchesExportScope(record, scope) {
 const DJ_TICKET_LABELS = {
 	none: "No",
 	included: "Included",
-	included_coverage_unresolved: "Included (team leader; teammates TBC)",
+	included_coverage_unresolved: "Included",
 	addon: "Add-on",
 	standalone: "Standalone ticket"
 };
@@ -2168,8 +2258,11 @@ function exportColumns(competition) {
 		value: (r) => r.extras.munPortfolioPreference
 	});
 	columns.push({
-		header: "DJ Night ticket",
+		header: "DJ Night ticket (registrant)",
 		value: (r) => DJ_TICKET_LABELS[r.socialEntitlement]
+	}, {
+		header: "DJ Night attendees",
+		value: (r) => djNightGuests(r).map((guest) => guest.name).join("; ")
 	}, {
 		header: "Subtotal (PKR)",
 		value: (r) => r.quote.discount?.subtotal ?? r.quote.total
@@ -2190,6 +2283,51 @@ function exportColumns(competition) {
 }
 function exportRegistrationsCsv(records, competition) {
 	return toCsv(records, exportColumns(competition));
+}
+const DJ_KIND_LABELS = {
+	included: "Included",
+	addon: "Add-on",
+	standalone: "DJ Night only"
+};
+/**
+* The DJ Night guest list: one row per admitted person, without duplicates,
+* from confirmed (payment-verified) registrations only. No CNICs.
+*/
+function exportDjNightGuestsCsv(records) {
+	const guests = djNightGuestList(records);
+	return {
+		csv: toCsv(guests, [
+			{
+				header: "Name",
+				value: (g) => g.name
+			},
+			{
+				header: "Email",
+				value: (g) => g.email
+			},
+			{
+				header: "WhatsApp",
+				value: (g) => g.phone
+			},
+			{
+				header: "Role",
+				value: (g) => g.role === "registrant" ? "Registrant" : "Team member"
+			},
+			{
+				header: "Ticket",
+				value: (g) => DJ_KIND_LABELS[g.ticket]
+			},
+			{
+				header: "Registration ID",
+				value: (g) => g.registrationId
+			},
+			{
+				header: "Competition",
+				value: (g) => g.competitionId ?? "DJ Night only"
+			}
+		]),
+		rowCount: guests.length
+	};
 }
 function exportFileName(scope, now) {
 	return `bulcathon-2026-${scope}-${formatPktTimestamp(now.toISOString()).replace(/[: ]/g, "-")}.csv`;
@@ -2427,8 +2565,13 @@ function createMockAdminService(store) {
 			const competition = crossCutting ? null : state.content.competitions.find((candidate) => candidate.id === scope) ?? null;
 			if (!crossCutting && !competition) return fail("not_found", "Competition not found.");
 			const rows = state.registrations.filter((record) => matchesExportScope(record, scope)).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+			const fileScope = scope === "social" ? "dj-night-tickets-only" : scope === "dj-night" ? "dj-night-guests" : scope;
+			if (scope === "dj-night") return ok({
+				fileName: exportFileName(fileScope, store.now()),
+				...exportDjNightGuestsCsv(rows)
+			});
 			return ok({
-				fileName: exportFileName(scope === "social" ? "dj-night-tickets-only" : scope === "dj-night" ? "dj-night-guests" : scope, store.now()),
+				fileName: exportFileName(fileScope, store.now()),
 				csv: exportRegistrationsCsv(rows, competition),
 				rowCount: rows.length
 			});
@@ -2662,12 +2805,7 @@ function evaluateSubmission(request, state) {
 	const { content, now } = state;
 	const competitionName = (id) => content.competitions.find((c) => c.id === id)?.name ?? "a competition";
 	if (!content.registration.liveRegistrationEnabled) throw httpError("closed", "Registration has not opened yet.");
-	const quoted = quoteRegistration(content, {
-		mode: request.mode,
-		affiliation: request.affiliation,
-		competitionId: request.competitionId,
-		socialAddOn: request.socialAddOn
-	});
+	const quoted = quoteRegistration(content, quoteInputFor(content, request));
 	if (!quoted.ok) throw httpError("policy_unresolved", quoted.message);
 	let quote = quoted.quote;
 	const validation = validateRegistrationRequest(content, request);
@@ -2702,6 +2840,7 @@ function evaluateSubmission(request, state) {
 		mode: request.mode,
 		competitionId: request.competitionId,
 		buysSocialTicket: request.socialAddOn,
+		memberTicketBuyers: memberTicketPurchases(content, request),
 		people: submissionIdentities(request.participant, request.team)
 	});
 	if (conflicts.length) throw httpError("duplicate", "This registration conflicts with an existing one.", { details: [...new Set(conflicts.map((conflict) => describeConflict(conflict, competitionName)))] });
@@ -3366,8 +3505,13 @@ function receipt(record, content) {
 async function submit(request, ctx) {
 	await enforceRateLimit(ctx.db, ctx.config, request, "submit");
 	const organizerTest = request.headers.has("authorization") ? (await requireAdmin(request, ctx.config), true) : false;
-	const { key, request: registration, bytes, type, fingerprint } = await readSubmission(request);
+	const read = await readSubmission(request);
+	const { key, bytes, type, fingerprint } = read;
 	const content = liveContent(await readLiveConfig(ctx.db));
+	const registration = {
+		...read.request,
+		team: applyDjNightRules(content, read.request, read.request.team)
+	};
 	const replay = await findReplay(ctx.db, key, fingerprint);
 	if (replay) return okResponse(receipt(replay, content));
 	await precheckSubmission(ctx.db, registration, ctx.now(), organizerTest);
@@ -3404,7 +3548,8 @@ async function previewCoupon(request, ctx) {
 		mode: body.mode === "social_only" ? "social_only" : "competition",
 		affiliation: body.affiliation === "outsider" ? "outsider" : "bulc",
 		competitionId: body.competitionId ?? null,
-		socialAddOn: body.socialAddOn === true
+		socialAddOn: body.socialAddOn === true,
+		memberSocialAddOns: typeof body.memberSocialAddOns === "number" ? body.memberSocialAddOns : void 0
 	});
 	if (!base.ok) throw httpError("policy_unresolved", base.message);
 	const { coupons, couponRegistrations } = await couponState(ctx.db, body.couponCode);
@@ -3431,6 +3576,7 @@ async function checkConflicts(request, ctx) {
 		mode: body.mode,
 		competitionId: body.competitionId ?? null,
 		buysSocialTicket: body.socialAddOn === true,
+		memberTicketBuyers: Array.isArray(body.memberTicketBuyers) ? body.memberTicketBuyers.slice(0, 10).map((value) => value === true) : [],
 		people
 	});
 	return okResponse([...new Set(conflicts.map((c) => describeConflict(c, name)))]);

@@ -1,3 +1,4 @@
+import { djNightGuests } from '../registration/djTickets';
 import { normalizeEmail } from '../registration/identity';
 import type { RegistrationRecord, RegistrationStatusValue } from '../registration/types';
 import type { CompetitionId } from '../types';
@@ -79,7 +80,7 @@ export function matchesCompetitionFilter(
 
 export function matchesDjTicketFilter(record: RegistrationRecord, filter: DjTicketFilter): boolean {
   if (filter === 'all') return true;
-  return (record.socialEntitlement !== 'none') === (filter === 'with');
+  return djNightGuests(record).length > 0 === (filter === 'with');
 }
 
 /** Filters, sorts and paginates registrations for the admin list. */

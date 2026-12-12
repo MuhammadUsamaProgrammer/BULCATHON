@@ -36,8 +36,8 @@ const individualFee = (basis: CompetitionFee['basis']): CompetitionFee => ({
 
 const teamFee = (basis: CompetitionFee['basis']): CompetitionFee => ({
   basis,
-  bulc: { amount: 1000, social: 'optional_addon', socialCoverage: 'unresolved_team' },
-  outsider: { amount: 2500, social: 'included', socialCoverage: 'unresolved_team' },
+  bulc: { amount: 1000, social: 'optional_addon', socialCoverage: 'every_member' },
+  outsider: { amount: 2500, social: 'included', socialCoverage: 'every_member' },
 });
 
 const munFee: CompetitionFee = {
@@ -1200,8 +1200,7 @@ export const eventContent: EventContent = {
       id: 'dj-night',
       question: 'Is the DJ Night included?',
       answer: [
-        'Yes for outsiders with any paid registration and for all MUN delegates. BULC students in any other competition can add it for {{dj.bulcAddOn}} or register without it.',
-        'In team competitions the ticket is for the team leader; whether teammates are also admitted will be confirmed by the organizers.',
+        'Yes for outsiders with any paid registration, for every member of their team, and for all MUN delegates. BULC students in any other competition can add it for {{dj.bulcAddOn}} per person or register without it; in a team, the leader selects who gets a ticket.',
         'A DJ Night ticket on its own (no competition) costs {{dj.standalone.bulc}} for BULC students and {{dj.standalone.outsider}} for outsiders.',
       ],
       link: { label: 'About DJ Night', to: '/dj-night' },

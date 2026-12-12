@@ -177,16 +177,23 @@ used.
 ## Not in this release (owner decisions, 12 Dec 2026)
 
 - Free sessions: unavailable until official session details are provided.
-- DJ Night (owner rules, 12 Dec 2026): included at no extra charge with every
-  paid competition for students of other universities and with MUN for BULC
-  students (MUN Rs 1,000). Other BULC entries, including Launchpad Live and
-  PUBG Mobile, choose "Yes, add DJ Night ticket (+PKR 500)" or "No,
-  competition registration only". DJ Night only: PKR 500 BULC, PKR 1,000
-  external. The server decides eligibility and price; someone who already
-  holds a ticket cannot buy another. The guest list export contains only
-  confirmed (payment-verified) registrations.
-- V5, still open: in a team registration the ticket, included or added, is
-  the team leader's; whether teammates are also admitted is not decided. The
-  entry is marked and a notice is shown.
+- DJ Night (final owner rules, 12 Dec 2026): DJ Night is an individual
+  ticket. For students of other universities it is included at no extra
+  charge with every paid competition, for every registered team member
+  including the leader (a team of 4 pays PKR 2,500 and gets 4 passes). For
+  BULC students MUN (PKR 1,000) includes it; every other competition offers
+  it at PKR 500 per person: individuals choose "Yes, add DJ Night ticket" or
+  "No, competition registration only", and a team leader ticks, by name, the
+  team members who want to attend (none by default; a BULC team of 4 with 2
+  selected pays PKR 1,000 + 1,000 = PKR 2,000). DJ Night only: PKR 500 BULC,
+  PKR 1,000 external.
+- The server decides every ticket and price, stores each person's ticket on
+  the registration (`team.members[].djNight`, and `socialEntitlement` for the
+  leader), refuses a paid ticket for someone who already holds one (an
+  included pass is never a second charge, and holding a ticket never blocks a
+  competition entry) and serializes concurrent purchases per person.
+  Admission needs a confirmed (payment-verified) registration; rejected and
+  deleted test registrations release their tickets. The DJ Night guest list
+  export lists each eligible person once.
 - Refunds for competitions the organizers cancel: handled manually by the
   organizing committee.

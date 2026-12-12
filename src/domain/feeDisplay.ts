@@ -29,9 +29,11 @@ function socialNote(
   if (fee.social === 'included') {
     return fee.socialCoverage === 'registrant'
       ? { text: 'DJ Night ticket included', pending: false }
-      : { text: 'DJ Night ticket included for the team leader · teammates TBC', pending: true };
+      : { text: 'DJ Night included for every team member', pending: false };
   }
-  return { text: `Optional DJ Night ticket +${formatPKR(social.bulcAddOn)}`, pending: false };
+  return fee.socialCoverage === 'registrant'
+    ? { text: `Optional DJ Night ticket +${formatPKR(social.bulcAddOn)}`, pending: false }
+    : { text: `Optional DJ Night +${formatPKR(social.bulcAddOn)} per member`, pending: false };
 }
 
 /** Public fee lines for a competition, derived from canonical config. */

@@ -16,6 +16,8 @@ export interface ConflictCheckInput {
   participant: Pick<ParticipantDetails, 'email' | 'phone'>;
   team: Pick<TeamInput, 'members'> | null;
   socialAddOn: boolean;
+  /** Teammates buying an optional DJ Night ticket, in member order. */
+  memberTicketBuyers?: boolean[];
 }
 
 export interface SubmissionReceipt {
