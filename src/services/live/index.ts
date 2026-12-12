@@ -6,11 +6,12 @@ import { createLiveRegistrationService } from './liveRegistrationService';
 
 /** Service registry for the live site (`VITE_DATA_MODE=live`): no demo controls. */
 export function createLiveServices(): Services {
-  const content = createLiveContentService();
-  const auth = createLiveAuthService();
+  // Signing in or out reloads content, so organizer test mode follows the session.
+  const auth = createLiveAuthService(() => content.refresh());
+  const content = createLiveContentService(() => auth.getSession() !== null);
   return {
     content,
-    registration: createLiveRegistrationService(content),
+    registration: createLiveRegistrationService(content, auth),
     auth,
     admin: createLiveAdminService(auth, content),
   };

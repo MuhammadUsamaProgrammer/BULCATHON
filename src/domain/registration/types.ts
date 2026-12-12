@@ -201,4 +201,6 @@ export interface RegistrationRecord {
   history: StatusHistoryEntry[];
   /** `true` for demo records; `false` for real registrations. */
   isDemo: boolean;
+  /** Live only: submitted by the organizer to test the system; deletable from the dashboard. */
+  isTest?: boolean;
 }

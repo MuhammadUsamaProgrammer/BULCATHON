@@ -40,11 +40,16 @@ export async function readLiveConfig(db: Firestore, tx?: Transaction): Promise<L
 }
 
 /** Canonical content with the organizers' live settings applied. */
-export function liveContent(config: LiveConfig): EventContent {
+export function liveContent(config: LiveConfig, organizerTest = false): EventContent {
   const base = config.settings ? applySettingsUpdate(eventContent, config.settings) : eventContent;
   return {
     ...base,
-    registration: { ...base.registration, liveRegistrationEnabled: config.liveEnabled },
+    registration: {
+      ...base.registration,
+      // A verified organizer may submit test registrations while public
+      // registration is still switched off.
+      liveRegistrationEnabled: config.liveEnabled || organizerTest,
+    },
     competitions: base.competitions.map((competition) =>
       LIVE_UNSUPPORTED_COMPETITIONS.includes(competition.id)
         ? { ...competition, registrationOpen: false }
@@ -128,8 +133,9 @@ export async function precheckSubmission(
   db: Firestore,
   request: RegistrationRequest,
   now: Date,
+  organizerTest = false,
 ): Promise<void> {
-  const content = liveContent(await readLiveConfig(db));
+  const content = liveContent(await readLiveConfig(db), organizerTest);
   evaluateSubmission(request, { content, now, ...(await loadState(db, request)) });
 }
 
@@ -148,6 +154,8 @@ export async function saveSubmission(
     fingerprint: string;
     screenshotFileId: string;
     now: () => Date;
+    /** Submitted by the verified organizer: saved as a deletable test record. */
+    organizerTest?: boolean;
   },
 ): Promise<SubmissionResult> {
   const keys = identityKeys(request);
@@ -177,12 +185,17 @@ export async function saveSubmission(
     const config = await readLiveConfig(db, tx);
     const loaded = await loadState(db, request, tx);
     const now = options.now();
-    const quote = evaluateSubmission(request, { content: liveContent(config), now, ...loaded });
+    const quote = evaluateSubmission(request, {
+      content: liveContent(config, options.organizerTest),
+      now,
+      ...loaded,
+    });
 
     let id = newRegistrationId();
     while ((await tx.get(db.doc(`registrations/${id}`))).exists) id = newRegistrationId();
     const at = now.toISOString();
     const record = buildRecord(id, request, quote, at);
+    if (options.organizerTest) record.isTest = true;
 
     tx.create(db.doc(`registrations/${id}`), {
       ...record,
@@ -195,6 +208,31 @@ export async function saveSubmission(
     for (const ref of lockRefs) tx.set(ref, { at });
     return { record, replayed: false };
   });
+}
+
+/**
+ * Deletes every organizer test registration with its Drive screenshot,
+ * transaction-ID record and idempotency records. Real registrations are
+ * never touched.
+ */
+export async function deleteTestRegistrations(
+  db: Firestore,
+  deleteFile: (fileId: string) => Promise<boolean>,
+): Promise<{ deleted: number; filesNotDeleted: number }> {
+  const tests = await db.collection('registrations').where('isTest', '==', true).get();
+  let filesNotDeleted = 0;
+  for (const doc of tests.docs) {
+    const data = doc.data() as StoredRegistration;
+    if (data.isTest !== true) continue;
+    if (data.screenshotFileId && !(await deleteFile(data.screenshotFileId))) filesNotDeleted += 1;
+    const batch = db.batch();
+    if (data.transactionKey) batch.delete(db.doc(`transactions/${sha256(data.transactionKey)}`));
+    const idem = await db.collection('idempotency').where('registrationId', '==', doc.id).get();
+    for (const entry of idem.docs) batch.delete(entry.ref);
+    batch.delete(doc.ref);
+    await batch.commit();
+  }
+  return { deleted: tests.size, filesNotDeleted };
 }
 
 export async function listRegistrations(db: Firestore): Promise<RegistrationRecord[]> {

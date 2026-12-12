@@ -33,6 +33,13 @@ export function RegisterPage() {
         className="print:hidden"
       />
       <Container className="space-y-8 py-10">
+        {content.registration.organizerTestMode && (
+          <Notice tone="warning" title="Organizer test mode" className="print:hidden">
+            You are signed in as the organizer, so you can submit while public registration is
+            closed. What you submit is saved as a test registration; delete it from the admin
+            dashboard afterwards. Do not transfer money for a test.
+          </Notice>
+        )}
         {!content.registration.liveRegistrationEnabled && (
           <Notice tone="demo" title="Demo registration" className="print:hidden">
             This is a demonstration. Do not enter real personal or payment information — use the

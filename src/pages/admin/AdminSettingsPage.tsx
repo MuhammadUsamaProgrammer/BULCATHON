@@ -118,9 +118,11 @@ export function AdminSettingsPage() {
       <PageMeta title="Registration settings" />
       <div className="space-y-3">
         <h1 className="text-3xl font-bold">Settings</h1>
-        <Notice tone="demo" title="Demo settings">
-          Changes apply to this tab’s demo state only and reset when the page reloads.
-        </Notice>
+        {demo && (
+          <Notice tone="demo" title="Demo settings">
+            Changes apply to this tab’s demo state only and reset when the page reloads.
+          </Notice>
+        )}
       </div>
 
       <form

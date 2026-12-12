@@ -128,7 +128,7 @@ describe.skipIf(!EMULATOR || !AUTH_EMULATOR)('live API (emulators)', () => {
 
   function submit(
     body: ReturnType<typeof ctfRequest>,
-    options: { key?: string; bytes?: Uint8Array<ArrayBuffer>; from?: string } = {},
+    options: { key?: string; bytes?: Uint8Array<ArrayBuffer>; from?: string; token?: string } = {},
   ) {
     const form = new FormData();
     form.set('request', JSON.stringify(body));
@@ -141,7 +141,10 @@ describe.skipIf(!EMULATOR || !AUTH_EMULATOR)('live API (emulators)', () => {
       new Request('https://bulcathon.test/api/registrations', {
         method: 'POST',
         body: form,
-        headers: { 'x-real-ip': options.from ?? ip() },
+        headers: {
+          'x-real-ip': options.from ?? ip(),
+          ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
+        },
       }),
     );
   }
@@ -181,6 +184,65 @@ describe.skipIf(!EMULATOR || !AUTH_EMULATOR)('live API (emulators)', () => {
     expect(data.checks).toEqual({ firestore: 'ok', drive: 'ok (test upload and delete)' });
     expect(drive.files.size).toBe(0);
     expect((await adminGet('/api/admin/health', otherToken)).status).toBe(401);
+  });
+
+  it('lets only the organizer submit while closed, as deletable test registrations', async () => {
+    await db.doc('config/registration').set({ liveEnabled: false });
+    expect((await submit(ctfRequest(content), { token: otherToken })).status).toBe(401);
+    expect((await submit(ctfRequest(content), { token: 'forged' })).status).toBe(401);
+    expect((await submit(ctfRequest(content))).status).toBe(409);
+
+    const created = await submit(ctfRequest(content), { token: adminToken });
+    expect(created.status).toBe(201);
+    const id = ((await created.json()) as { data: { registrationId: string } }).data.registrationId;
+    expect((await db.doc(`registrations/${id}`).get()).get('isTest')).toBe(true);
+    // The public switch is untouched.
+    expect((await db.doc('config/registration').get()).get('liveEnabled')).toBe(false);
+
+    // Screenshot retrieval and approval work on the test record.
+    expect((await adminGet(`/api/admin/registrations/${id}/screenshot`)).status).toBe(200);
+    const approve = await handle(
+      new Request(`https://bulcathon.test/api/admin/registrations/${id}/verify`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ decision: 'approve' }),
+      }),
+    );
+    expect(approve.status).toBe(200);
+
+    // A real registration (accepted once live) survives the clean-up.
+    await db.doc('config/registration').set({ liveEnabled: true });
+    const real = await submit(
+      ctfRequest(content, {
+        email: 'real.one@example.com',
+        phone: '0300 9999999',
+        transactionId: 'REAL-TXN-1',
+      }),
+    );
+    expect(real.status).toBe(201);
+
+    const cleanup = (token: string) =>
+      handle(
+        new Request('https://bulcathon.test/api/admin/test-registrations', {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+      );
+    expect((await cleanup(otherToken)).status).toBe(401);
+    const removed = await cleanup(adminToken);
+    expect(((await removed.json()) as { data: unknown }).data).toEqual({
+      deleted: 1,
+      filesNotDeleted: 0,
+    });
+    const left = await db.collection('registrations').get();
+    expect(left.size).toBe(1);
+    expect(left.docs[0]?.get('isTest')).toBeUndefined();
+    expect(drive.files.size).toBe(1);
+    // The test's transaction ID can be used again.
+    expect((await db.collection('transactions').get()).size).toBe(1);
+    expect((await db.collection('idempotency').where('registrationId', '==', id).get()).size).toBe(
+      0,
+    );
   });
 
   it('saves a valid registration as pending with its screenshot in Drive', async () => {
