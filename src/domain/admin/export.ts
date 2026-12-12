@@ -145,8 +145,8 @@ export function exportColumns(competition: Competition | null): CsvColumn<Regist
     },
     { header: 'Discount code', value: (r) => r.quote.discount?.code ?? '' },
     { header: 'Discount (PKR)', value: (r) => r.quote.discount?.discount ?? 0 },
-    { header: 'Amount (PKR)', value: (r) => r.quote.total },
-    // Sender name, transaction ID and amount paid (admin-only export); never CNICs.
+    { header: 'Amount due (PKR)', value: (r) => r.quote.total },
+    // Sender name and transaction ID (admin-only export); never CNICs.
     { header: 'Paid from', value: (r) => paymentReference(r.payment) },
   );
   return columns;

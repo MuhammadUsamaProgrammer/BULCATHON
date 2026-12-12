@@ -2,7 +2,14 @@ import { createHash } from 'node:crypto';
 import type { Firestore } from 'firebase-admin/firestore';
 import { describeConflict, findRegistrationConflicts } from '@/domain/registration/conflicts';
 import { toIdentity } from '@/domain/registration/identity';
-import type { RegistrationRecord, RegistrationRequest } from '@/domain/registration/types';
+import type {
+  QuoteInput,
+  RegistrationRecord,
+  RegistrationRequest,
+} from '@/domain/registration/types';
+import { type CouponInput, quoteWithCoupon } from '@/domain/registration/coupons';
+import { quoteRegistration } from '@/domain/registration/fees';
+import { couponOperation, couponState } from './coupons';
 import type { CompetitionId } from '@/domain/types';
 import type { RegistrationSettingsUpdate } from '@/domain/admin/settings';
 import type { SubmissionReceipt } from '@/services/contracts/registration';
@@ -18,11 +25,13 @@ import { screenshotFileName, sniffImageType } from './files';
 import { firestore } from './firebase';
 import { errorResponse, HttpError, httpError, json, okResponse, UNAVAILABLE_MESSAGE } from './http';
 import { enforceRateLimit } from './rateLimit';
+import { CHUNK_BYTES, pitchUploadIds, putChunk, startUpload } from './uploads';
 import {
   deleteTestRegistrations,
   findReplay,
   listRegistrations,
   liveContent,
+  pitchFileId,
   precheckSubmission,
   readLiveConfig,
   saveSubmission,
@@ -139,19 +148,29 @@ async function readSubmission(request: Request) {
       fieldErrors: { 'payment.screenshot': 'Upload a JPEG, PNG or WebP image of your payment.' },
     });
   }
+  // Launchpad files arrive earlier as chunked uploads; the request names
+  // them by upload ID and the server reads their details from its records.
+  const pitchUploads = pitchUploadIds(parsed.pitch);
   const request_: RegistrationRequest = {
     ...parsed,
     pitch: null,
     payment: {
-      ...parsed.payment,
+      // Only the sender name and transaction ID are kept: the amount due is
+      // the server's own quote, never a figure sent by the browser.
+      sender: {
+        senderName: String(parsed.payment.sender.senderName ?? ''),
+        transactionId: String(parsed.payment.sender.transactionId ?? ''),
+      },
       screenshot: { name: file.name.slice(0, 120), size: bytes.length, type },
     },
   };
+  // Upload IDs are left out: a retry after re-uploading the same files is
+  // still the same submission.
   const fingerprint = createHash('sha256')
-    .update(JSON.stringify(parsed))
+    .update(JSON.stringify({ ...parsed, pitch: parsed.pitch ? 'files' : null }))
     .update(bytes)
     .digest('hex');
-  return { key, request: request_, bytes, type, fingerprint };
+  return { key, request: request_, bytes, type, fingerprint, pitchUploads };
 }
 
 function receipt(
@@ -180,13 +199,20 @@ async function submit(request: Request, ctx: Context): Promise<Response> {
   const organizerTest = request.headers.has('authorization')
     ? (await requireAdmin(request, ctx.config), true)
     : false;
-  const { key, request: registration, bytes, type, fingerprint } = await readSubmission(request);
+  const {
+    key,
+    request: registration,
+    bytes,
+    type,
+    fingerprint,
+    pitchUploads,
+  } = await readSubmission(request);
   const content = liveContent(await readLiveConfig(ctx.db));
 
   const replay = await findReplay(ctx.db, key, fingerprint);
   if (replay) return okResponse(receipt(replay, content));
 
-  await precheckSubmission(ctx.db, registration, ctx.now(), organizerTest);
+  await precheckSubmission(ctx.db, registration, ctx.now(), organizerTest, pitchUploads);
 
   let fileId: string;
   try {
@@ -207,6 +233,7 @@ async function submit(request: Request, ctx: Context): Promise<Response> {
       screenshotFileId: fileId,
       now: ctx.now,
       organizerTest,
+      pitchUploads,
     });
     if (result.replayed) await deleteDriveFile(ctx.config, fileId);
     publicCache = null;
@@ -217,6 +244,37 @@ async function submit(request: Request, ctx: Context): Promise<Response> {
     if (!removed) console.error('orphaned screenshot could not be removed:', fileId);
     throw error;
   }
+}
+
+/** Fee preview with a discount code, priced and validated on the server. */
+async function previewCoupon(request: Request, ctx: Context): Promise<Response> {
+  await enforceRateLimit(ctx.db, ctx.config, request, 'check');
+  const body = (await request.json().catch(() => null)) as
+    (QuoteInput & { couponCode?: unknown }) | null;
+  if (!body || typeof body.couponCode !== 'string') {
+    throw httpError('validation', 'Enter a discount code.');
+  }
+  const content = liveContent(await readLiveConfig(ctx.db));
+  const base = quoteRegistration(content, {
+    mode: body.mode === 'social_only' ? 'social_only' : 'competition',
+    affiliation: body.affiliation === 'outsider' ? 'outsider' : 'bulc',
+    competitionId: body.competitionId ?? null,
+    socialAddOn: body.socialAddOn === true,
+    memberAffiliations: Array.isArray(body.memberAffiliations)
+      ? body.memberAffiliations.slice(0, 10)
+      : undefined,
+  });
+  if (!base.ok) throw httpError('policy_unresolved', base.message);
+  const { coupons, couponRegistrations } = await couponState(ctx.db, body.couponCode);
+  const priced = quoteWithCoupon(base.quote, body.couponCode, coupons, {
+    mode: body.mode === 'social_only' ? 'social_only' : 'competition',
+    affiliation: body.affiliation === 'outsider' ? 'outsider' : 'bulc',
+    competitionId: body.competitionId ?? null,
+    now: ctx.now(),
+    registrations: couponRegistrations,
+  });
+  if (!priced.ok) throw httpError('coupon_invalid', priced.message);
+  return okResponse(priced.quote);
 }
 
 async function checkConflicts(request: Request, ctx: Context): Promise<Response> {
@@ -306,6 +364,46 @@ async function health(ctx: Context): Promise<Response> {
   });
 }
 
+/** Starts a chunked Launchpad file upload; only while registration accepts it. */
+async function beginUpload(request: Request, ctx: Context): Promise<Response> {
+  await enforceRateLimit(ctx.db, ctx.config, request, 'upload');
+  const organizer = request.headers.has('authorization')
+    ? (await requireAdmin(request, ctx.config), true)
+    : false;
+  if (!(await readLiveConfig(ctx.db)).liveEnabled && !organizer) {
+    throw httpError('closed', 'Registration has not opened yet.');
+  }
+  const body = ((await request.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+  return okResponse(await startUpload(ctx.config, ctx.db, body, ctx.now()), 201);
+}
+
+async function uploadChunk(request: Request, id: string, ctx: Context): Promise<Response> {
+  const length = Number(request.headers.get('content-length') ?? '0');
+  if (length > CHUNK_BYTES) throw httpError('validation', 'This part of the file is too large.');
+  const offset = Number(new URL(request.url).searchParams.get('offset'));
+  if (!Number.isInteger(offset) || offset < 0) throw httpError('validation', 'Invalid upload.');
+  const bytes = new Uint8Array(await request.arrayBuffer());
+  return okResponse(await putChunk(ctx.db, id, offset, bytes));
+}
+
+/** A Launchpad file (pitch deck or product visual), downloaded by an admin. */
+async function pitchFile(id: string, index: number, ctx: Context): Promise<Response> {
+  const found = await pitchFileId(ctx.db, id, index);
+  if (!found) throw httpError('not_found', 'No such file for this registration.');
+  const file = await downloadDriveFile(ctx.config, found.fileId);
+  if (!file?.body) throw httpError('not_found', 'The file could not be found.');
+  const safeName = found.name.replace(/[^\w.\- ]+/g, '_').slice(0, 100) || 'file';
+  return new Response(file.body, {
+    headers: {
+      'Content-Type': found.type,
+      'Cache-Control': 'no-store',
+      'Content-Disposition': `attachment; filename="${safeName}"`,
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': "default-src 'none'; sandbox",
+    },
+  });
+}
+
 async function screenshot(id: string, ctx: Context): Promise<Response> {
   const fileId = await screenshotFileId(ctx.db, id);
   if (!fileId) throw httpError('not_found', 'No payment screenshot for this registration.');
@@ -332,6 +430,10 @@ async function route(request: Request, ctx: Context): Promise<Response> {
   if (method === 'GET' && path === '/api/public/config') return okResponse(await publicConfig(ctx));
   if (method === 'POST' && path === '/api/registrations') return submit(request, ctx);
   if (method === 'POST' && path === '/api/registrations/check') return checkConflicts(request, ctx);
+  if (method === 'POST' && path === '/api/coupons/preview') return previewCoupon(request, ctx);
+  if (method === 'POST' && path === '/api/uploads') return beginUpload(request, ctx);
+  const uploadMatch = /^\/api\/uploads\/([0-9a-f-]{36})$/.exec(path);
+  if (method === 'PUT' && uploadMatch?.[1]) return uploadChunk(request, uploadMatch[1], ctx);
 
   if (path.startsWith('/api/admin/')) {
     const admin = await requireAdmin(request, ctx.config);
@@ -354,6 +456,39 @@ async function route(request: Request, ctx: Context): Promise<Response> {
     }
     if (match?.[1] && match[2] === 'screenshot' && method === 'GET')
       return screenshot(match[1], ctx);
+    const fileMatch = /^\/api\/admin\/registrations\/(BULC-[A-Z2-9]{8})\/files\/([0-3])$/.exec(
+      path,
+    );
+    if (fileMatch?.[1] && method === 'GET')
+      return pitchFile(fileMatch[1], Number(fileMatch[2]), ctx);
+    if (path === '/api/admin/coupons' && method === 'GET') {
+      return okResponse(await couponOperation(ctx.db, admin, ctx.now(), (s) => s.listCoupons()));
+    }
+    if (path === '/api/admin/coupons' && method === 'POST') {
+      const body = (await request.json().catch(() => null)) as {
+        input?: CouponInput;
+        existingCode?: string | null;
+      } | null;
+      if (!body?.input) throw httpError('validation', 'Invalid coupon.');
+      const input = body.input;
+      return okResponse(
+        await couponOperation(ctx.db, admin, ctx.now(), (s) =>
+          s.saveCoupon(input, body.existingCode ?? null),
+        ),
+      );
+    }
+    const couponMatch = /^\/api\/admin\/coupons\/([A-Z0-9-]{3,24})\/(enabled|archive)$/.exec(path);
+    if (couponMatch?.[1] && method === 'POST') {
+      const code = couponMatch[1];
+      const body = (await request.json().catch(() => ({}))) as { enabled?: unknown };
+      return okResponse(
+        await couponOperation(ctx.db, admin, ctx.now(), (s) =>
+          couponMatch[2] === 'archive'
+            ? s.archiveCoupon(code)
+            : s.setCouponEnabled(code, body.enabled === true),
+        ),
+      );
+    }
     if (path === '/api/admin/test-registrations' && method === 'DELETE') {
       const result = await deleteTestRegistrations(ctx.db, (fileId) =>
         deleteDriveFile(ctx.config, fileId),

@@ -144,7 +144,7 @@ export function PaymentStep({
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => dispatch({ type: 'fillSampleSender', amount })}
+              onClick={() => dispatch({ type: 'fillSampleSender' })}
               leadingIcon={<Wand2 aria-hidden className="size-4" />}
             >
               Use synthetic payment details
@@ -169,16 +169,6 @@ export function PaymentStep({
             onValueChange={setSender('transactionId')}
             error={errors['payment.sender.transactionId']}
             hint="As shown on your transfer receipt."
-          />
-          <TextField
-            path="payment.sender.paidAmount"
-            label="Amount paid (PKR)"
-            inputMode="numeric"
-            autoComplete="off"
-            value={draft.sender.paidAmount}
-            onValueChange={setSender('paidAmount')}
-            error={errors['payment.sender.paidAmount']}
-            hint={`The amount due is ${formatPKR(amount)}.`}
           />
         </div>
       </section>

@@ -383,12 +383,6 @@ export function validatePayment(
     errors['payment.sender.transactionId'] =
       'Enter the transaction ID as shown on your receipt (4–40 letters, numbers, hyphens or slashes).';
   }
-  const paid = sender.paidAmount.trim().replace(/,/g, '');
-  if (!paid) {
-    errors['payment.sender.paidAmount'] = 'Amount paid is required.';
-  } else if (!/^\d{1,7}$/.test(paid) || Number(paid) < 1) {
-    errors['payment.sender.paidAmount'] = 'Enter the amount paid in whole rupees.';
-  }
   set(
     errors,
     'payment.screenshot',

@@ -10,6 +10,8 @@ import { httpError } from './http';
 export const LIMITS = {
   submit: { max: 8, windowMs: 60 * 60 * 1000 },
   check: { max: 40, windowMs: 60 * 60 * 1000 },
+  // Starting a Launchpad file upload: a deck and up to three visuals, with retries.
+  upload: { max: 16, windowMs: 60 * 60 * 1000 },
 } as const;
 
 export function clientIp(request: Request): string {

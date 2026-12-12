@@ -80,5 +80,7 @@ export interface AdminService {
   deleteTestRegistrations?(): Promise<Result<{ deleted: number; filesNotDeleted: number }>>;
   /** Live mode: the payment screenshot, for authorized organizers only. */
   getPaymentScreenshot?(id: string): Promise<Result<Blob>>;
+  /** Live mode: a Launchpad file (0 = pitch deck, 1–3 = product visuals). */
+  getPitchFile?(id: string, index: number): Promise<Result<Blob>>;
   subscribe(listener: () => void): () => void;
 }

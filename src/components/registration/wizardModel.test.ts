@@ -110,9 +110,9 @@ describe('updateDraft', () => {
     );
     expect(normalizeCnic(draft.participant.cnic)?.startsWith('00000')).toBe(true);
     expect(draft.participant.email).toMatch(/@example\.com$/);
-    const sender = apply(draft, { type: 'fillSampleSender', amount: 1000 }).draft.sender;
+    const sender = apply(draft, { type: 'fillSampleSender' }).draft.sender;
     expect(sender.transactionId).toMatch(/^DEMO-\d{8}$/);
-    expect(sender.paidAmount).toBe('1000');
+    expect(sender).not.toHaveProperty('paidAmount');
   });
 
   it('prepares exactly three teammates for PUBG and resets team data when the format changes', () => {

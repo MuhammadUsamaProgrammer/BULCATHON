@@ -62,6 +62,53 @@ function PaymentScreenshot({ id }: { id: string }) {
   );
 }
 
+/** Downloads a private Launchpad file through the server, for the signed-in organizer. */
+function PitchFileLink({
+  id,
+  index,
+  name,
+  label,
+}: {
+  id: string;
+  index: number;
+  name: string;
+  label: string;
+}) {
+  const { admin } = useServices();
+  const [state, setState] = useState<'idle' | 'loading' | string>('idle');
+  const fetchFile = admin.getPitchFile?.bind(admin);
+  if (!fetchFile) return null;
+  const download = async () => {
+    setState('loading');
+    const result = await fetchFile(id, index);
+    if (!result.ok) {
+      setState(result.error.message);
+      return;
+    }
+    const url = URL.createObjectURL(result.data);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    setState('idle');
+  };
+  return (
+    <span className="ml-2 inline-flex flex-wrap items-center gap-2">
+      <Button
+        variant="secondary"
+        size="sm"
+        disabled={state === 'loading'}
+        onClick={() => void download()}
+        aria-label={`Download ${label}: ${name}`}
+      >
+        {state === 'loading' ? 'Downloading…' : 'Download'}
+      </Button>
+      {state !== 'idle' && state !== 'loading' && <span className="text-danger">{state}</span>}
+    </span>
+  );
+}
+
 const EMAIL_LABELS = {
   registration_received: 'Registration received',
   registration_confirmed: 'Registration confirmed',
@@ -269,13 +316,15 @@ export function AdminRegistrationPage() {
                   value={<span className="font-mono">{record.payment.sender.transactionId}</span>}
                 />
                 <Field
-                  label="Amount paid"
-                  value={
-                    record.payment.sender.paidAmount
-                      ? formatPKR(Number(record.payment.sender.paidAmount))
-                      : '—'
-                  }
+                  label="Amount due (calculated by the website)"
+                  value={formatPKR(record.quote.total)}
                 />
+                {record.payment.sender.paidAmount && (
+                  <Field
+                    label="Amount typed by participant (older record)"
+                    value={formatPKR(Number(record.payment.sender.paidAmount))}
+                  />
+                )}
               </>
             ) : (
               <Field
@@ -287,7 +336,7 @@ export function AdminRegistrationPage() {
           {record.payment.sender &&
             paidAmountMismatch(record.payment.sender, record.quote.total) && (
               <p className="mt-2 text-sm font-medium text-warning">
-                The amount paid differs from the {formatPKR(record.quote.total)} due. Review it
+                The amount typed differs from the {formatPKR(record.quote.total)} due. Review it
                 manually and contact the participant if needed.
               </p>
             )}
@@ -361,14 +410,32 @@ export function AdminRegistrationPage() {
             )}
             {record.pitch && (
               <div className="mt-3 text-sm">
-                <p className="font-medium text-fg">Pitch files (not stored in demo)</p>
-                <ul className="mt-1 list-disc pl-5 text-fg-muted">
+                <p className="font-medium text-fg">
+                  Pitch files{record.isDemo ? ' (not stored in demo)' : ''}
+                </p>
+                <ul className="mt-1 list-disc space-y-1 pl-5 text-fg-muted">
                   <li>
                     Deck: {record.pitch.deck.name} ({formatBytes(record.pitch.deck.size)})
+                    {!record.isDemo && (
+                      <PitchFileLink
+                        id={record.id}
+                        index={0}
+                        name={record.pitch.deck.name}
+                        label="pitch deck"
+                      />
+                    )}
                   </li>
-                  {record.pitch.visuals.map((file) => (
+                  {record.pitch.visuals.map((file, index) => (
                     <li key={file.name}>
                       Visual: {file.name} ({formatBytes(file.size)})
+                      {!record.isDemo && (
+                        <PitchFileLink
+                          id={record.id}
+                          index={index + 1}
+                          name={file.name}
+                          label="product visual"
+                        />
+                      )}
                     </li>
                   ))}
                 </ul>

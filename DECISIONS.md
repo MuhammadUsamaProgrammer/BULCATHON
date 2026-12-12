@@ -219,6 +219,16 @@ L17, no timeline stated).
 Still open on the legal pages: **V5** (mixed-team fees and whether a team's
 included DJ Night ticket covers every member).
 
+**Final production fixes (owner, 12 Dec 2026):** discount codes are restored
+with Firestore storage (supersedes the launch decision to disable them and
+P-18): admin-managed, server-priced, atomic limits, no demo codes migrated.
+Launchpad Live is open in live mode with its pitch deck required, uploaded in
+chunks to a private Drive folder. The "Amount paid" field is removed from
+the payment step: the form asks for sender name, transaction ID and
+screenshot; the stored amount due is the server's own quote, not a verified
+amount received. Older records keep the amount typed then, shown to admins as
+legacy information (amends D10).
+
 The payment account (V2) was confirmed by the owner on 12 Dec 2026: bank
 transfer to Allied Bank (ABL), account title MUHAMMAD SHAH ZAMAN, PKR. It is
 shown only in live mode; the demo never displays it.
@@ -259,7 +269,7 @@ the MVP differs from the proposals above:
 | P-15 | No new secrets (replaces P-08 and B5): CNICs are stored as entered, protected by deny-all rules and admin-only, server-verified API access, and masked in the admin UI. Duplicate checks query normalized emails and phones; rate-limit keys are a keyed hash of the IP.                                                                                  |
 | P-16 | Concurrency: every submission runs in one Firestore transaction that re-reads settings, active holds for the competition, related registrations and the transaction-ID record, and touches lock documents per identity and per capped competition. Emulator tests prove no overselling and single use of a transaction ID under 5 concurrent submissions. |
 | P-17 | The screenshot is uploaded to Drive only after a pre-check passes; if the transaction then fails, the file is deleted. Idempotent retries return the original registration.                                                                                                                                                                               |
-| P-18 | Discount codes are refused by the live server until server-side coupon storage exists (P1). Launchpad Live is closed in live mode until a direct pitch-deck upload exists; the requirement itself is unchanged.                                                                                                                                           |
+| P-18 | Superseded 12 Dec 2026: discount codes are stored in Firestore and redeemed inside the submission transaction under a per-code lock; Launchpad Live files are uploaded in 3 MiB chunks through the API into private Drive resumable uploads and claimed by the registration transaction.                                                                  |
 | P-19 | Pre-payment conflict checks stay in live mode (a rate-limited endpoint) so nobody pays for a registration that would be refused; the server checks again at submission (supersedes P-07).                                                                                                                                                                 |
 | P-20 | Organizer sign-in persists in the browser (IndexedDB) and is verified against `ADMIN_UID` on every request (supersedes P-11). Status changes are recorded with the organizer's email; notifications stay manual (D08).                                                                                                                                    |
 

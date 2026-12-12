@@ -66,7 +66,7 @@ describe('legal content', () => {
       /full name, email address and WhatsApp or phone number/i,
       /enrollment number/i,
       /CNIC number/i,
-      /sender’s name, the transaction ID, the amount paid and a screenshot/i, // D10
+      /sender’s name, the transaction ID and a screenshot of the payment\. The amount due is calculated by the website/i, // D10
       /do not ask for your bank account number/i,
       /Firebase Authentication/,
       /Cloud Firestore/,

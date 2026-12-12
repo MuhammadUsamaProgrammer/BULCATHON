@@ -31,13 +31,52 @@ export function ctfRequest(
       sender: {
         senderName: 'Synthetic Sender',
         transactionId: overrides.transactionId ?? 'TEST-TXN-0001',
-        paidAmount: String(quoted.quote.total),
       },
       screenshot: { name: 'proof.png', size: 100, type: 'image/png' },
     },
     couponCode: null,
     acknowledgedQuote: { total: quoted.quote.total, configVersion: quoted.quote.configVersion },
   };
+}
+
+/** A valid synthetic Launchpad Live entry (BULC team of one) with a pitch deck. */
+export function launchpadRequest(
+  content: EventContent,
+  overrides: { email?: string; phone?: string; transactionId?: string } = {},
+): RegistrationRequest {
+  const quoted = quoteRegistration(content, {
+    mode: 'competition',
+    affiliation: 'bulc',
+    competitionId: 'launchpad-live',
+    socialAddOn: false,
+    memberAffiliations: [],
+  });
+  if (!quoted.ok) throw new Error(quoted.message);
+  const base = ctfRequest(content, overrides);
+  return {
+    ...base,
+    competitionId: 'launchpad-live',
+    team: {
+      teamName: 'Synthetic Founders',
+      members: [],
+      captainInGameId: '',
+      startupName: 'Synthetic Startup',
+      startupDescription: 'A synthetic startup idea used only for automated tests.',
+      prototypeLink: '',
+    },
+    pitch: {
+      deck: { name: 'deck.pdf', size: 2048, type: 'application/pdf' },
+      visuals: [],
+    },
+    acknowledgedQuote: { total: quoted.quote.total, configVersion: quoted.quote.configVersion },
+  };
+}
+
+/** Synthetic PDF bytes: the `%PDF` signature plus padding. */
+export function pdfBytes(size: number): Uint8Array<ArrayBuffer> {
+  const bytes = new Uint8Array(size);
+  bytes.set([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34]);
+  return bytes;
 }
 
 /** Smallest valid PNG signature plus padding. */

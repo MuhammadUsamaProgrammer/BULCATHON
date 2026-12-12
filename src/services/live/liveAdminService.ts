@@ -1,5 +1,6 @@
 import { eventContent } from '@/data/eventContent';
 import type { RegistrationSettingsUpdate } from '@/domain/admin/settings';
+import type { CouponSummary } from '@/domain/registration/coupons';
 import type { RegistrationRecord } from '@/domain/registration/types';
 import type { AdminService, HealthReport } from '../contracts/admin';
 import { fail, ok, type Result } from '../contracts/result';
@@ -10,7 +11,6 @@ import type { LiveAuthService } from './liveAuthService';
 import type { LiveContentService } from './liveContentService';
 
 const STALE_MS = 15_000;
-const COUPONS_UNAVAILABLE = 'Discount codes are not available yet.';
 
 /**
  * Organizer operations in live mode. Records come from the server (which
@@ -21,7 +21,10 @@ const COUPONS_UNAVAILABLE = 'Discount codes are not available yet.';
 export function createLiveAdminService(
   auth: LiveAuthService,
   contentService: LiveContentService,
-): AdminService & { getPaymentScreenshot(id: string): Promise<Result<Blob>> } {
+): AdminService & {
+  getPaymentScreenshot(id: string): Promise<Result<Blob>>;
+  getPitchFile(id: string, index: number): Promise<Result<Blob>>;
+} {
   const store = createDemoStore({ content: eventContent });
   const local = createMockAdminService(store);
   let loadedAt = 0;
@@ -96,16 +99,31 @@ export function createLiveAdminService(
       return result;
     },
     async listCoupons() {
-      return ok([]);
+      return apiRequest<CouponSummary[]>('/api/admin/coupons', { token: await token() });
     },
-    async saveCoupon() {
-      return fail('unavailable', COUPONS_UNAVAILABLE);
+    async saveCoupon(input, existingCode) {
+      return apiJson<CouponSummary>(
+        '/api/admin/coupons',
+        'POST',
+        { input, existingCode },
+        await token(),
+      );
     },
-    async setCouponEnabled() {
-      return fail('unavailable', COUPONS_UNAVAILABLE);
+    async setCouponEnabled(code, enabled) {
+      return apiJson<CouponSummary>(
+        `/api/admin/coupons/${encodeURIComponent(code)}/enabled`,
+        'POST',
+        { enabled },
+        await token(),
+      );
     },
-    async archiveCoupon() {
-      return fail('unavailable', COUPONS_UNAVAILABLE);
+    async archiveCoupon(code) {
+      return apiJson<CouponSummary>(
+        `/api/admin/coupons/${encodeURIComponent(code)}/archive`,
+        'POST',
+        {},
+        await token(),
+      );
     },
     async deleteTestRegistrations() {
       const result = await apiRequest<{ deleted: number; filesNotDeleted: number }>(
@@ -131,6 +149,18 @@ export function createLiveAdminService(
         return ok(await response.blob());
       } catch {
         return fail('unavailable', 'The payment screenshot could not be loaded. Try again.');
+      }
+    },
+    async getPitchFile(id, index) {
+      try {
+        const response = await fetch(
+          `/api/admin/registrations/${encodeURIComponent(id)}/files/${index}`,
+          { headers: { Authorization: `Bearer ${(await token()) ?? ''}` } },
+        );
+        if (!response.ok) return fail('not_found', 'The file could not be loaded.');
+        return ok(await response.blob());
+      } catch {
+        return fail('unavailable', 'The file could not be loaded. Try again.');
       }
     },
     subscribe: (listener) => store.subscribe(listener),

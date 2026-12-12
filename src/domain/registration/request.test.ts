@@ -53,7 +53,6 @@ describe('buildRegistrationRequest', () => {
     expect(request.payment.sender).toEqual({
       senderName: 'Demo Holder',
       transactionId: 'DEMO-TXN-1234',
-      paidAmount: '1000',
     });
   });
 

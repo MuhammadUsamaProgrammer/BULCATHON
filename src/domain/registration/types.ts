@@ -23,6 +23,11 @@ export interface FileMeta {
   name: string;
   size: number;
   type: string;
+  /**
+   * Live mode, Launchpad files only: the finished chunked upload holding the
+   * file. Sent with the request; the server stores its own metadata instead.
+   */
+  uploadId?: string;
 }
 
 export interface ParticipantDetails {
@@ -75,14 +80,19 @@ export interface PitchFiles {
 
 /**
  * Payment details (decision D10, 12 Dec 2026, replacing the F12 sender
- * account fields): sender name, transaction ID and amount paid. No bank
+ * account fields): sender name and transaction ID (the amount field was
+ * removed on 12 Dec 2026; the amount due is the server's quote). No bank
  * account number, passwords, PINs, OTPs or card numbers are collected.
  */
 export interface SenderAccountDetails {
   senderName: string;
   transactionId: string;
-  /** Whole PKR as typed; compared with the payable total during review. */
-  paidAmount: string;
+  /**
+   * Legacy only: records from before 13 Dec 2026 carry the amount the
+   * participant typed. New registrations store only the server-calculated
+   * amount due (`quote.total`); the amount received is verified by an admin.
+   */
+  paidAmount?: string;
 }
 
 export interface IndividualExtras {

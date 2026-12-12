@@ -71,6 +71,15 @@ largest possible request (4 MB file, team of 10, maximal text fields): it is
 under 4.25 MB, below Vercel's 4.5 MB limit. Anything larger is refused with
 a clear "4 MB or smaller" message.
 
+Launchpad Live files (pitch deck up to 10 MB, up to three 5 MB product
+visuals) are sent before the registration, in 3 MiB chunks to
+`/api/uploads`; the server forwards each chunk into a private Google Drive
+resumable upload in the submissions folder. Every request stays under the
+limit, and the Drive upload address and credentials never leave the server.
+The file type is checked from its first bytes. A registration claims its
+finished uploads inside the submission transaction; an upload can belong to
+one registration only.
+
 ## Admin-only production smoke test (registrations stay closed)
 
 With `liveEnabled` still `false`:
@@ -102,17 +111,24 @@ it as a **test** registration. Nobody else can submit.
    your session). An "Organizer test mode" notice appears.
 2. Register as a BULC student for an individual competition (e.g. Chess),
    with your own email and phone. Payment: sender name "TEST", transaction ID
-   `TEST-0001`, the amount shown, and any small JPEG or PNG. **Do not transfer
-   money.**
+   `TEST-0001` and any small JPEG or PNG (the amount due is calculated by the
+   website; there is no amount field). **Do not transfer money.**
 3. Note the registration ID on the confirmation screen.
 4. Admin dashboard: the registration is listed with a **Test** label. Open it
    → **View payment screenshot** → **Approve payment**. Status becomes
    Confirmed.
 5. Optional: submit a second test and **Reject** it with a reason.
-6. Dashboard → **Delete test registrations**. It removes the test records,
-   their screenshots in Drive, and their transaction-ID and retry records, so
-   `TEST-0001` can be used again. Real registrations are never touched.
-7. Firebase console: `config/registration.liveEnabled` is still `false`.
+6. Optional, discount code: Admin → **Discount codes** → create a synthetic
+   code (e.g. `TESTCODE`, fixed Rs 100, limit 1). Apply it on the fee summary
+   of a new test: subtotal, discount and total are shown. A second test with
+   the same code is refused (limit reached). Archive the code afterwards.
+7. Optional, Launchpad Live: register a BULC team with a small PDF as the
+   pitch deck. On the registration page in the admin, **Download** the deck.
+8. Dashboard → **Delete test registrations**. It removes the test records,
+   their screenshots and pitch files in Drive, their upload, transaction-ID
+   and retry records, so `TEST-0001` can be used again and discount-code uses
+   are released. Real registrations are never touched.
+9. Firebase console: `config/registration.liveEnabled` is still `false`.
 
 ## Emergency shutdown
 
@@ -135,14 +151,36 @@ Deletion is manual; nothing deletes data automatically.
 1. Keep only what an exception requires (open payment disputes, legal
    recordkeeping) and anonymized counts.
 2. Firestore: delete `registrations`, `transactions`, `idempotency`, `locks`,
-   `rateLimits` and `health`.
+   `rateLimits`, `uploads`, `coupons` and `health`.
 3. Google Drive: delete the two private BULCATHON folders, then empty the trash.
 4. Record the date and who did it.
 
+## Discount codes
+
+Codes live in Firestore (`coupons/{CODE}`) and are managed only in Admin →
+Discount codes: create, edit, enable or disable, archive. Percentage (at most
+99 %) or fixed; event-wide or limited to competitions, tiers and fee parts;
+optional start, expiry and usage limit. The server prices every submission
+again and ignores any discount the browser calculates. A code that would make
+a paid registration free is refused (D14). Uses are counted from
+registrations: pending and confirmed hold a use; rejected and deleted test
+registrations release it. Submissions using the same code run one after the
+other inside a Firestore transaction, so a limit cannot be exceeded. No codes
+exist until an organizer creates them; the demo's synthetic codes are not
+used.
+
+## Pending Launchpad uploads
+
+A file uploaded by someone who then never submits stays in the private
+submissions folder as `pending-<id>`, with an `uploads` record without a
+`registrationId`. Delete such files and records by hand if needed; they are
+never linked to a registration.
+
 ## Not in this release (owner decisions, 12 Dec 2026)
 
-- Discount codes: disabled; the server refuses any code.
-- Launchpad Live: closed until pitch deck uploads work; requirement unchanged.
+- Launchpad Live teams from other universities (PKR 2,500 with an included
+  DJ Night ticket) fall under V5 below and are refused until the owner
+  decides their DJ Night coverage; BULC teams can register.
 - Free sessions: unavailable until official session details are provided.
 - Options with unresolved mixed-team pricing or DJ Night coverage (V5), such
   as squads from other universities with an included DJ Night ticket: refused

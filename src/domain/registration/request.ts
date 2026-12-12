@@ -50,7 +50,7 @@ export function emptyParticipant(): ParticipantDetails {
 }
 
 export function emptySender(): SenderAccountDetails {
-  return { senderName: '', transactionId: '', paidAmount: '' };
+  return { senderName: '', transactionId: '' };
 }
 
 export function emptyMember(affiliation: Affiliation = 'bulc'): TeamMemberInput {
@@ -187,7 +187,6 @@ export function buildRegistrationRequest(
       sender: {
         senderName: trim(draft.sender.senderName),
         transactionId: trim(draft.sender.transactionId),
-        paidAmount: trim(draft.sender.paidAmount).replace(/,/g, ''),
       },
       screenshot: files.screenshot,
     },

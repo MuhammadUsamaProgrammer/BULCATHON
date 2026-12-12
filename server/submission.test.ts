@@ -3,8 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { sniffImageType } from './files';
 import { HttpError } from './http';
 import { liveContent } from './store';
-import { evaluateSubmission, identityKeys, newRegistrationId, transactionKey } from './submission';
-import { ctfRequest, PNG_BYTES } from './testRequests';
+import {
+  buildRecord,
+  evaluateSubmission,
+  identityKeys,
+  newRegistrationId,
+  transactionKey,
+} from './submission';
+import { ctfRequest, launchpadRequest, PNG_BYTES } from './testRequests';
 
 const content = liveContent({ liveEnabled: true, settings: null });
 const base = {
@@ -70,9 +76,19 @@ describe('live submission checks', () => {
     ).toBe('closed');
   });
 
-  it('keeps Launchpad Live closed until pitch deck uploads exist', () => {
-    const request = { ...ctfRequest(content), competitionId: 'launchpad-live' as const };
-    expect(errorOf(() => evaluateSubmission(request, base))?.code).toBe('closed');
+  it('accepts Launchpad Live with a pitch deck and requires the deck', () => {
+    const request = launchpadRequest(content);
+    expect(evaluateSubmission(request, base).total).toBe(1000);
+    expect(
+      errorOf(() => evaluateSubmission({ ...request, pitch: null }, base))?.fieldErrors,
+    ).toMatchObject({ 'pitch.deck': 'Pitch deck is required.' });
+    const quote = evaluateSubmission(request, base);
+    expect(buildRecord('BULC-AAAAAAAA', request, quote, 'x').pitch).toEqual(request.pitch);
+  });
+
+  it('refuses outsider Launchpad teams while their DJ Night coverage is unresolved (V5)', () => {
+    const request = { ...launchpadRequest(content), affiliation: 'outsider' as const };
+    expect(errorOf(() => evaluateSubmission(request, base))?.code).toBe('policy_unresolved');
   });
 
   it('refuses options whose DJ Night coverage is unresolved (V5)', async () => {

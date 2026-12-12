@@ -108,7 +108,7 @@ describe('registration wizard', { timeout: 20_000 }, () => {
     expect(ticket?.participant).toMatchObject({ department: '', semester: '' });
     expect(ticket?.participant.cnic).toMatch(/^00000\d{8}$/);
     expect(ticket?.payment).toMatchObject({
-      sender: { senderName: expect.any(String) as string, paidAmount: '1000' },
+      sender: { senderName: expect.any(String) as string },
       transactionId: null,
     });
   });

@@ -8,7 +8,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import type { Firestore } from 'firebase-admin/firestore';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { liveContent } from './store';
-import { ctfRequest, PNG_BYTES } from './testRequests';
+import { ctfRequest, launchpadRequest, PNG_BYTES, pdfBytes } from './testRequests';
 
 const EMULATOR = process.env.FIRESTORE_EMULATOR_HOST;
 const AUTH_EMULATOR = process.env.FIREBASE_AUTH_EMULATOR_HOST;
@@ -17,6 +17,8 @@ const content = liveContent({ liveEnabled: true, settings: null });
 
 const drive = {
   files: new Map<string, Uint8Array<ArrayBuffer>>(),
+  /** Resumable upload sessions: declared size and the bytes received so far. */
+  sessions: new Map<string, { size: number; received: Uint8Array<ArrayBuffer>[] }>(),
   uploads: 0,
   deletes: 0,
   failUpload: false,
@@ -35,6 +37,30 @@ function fakeDrive(realFetch: typeof fetch): typeof fetch {
       });
     if (url.startsWith('https://oauth2.googleapis.com/token')) {
       return reply({ access_token: 'fake-access-token', expires_in: 3600 });
+    }
+    const session = /upload_id=([\w-]+)/.exec(url)?.[1];
+    if (session) {
+      const state = drive.sessions.get(session);
+      if (!state || init?.method !== 'PUT') return reply({}, 404);
+      state.received.push(new Uint8Array(init.body as Uint8Array));
+      const total = state.received.reduce((sum, chunk) => sum + chunk.length, 0);
+      if (total < state.size) return new Response(null, { status: 308 });
+      drive.uploads += 1;
+      const id = `file-${drive.uploads}`;
+      drive.files.set(id, new Uint8Array(await new Blob(state.received).arrayBuffer()));
+      drive.sessions.delete(session);
+      return reply({ id });
+    }
+    if (url.includes('uploadType=resumable')) {
+      const id = `session-${drive.sessions.size + 1}-${Math.random().toString(36).slice(2)}`;
+      const size = Number(new Headers(init?.headers).get('x-upload-content-length'));
+      drive.sessions.set(id, { size, received: [] });
+      return new Response(null, {
+        status: 200,
+        headers: {
+          Location: `https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&upload_id=${id}`,
+        },
+      });
     }
     if (url.includes('/upload/drive/v3/files')) {
       if (drive.failUpload) return reply({}, 500);
@@ -118,6 +144,7 @@ describe.skipIf(!EMULATOR || !AUTH_EMULATOR)('live API (emulators)', () => {
       { method: 'DELETE' },
     );
     drive.files.clear();
+    drive.sessions.clear();
     drive.uploads = 0;
     drive.deletes = 0;
     drive.failUpload = false;
@@ -412,6 +439,271 @@ describe.skipIf(!EMULATOR || !AUTH_EMULATOR)('live API (emulators)', () => {
     const saved = (await db.doc('config/registration').get()).data();
     expect(saved?.liveEnabled).toBe(false);
     expect(saved?.settings.competitions.ctf.deadline).toBe('2026-12-15T23:59:00+05:00');
+  });
+
+  const send = (method: string, path: string, body?: unknown, token?: string) =>
+    handle(
+      new Request(`https://bulcathon.test${path}`, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          'x-real-ip': ip(),
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      }),
+    );
+
+  const coupon = (code: string, overrides: Record<string, unknown> = {}) => ({
+    input: {
+      code,
+      type: 'fixed',
+      value: 100,
+      formats: 'all',
+      tiers: ['bulc', 'outsider'],
+      components: 'both',
+      startsAt: null,
+      endsAt: null,
+      maxRedemptions: 1,
+      enabled: true,
+      note: 'Synthetic test code',
+      ...overrides,
+    },
+    existingCode: null,
+  });
+
+  /** A CTF request using `code`, acknowledging the server's discounted total. */
+  async function couponRequest(code: string, i: number) {
+    const body = ctfRequest(content, {
+      email: `coupon${i}@example.com`,
+      phone: `0300 61000${i}0`,
+      transactionId: `COUPON-TXN-${i}-${Math.random().toString(36).slice(2, 8)}`,
+    });
+    const preview = await send('POST', '/api/coupons/preview', {
+      mode: 'competition',
+      affiliation: 'bulc',
+      competitionId: 'ctf',
+      socialAddOn: false,
+      couponCode: code,
+    });
+    const previewBody = (await preview.json()) as {
+      data?: { total: number; configVersion: number };
+      error?: unknown;
+    };
+    if (!previewBody.data) throw new Error(JSON.stringify(previewBody.error));
+    const quote = previewBody.data;
+    return {
+      ...body,
+      couponCode: code,
+      acknowledgedQuote: { total: quote.total, configVersion: quote.configVersion },
+    };
+  }
+
+  it('manages discount codes in Firestore and redeems them atomically', async () => {
+    expect((await send('POST', '/api/admin/coupons', coupon('SAVE100'))).status).toBe(401);
+    expect((await send('POST', '/api/admin/coupons', coupon('SAVE100'), otherToken)).status).toBe(
+      401,
+    );
+    // No 100% codes.
+    expect(
+      (
+        await send(
+          'POST',
+          '/api/admin/coupons',
+          coupon('ALLFREE', { type: 'percentage', value: 100 }),
+          adminToken,
+        )
+      ).status,
+    ).not.toBe(200);
+    expect((await db.doc('coupons/ALLFREE').get()).exists).toBe(false);
+
+    expect((await send('POST', '/api/admin/coupons', coupon('SAVE100'), adminToken)).status).toBe(
+      200,
+    );
+    expect((await db.doc('coupons/SAVE100').get()).get('value')).toBe(100);
+
+    const base = ctfRequest(content).acknowledgedQuote.total;
+    const preview = await send('POST', '/api/coupons/preview', {
+      mode: 'competition',
+      affiliation: 'bulc',
+      competitionId: 'ctf',
+      socialAddOn: false,
+      couponCode: 'save100',
+    });
+    expect(((await preview.json()) as { data: { total: number } }).data.total).toBe(base - 100);
+
+    // A fixed code worth more than the fee would make it free: refused.
+    await send('POST', '/api/admin/coupons', coupon('HUGE', { value: 100000 }), adminToken);
+    const huge = await send('POST', '/api/coupons/preview', {
+      mode: 'competition',
+      affiliation: 'bulc',
+      competitionId: 'ctf',
+      socialAddOn: false,
+      couponCode: 'HUGE',
+    });
+    expect(huge.status).toBe(422);
+
+    // A discount the browser computes on its own is never accepted.
+    const forged = ctfRequest(content, { transactionId: 'FORGED-TXN-1' });
+    forged.acknowledgedQuote = { ...forged.acknowledgedQuote, total: base - 100 };
+    expect((await submit(forged)).status).toBe(409);
+
+    // Four people race for a single-use code: exactly one gets it.
+    const bodies = await Promise.all([0, 1, 2, 3].map((i) => couponRequest('SAVE100', i)));
+    const results = await Promise.all(bodies.map((body) => submit(body)));
+    expect(results.filter((r) => r.status === 201)).toHaveLength(1);
+    expect(results.filter((r) => r.status === 422)).toHaveLength(3);
+    const used = await db
+      .collection('registrations')
+      .where('quote.discount.code', '==', 'SAVE100')
+      .get();
+    expect(used.size).toBe(1);
+    expect(used.docs[0]?.get('quote.total')).toBe(base - 100);
+
+    // Rejecting that registration releases the use.
+    const reject = await send(
+      'POST',
+      `/api/admin/registrations/${used.docs[0]?.id}/verify`,
+      { decision: 'reject', reason: 'Synthetic test rejection.' },
+      adminToken,
+    );
+    expect(reject.status).toBe(200);
+    expect((await submit(await couponRequest('SAVE100', 5))).status).toBe(201);
+
+    // A disabled code is refused at submission.
+    expect(
+      (await send('POST', '/api/admin/coupons/HUGE/enabled', { enabled: false }, adminToken))
+        .status,
+    ).toBe(200);
+    expect((await db.doc('coupons/HUGE').get()).get('enabled')).toBe(false);
+    const list = await adminGet('/api/admin/coupons');
+    expect(((await list.json()) as { data: unknown[] }).data).toHaveLength(2);
+  });
+
+  it('releases a code’s use when organizer test registrations are deleted', async () => {
+    await send('POST', '/api/admin/coupons', coupon('ONCE'), adminToken);
+    await db.doc('config/registration').set({ liveEnabled: false });
+    const second = await couponRequest('ONCE', 2);
+    expect((await submit(await couponRequest('ONCE', 1), { token: adminToken })).status).toBe(201);
+    expect((await submit(second, { token: adminToken })).status).toBe(422);
+    await send('DELETE', '/api/admin/test-registrations', undefined, adminToken);
+    expect((await submit(await couponRequest('ONCE', 3), { token: adminToken })).status).toBe(201);
+  });
+
+  /** Uploads `bytes` in chunks the way the browser does; returns the upload ID. */
+  async function uploadPitch(
+    name: string,
+    bytes: Uint8Array<ArrayBuffer>,
+    options: { token?: string; kind?: string } = {},
+  ): Promise<string> {
+    const started = await send(
+      'POST',
+      '/api/uploads',
+      { kind: options.kind ?? 'pitchDeck', name, size: bytes.length },
+      options.token,
+    );
+    expect(started.status).toBe(201);
+    const { uploadId, chunkBytes } = (
+      (await started.json()) as { data: { uploadId: string; chunkBytes: number } }
+    ).data;
+    for (let offset = 0; offset < bytes.length; offset += chunkBytes) {
+      const response = await handle(
+        new Request(`https://bulcathon.test/api/uploads/${uploadId}?offset=${offset}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/octet-stream' },
+          body: bytes.slice(offset, offset + chunkBytes),
+        }),
+      );
+      expect(response.status).toBe(200);
+    }
+    return uploadId;
+  }
+
+  it('takes a Launchpad Live pitch deck in chunks into private Drive', async () => {
+    const MB = 1024 * 1024;
+    // Validated before anything reaches Drive.
+    expect(
+      (await send('POST', '/api/uploads', { kind: 'pitchDeck', name: 'deck.exe', size: 10 }))
+        .status,
+    ).toBe(422);
+    expect(
+      (await send('POST', '/api/uploads', { kind: 'pitchDeck', name: 'deck.pdf', size: 11 * MB }))
+        .status,
+    ).toBe(422);
+    // Contents must match the type.
+    const fake = await send('POST', '/api/uploads', {
+      kind: 'pitchDeck',
+      name: 'deck.pdf',
+      size: 1000,
+    });
+    const fakeId = ((await fake.json()) as { data: { uploadId: string } }).data.uploadId;
+    const wrong = await handle(
+      new Request(`https://bulcathon.test/api/uploads/${fakeId}?offset=0`, {
+        method: 'PUT',
+        body: new Uint8Array(1000).fill(7),
+      }),
+    );
+    expect(wrong.status).toBe(422);
+
+    const deck = pdfBytes(7 * MB);
+    const uploadId = await uploadPitch('Synthetic Deck.pdf', deck);
+    const body = launchpadRequest(content);
+    body.pitch = {
+      deck: { name: 'deck.pdf', size: 2048, type: 'application/pdf', uploadId },
+      visuals: [],
+    };
+    const response = await submit(body);
+    expect(response.status).toBe(201);
+    const id = ((await response.json()) as { data: { registrationId: string } }).data
+      .registrationId;
+    const stored = (await db.doc(`registrations/${id}`).get()).data();
+    // The server's own record of the file wins over the browser's claim.
+    expect(stored?.pitch.deck).toEqual({
+      name: 'Synthetic Deck.pdf',
+      size: 7 * MB,
+      type: 'application/pdf',
+    });
+    expect(stored?.pitchFileIds).toHaveLength(1);
+    expect(drive.files.get(stored?.pitchFileIds[0])?.length).toBe(7 * MB);
+
+    // An upload belongs to one registration only.
+    const reuse = launchpadRequest(content, {
+      email: 'other.founder@example.com',
+      phone: '0300 5550000',
+      transactionId: 'LP-TXN-2',
+    });
+    reuse.pitch = {
+      deck: { name: 'deck.pdf', size: 2048, type: 'application/pdf', uploadId },
+      visuals: [],
+    };
+    expect((await submit(reuse)).status).toBe(422);
+
+    // Admin-only download; server-only file IDs never reach the app.
+    expect((await adminGet(`/api/admin/registrations/${id}/files/0`, otherToken)).status).toBe(401);
+    const download = await adminGet(`/api/admin/registrations/${id}/files/0`);
+    expect(download.status).toBe(200);
+    expect(download.headers.get('content-disposition')).toMatch(/^attachment/);
+    const listed = await adminGet('/api/admin/registrations');
+    expect(JSON.stringify(await listed.json())).not.toContain('pitchFileIds');
+  });
+
+  it('accepts pitch uploads while closed only from the organizer, and cleans them up', async () => {
+    await db.doc('config/registration').set({ liveEnabled: false });
+    expect(
+      (await send('POST', '/api/uploads', { kind: 'pitchDeck', name: 'deck.pdf', size: 100 }))
+        .status,
+    ).toBe(409);
+    const uploadId = await uploadPitch('deck.pdf', pdfBytes(5000), { token: adminToken });
+    const body = launchpadRequest(content);
+    body.pitch = {
+      deck: { name: 'deck.pdf', size: 2048, type: 'application/pdf', uploadId },
+      visuals: [],
+    };
+    expect((await submit(body, { token: adminToken })).status).toBe(201);
+    expect(drive.files.size).toBe(2);
+    await send('DELETE', '/api/admin/test-registrations', undefined, adminToken);
+    expect(drive.files.size).toBe(0);
+    expect((await db.collection('uploads').get()).size).toBe(0);
   });
 
   it('refuses cross-origin writes', async () => {

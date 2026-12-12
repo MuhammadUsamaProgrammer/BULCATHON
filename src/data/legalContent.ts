@@ -23,7 +23,7 @@ export const CONFIRMED_POLICY_DECISIONS = {
   D07: 'Pitch decks and payment screenshots in separate private Google Drive folders.',
   D08: 'Participant communications are manual (email or WhatsApp); no automated messaging.',
   D09: 'Existing organizer Google account, drive.file scope, no participant Google sign-in.',
-  D10: 'Payment details: sender name, transaction ID, paid amount, screenshot.',
+  D10: 'Payment details: sender name, transaction ID and screenshot (amount-paid field removed by the owner on 13 Dec 2026; the amount due is calculated by the website).',
   D11: 'Participant cancellations are non-refundable; full refund if the organizers cancel the competition; subject to law.',
   D12: 'Manual verification; incorrect, duplicate or late payments reviewed; screenshots never confirm automatically.',
   D13: 'Per-competition deadlines in Pakistan Standard Time, managed in the admin and enforced on the server.',
@@ -121,7 +121,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         { kind: 'subheading', text: 'Payment information' },
         {
           kind: 'paragraph',
-          text: 'The sender’s name, the transaction ID, the amount paid and a screenshot of the payment. We do not ask for your bank account number, card numbers, PINs, passwords or one-time codes.',
+          text: 'The sender’s name, the transaction ID and a screenshot of the payment. The amount due is calculated by the website. We do not ask for your bank account number, card numbers, PINs, passwords or one-time codes.',
         },
         { kind: 'subheading', text: 'Registration records' },
         {
@@ -258,7 +258,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         {
           kind: 'list',
           items: [
-            'Only authorized administrators can see CNIC numbers, payment screenshots and payment details (sender name, transaction ID and amount paid). The server checks the administrator’s sign-in on every request; hiding information in the interface is not relied on.',
+            'Only authorized administrators can see CNIC numbers, payment screenshots and payment details (sender name and transaction ID). The server checks the administrator’s sign-in on every request; hiding information in the interface is not relied on.',
             'CNIC numbers are shown to administrators with most digits hidden.',
             'Payment screenshots are kept in a private Google Drive folder and are never shown on public pages.',
             'Exported registration lists never include CNIC numbers or payment screenshots.',
@@ -452,7 +452,7 @@ export const TERMS_AND_CONDITIONS: LegalDocument = {
           items: [
             'Fees are listed on [Fees & Prizes](/fees-prizes). Fees for participants from other universities include the DJ Night ticket.',
             'Pay the exact amount payable by bank transfer to the official account shown on the payment step of the registration form.',
-            'Then give the sender’s name, the transaction ID, the amount paid and a screenshot of the payment.',
+            'Then give the sender’s name, the transaction ID and a screenshot of the payment. The amount due is calculated by the website; an administrator checks the amount received.',
             'A transaction ID can be used for only one registration.',
             'Uploading a screenshot does not confirm your registration. Every paid registration stays Pending verification until an authorized administrator has checked the payment.',
             'Incorrect, incomplete, duplicate or late payments are reviewed manually, and the organizers may contact you to resolve them.',

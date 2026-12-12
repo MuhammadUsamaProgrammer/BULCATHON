@@ -351,6 +351,8 @@ export function RegistrationWizard({
     setSubmitError(null);
     const result = await services.registration.submitRegistration(request, attempt.current.key, {
       screenshot,
+      pitchDeck,
+      productVisuals,
     });
     setBusy('idle');
 

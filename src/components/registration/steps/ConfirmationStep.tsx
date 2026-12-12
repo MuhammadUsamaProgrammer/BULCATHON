@@ -1,11 +1,11 @@
-import { CheckCircle2, Copy, Mail, Printer, RotateCcw } from 'lucide-react';
-import { useState } from 'react';
 import { Badge } from '@/components/ui/Badge';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Notice';
 import { formatPKR } from '@/domain/money';
 import { REGISTRATION_STATUS_LABELS } from '@/domain/registration/types';
 import type { SubmissionReceipt } from '@/services/contracts';
+import { CheckCircle2, Copy, Mail, Printer, RotateCcw } from 'lucide-react';
+import { useState } from 'react';
 
 export function ConfirmationStep({
   receipt,
@@ -110,7 +110,7 @@ export function ConfirmationStep({
           {receipt.emailDelivery === 'simulated'
             ? `In the live system a confirmation email would be sent to ${receipt.emailTo}. This demo does not send email.`
             : receipt.emailDelivery === 'manual'
-              ? `Keep your registration ID. The organizers will contact you at ${receipt.emailTo} or on WhatsApp once your payment has been verified.`
+              ? `Keep your registration ID. The organizers will contact you at email or on WhatsApp once your payment has been verified.`
               : `A confirmation email is on its way to ${receipt.emailTo}.`}
         </span>
       </Notice>

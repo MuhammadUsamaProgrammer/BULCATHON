@@ -1,6 +1,6 @@
 import type { RegistrationRecord, SenderAccountDetails } from './types';
 
-/** One-line description of a payment, e.g. "Ali Khan · Txn 123456 · Rs 800 paid". */
+/** One-line description of a payment, e.g. "Ali Khan · Txn 123456" (legacy records add the amount typed). */
 export function describeSender(sender: SenderAccountDetails): string {
   const paid = sender.paidAmount
     ? `Rs ${Number(sender.paidAmount).toLocaleString('en-PK')} paid`
@@ -8,9 +8,9 @@ export function describeSender(sender: SenderAccountDetails): string {
   return [sender.senderName, `Txn ${sender.transactionId}`, paid].filter(Boolean).join(' · ');
 }
 
-/** `true` when the amount the participant says they paid differs from the total due. */
+/** Legacy records only: `true` when the amount the participant typed differs from the total due. */
 export function paidAmountMismatch(sender: SenderAccountDetails, total: number): boolean {
-  return sender.paidAmount !== '' && Number(sender.paidAmount) !== total;
+  return Boolean(sender.paidAmount) && Number(sender.paidAmount) !== total;
 }
 
 /**

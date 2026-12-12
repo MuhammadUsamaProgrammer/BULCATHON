@@ -85,7 +85,7 @@ export type DraftAction =
   | { type: 'setSocialAddOn'; value: boolean }
   | { type: 'setSender'; field: keyof SenderAccountDetails; value: string }
   | { type: 'fillSample' }
-  | { type: 'fillSampleSender'; amount: number };
+  | { type: 'fillSampleSender' };
 
 export interface DraftUpdate {
   draft: RegistrationDraft;
@@ -341,7 +341,6 @@ export function updateDraft(
           sender: {
             senderName: draft.participant.fullName.trim() || 'Demo Sender',
             transactionId: `DEMO-${digits}`,
-            paidAmount: String(action.amount),
           },
         },
         notice: null,
