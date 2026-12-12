@@ -33,9 +33,7 @@ export const CONFIRMED_POLICY_DECISIONS = {
 } as const;
 
 /** Points still open on the legal pages. */
-export const LEGAL_OPEN_ITEMS: Record<LegalOpenItemId, string> = {
-  V5: 'Whether teammates in a team registration are also admitted to DJ Night.',
-};
+export const LEGAL_OPEN_ITEMS: Record<LegalOpenItemId, string> = {};
 
 const refundTerms =
   'Registrations cancelled by participants are non-refundable. If the organizers cancel a competition you registered for, you are entitled to a full refund of the applicable registration fee. These provisions are subject to applicable law.';
@@ -495,20 +493,14 @@ export const TERMS_AND_CONDITIONS: LegalDocument = {
         {
           kind: 'list',
           items: [
-            'Participants from other universities get a DJ Night ticket with any paid competition registration, at no extra charge, and every MUN delegate gets one.',
-            'BULC students in any competition other than MUN can add a DJ Night ticket for {{dj.bulcAddOn}}, or register without one.',
-            'In a team registration, the DJ Night ticket, included or added, is for the team leader who registers the team.',
-            'Nobody is charged for a second DJ Night ticket: someone who already holds one cannot buy another.',
+            'Participants from other universities get a DJ Night ticket with any paid competition registration, at no extra charge; in a team, every registered member gets one. Every MUN delegate gets one.',
+            'BULC students in any competition other than MUN can add a DJ Night ticket for {{dj.bulcAddOn}} per person, or register without one. In a team, the team leader chooses which members get a ticket.',
+            'Nobody is charged for a second DJ Night ticket: a ticket cannot be bought for someone who already holds one.',
             'A DJ Night ticket on its own costs {{dj.standalone.bulc}} for BULC students and {{dj.standalone.outsider}} for participants from other universities.',
             'Only verified registrations are eligible for DJ Night admission.',
             'DJ Night passes are non-transferable.',
             'Exact timings and admission instructions will be announced by the organizers.',
           ],
-        },
-        {
-          kind: 'pending',
-          item: 'V5',
-          text: 'Whether teammates in a team registration are also admitted to DJ Night.',
         },
       ],
     },

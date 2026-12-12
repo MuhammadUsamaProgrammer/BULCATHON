@@ -6,7 +6,7 @@ import { Card } from '@/components/ui/Card';
 import { Notice } from '@/components/ui/Notice';
 import { findCompetitionBySlug } from '@/domain/content';
 import { ZERO_PAYABLE_MESSAGE } from '@/domain/registration/coupons';
-import { quoteRegistration } from '@/domain/registration/fees';
+import { quoteRegistration, socialAddOnOffer } from '@/domain/registration/fees';
 import { buildRegistrationRequest, type RegistrationDraft } from '@/domain/registration/request';
 import type { FileMeta, Quote, QuoteInput } from '@/domain/registration/types';
 import { type FieldErrors, validatePayment } from '@/domain/registration/validation';
@@ -32,6 +32,7 @@ import {
   initialDraftFor,
   nextStep,
   previousStep,
+  selectedMemberTickets,
   STEPS,
   type StepId,
   updateDraft,
@@ -119,9 +120,10 @@ export function RegistrationWizard({
             affiliation: draft.affiliation,
             competitionId: draft.competitionId,
             socialAddOn: draft.socialAddOn,
+            memberSocialAddOns: selectedMemberTickets(draft),
           }
         : null,
-    [draft.mode, draft.affiliation, draft.competitionId, draft.socialAddOn],
+    [draft],
   );
   const quoteResult = useMemo(
     () => (quoteInput ? quoteRegistration(content, quoteInput) : null),
@@ -283,6 +285,16 @@ export function RegistrationWizard({
         participant: draft.participant,
         team: draft.mode === 'competition' ? draft.team : null,
         socialAddOn: draft.mode === 'competition' && draft.socialAddOn,
+        memberTicketBuyers:
+          draft.mode === 'competition' &&
+          draft.affiliation !== null &&
+          socialAddOnOffer(content, {
+            mode: 'competition',
+            affiliation: draft.affiliation,
+            competitionId: draft.competitionId,
+          }) === 'offer'
+            ? draft.team.members.map((member) => member.djNight === true)
+            : [],
       });
       setBusy('idle');
       if (result.ok && result.data.length > 0) {

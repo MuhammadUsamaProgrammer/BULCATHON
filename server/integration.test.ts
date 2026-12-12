@@ -106,7 +106,7 @@ describe.skipIf(!EMULATOR || !AUTH_EMULATOR)('live API (emulators)', () => {
     const config = readServerConfig();
     if (!config) throw new Error('test configuration missing');
     db = firestore(config);
-  });
+  }, 30_000);
 
   afterAll(() => {
     vi.unstubAllGlobals();
@@ -606,6 +606,101 @@ describe.skipIf(!EMULATOR || !AUTH_EMULATOR)('live API (emulators)', () => {
         });
       }
     }
+  });
+
+  it('prices and stores individual DJ Night tickets per team member, once per person', async () => {
+    const team = (
+      affiliation: 'bulc' | 'outsider',
+      n: number,
+      leader: boolean,
+      picks: unknown[],
+      total: number,
+    ) => {
+      const body = launchpadRequest(content, {
+        affiliation,
+        members: picks.length,
+        email: `dj-lead${n}@example.com`,
+        phone: `0300 66600${n}0`,
+        transactionId: `DJ-TXN-${n}`,
+      });
+      return {
+        ...body,
+        socialAddOn: leader,
+        team: body.team && {
+          ...body.team,
+          members: body.team.members.map((m, i) => ({
+            ...m,
+            email: `dj-mate${n}${i}@example.com`,
+            phone: `0311 66${n}${i}000`,
+            // Cast: a browser may send any JSON value here.
+            djNight: picks[i] as boolean,
+          })),
+        },
+        acknowledgedQuote: { ...body.acknowledgedQuote, total },
+      };
+    };
+    const stored = async (response: Response) => {
+      expect(response.status).toBe(201);
+      const id = ((await response.json()) as { data: { registrationId: string } }).data
+        .registrationId;
+      return (await db.doc(`registrations/${id}`).get()).data();
+    };
+
+    // Bahria team of 4, leader + one member selected: 1,000 + 2 × 500. A
+    // non-boolean value is not a selection.
+    const bahria = await stored(await submit(team('bulc', 1, true, [false, true, 'yes'], 2000)));
+    expect(bahria?.quote.total).toBe(2000);
+    expect(bahria?.socialEntitlement).toBe('addon');
+    expect(bahria?.team.members.map((m: { djNight: boolean }) => m.djNight)).toEqual([
+      false,
+      true,
+      false,
+    ]);
+
+    // A browser total that leaves out a selected member is refused.
+    const short = await submit(team('bulc', 2, false, [true, true, false], 500));
+    expect(((await short.json()) as { error: { code: string } }).error.code).toBe('quote_changed');
+
+    // External team of 4: 2,500, a pass for every member whatever was sent.
+    const external = await stored(
+      await submit(team('outsider', 3, false, [false, false, false], 2500)),
+    );
+    expect(external?.quote.total).toBe(2500);
+    expect(external?.team.members.map((m: { djNight: boolean }) => m.djNight)).toEqual([
+      true,
+      true,
+      true,
+    ]);
+
+    // Two simultaneous DJ Night-only purchases by the selected Bahria member:
+    // at most one succeeds, and here none, because they already hold a ticket.
+    const djOnly = (i: number) => {
+      const base = ctfRequest(content, {
+        email: 'dj-mate11@example.com',
+        phone: '0311 6611000',
+        transactionId: `DJ-ONLY-${i}`,
+      });
+      return {
+        ...base,
+        mode: 'social_only' as const,
+        competitionId: null,
+        participant: { ...base.participant, department: '', semester: '' },
+        acknowledgedQuote: { ...base.acknowledgedQuote, total: 500 },
+      };
+    };
+    const raced = await Promise.all([submit(djOnly(1)), submit(djOnly(2))]);
+    expect(raced.map((r) => r.status)).toEqual([409, 409]);
+    // An unselected teammate (member 3 of the Bahria team) may still buy one, once.
+    const free = (i: number) => ({
+      ...djOnly(i),
+      participant: {
+        ...djOnly(i).participant,
+        email: 'dj-mate12@example.com',
+        phone: '0311 6612000',
+      },
+    });
+    const once = await Promise.all([submit(free(3)), submit(free(4))]);
+    expect(once.map((r) => r.status).sort()).toEqual([201, 409]);
   });
 
   it('refuses cross-origin writes', async () => {

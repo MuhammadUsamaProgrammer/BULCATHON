@@ -97,15 +97,12 @@ export type FeeBasis =
 export type SocialTicketPolicy = 'included' | 'optional_addon';
 
 /**
- * Who the social policy covers.
+ * Who the social policy covers (owner rules, 12 Dec 2026).
  * - `registrant`: the single registrant (individual formats).
- * - `unresolved_team`: team entries; the ticket (included or added) is the
- *   registering team leader's, and whether it also admits teammates is not
- *   decided (V5). Former meaning: the brief does not say whether the ticket covers the
- *   captain or every member; no team social total may be presented until
- *   organizers approve a policy.
+ * - `every_member`: team entries, per person: an included ticket admits every
+ *   registered member; an optional ticket is bought per selected member.
  */
-export type SocialCoverage = 'registrant' | 'unresolved_team';
+export type SocialCoverage = 'registrant' | 'every_member';
 
 export interface AffiliationFee {
   amount: AmountPKR;

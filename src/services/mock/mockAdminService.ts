@@ -1,4 +1,9 @@
-import { exportFileName, exportRegistrationsCsv, matchesExportScope } from '@/domain/admin/export';
+import {
+  exportDjNightGuestsCsv,
+  exportFileName,
+  exportRegistrationsCsv,
+  matchesExportScope,
+} from '@/domain/admin/export';
 import { countByStatus, queryRegistrations } from '@/domain/admin/registrations';
 import {
   applySettingsUpdate,
@@ -184,6 +189,12 @@ export function createMockAdminService(store: DemoStore): AdminService {
           : scope === 'dj-night'
             ? 'dj-night-guests'
             : scope;
+      if (scope === 'dj-night') {
+        return ok({
+          fileName: exportFileName(fileScope, store.now()),
+          ...exportDjNightGuestsCsv(rows),
+        });
+      }
       return ok({
         fileName: exportFileName(fileScope, store.now()),
         csv: exportRegistrationsCsv(rows, competition),

@@ -151,7 +151,7 @@ student ID upload). Q11 and Q12 continue as V5.
 | V41 | Coupons are archived, never deleted. Archived codes cannot be applied, edited or re-enabled; their uses stay on the registrations. Disabling is reversible and asks for confirmation. | 2026-12-11 | Confirmed (spec §6) |
 | V42 | Each coupon keeps a change history (action, organizer, time). In the demo the organizer is "Demo organizer"; live mode records the authenticated organizer. | 2026-12-11 | Confirmed (spec §6) |
 | V43 | F06 applies to the public site. Seat caps and counts stay visible to organizers in the admin dashboard and settings, as the specification asks for capacity to be kept privately. | 2026-12-11 | Confirmed (spec F06) |
-| V44 | The DJ Night guest list export includes every registration whose fee includes or buys a DJ Night ticket, one row per registration with its status. Team-member coverage stays unresolved (V5). | 2026-12-11 | Proposed default |
+| V44 | The DJ Night guest list export lists each person with a DJ Night ticket on a confirmed (payment-verified) registration, once, including team members (superseded by the final DJ Night rules, 12 Dec). | 2026-12-12 | Confirmed (owner) |
 | V45 | U9 (owner request, 12 Dec): the Google Search Console file `public/google70049ef99562599d.html` is committed unchanged and kept after verification. Vite copies it to the site root; Vercel serves existing files before the SPA rewrite, so `vercel.json` needs no change. A `.gitattributes` rule (`-text`) keeps its bytes from being normalized. | 2026-12-12 | Confirmed (owner) |
 | V46 | The Privacy Policy (`/privacy`) and Terms & Conditions (`/terms`) are structured content (`src/data/legalContent.ts`). Anything undecided is a pending block tied to an open decision (L1–L16) and shown as "To be confirmed by the organizers". A document can only be marked approved with an effective date and no open decisions; a test enforces this. | 2026-12-12 | Confirmed (engineering) |
 | V47 | Each legal section is labelled "Applies now" (the preview: nothing stored, synthetic CNICs only, no Firebase or Drive) or "When registration opens" (the planned Firestore, Firebase Authentication, Google Drive and Vercel functions setup), so current and planned behaviour are never mixed. | 2026-12-12 | Confirmed (engineering) |
@@ -169,7 +169,7 @@ student ID upload). Q11 and Q12 continue as V5.
 | V2  | Payment receiving account details.                                                                                                                                                           | No payment instructions; real payment blocked.                                                       |
 | V3  | Sender account identifier scope: last 4 digits or full number/IBAN/wallet?                                                                                                                   | Proposed minimum: account holder name, bank/wallet provider, last 4 digits.                          |
 | V4  | Coupon types, scopes, limits; are 100 % / zero-payable registrations allowed; are DJ add-ons discountable; redemption policy (reserve on submit, consume on approval, release on rejection)? | Proposed defaults; no active codes; zero-payable checkout blocked.                                   |
-| V5  | Mixed BULC/outsider team fees; does the team DJ inclusion or add-on cover every member?                                                                                                      | Base team rates shown; ambiguous team totals flagged and blocked from live checkout.                 |
+| V5  | Resolved 12 Dec 2026: the team leader's tier prices the team; DJ Night tickets are per member (see the final DJ Night rules).                                                                | Resolved.                                                                                            |
 | V6  | Schedule and clash groups; does the CTF cap of 25 still apply (not in the 10 Dec brief)?                                                                                                     | All paid competitions in one conservative clash group; cap kept internally and never shown publicly. |
 | V7  | Per-member CNIC scope for outsider teams; privacy notice, access and retention.                                                                                                              | Proposed per-member CNIC for outsiders; synthetic values only in the demo.                           |
 | V8  | Pitch deck limits and optional visual formats.                                                                                                                                               | Proposed PDF/PPT/PPTX up to 10 MB; JPEG/PNG/WebP visuals; demo keeps file metadata only.             |
@@ -216,8 +216,8 @@ coverage (V5), on the server and in the form; refunds for competitions the
 organizers cancel are handled manually by the organizing committee (resolves
 L17, no timeline stated).
 
-Still open on the legal pages: **V5** (mixed-team fees and whether a team's
-included DJ Night ticket covers every member).
+V5 was resolved by the team rules and the final DJ Night rules below; no open
+item remains on the legal pages.
 
 **Final production fixes (owner, 12 Dec 2026):** discount codes are restored
 with Firestore storage (supersedes the launch decision to disable them and
@@ -247,8 +247,17 @@ for them. For BULC students MUN (PKR 1,000) is the only competition that
 includes it; every other competition, team ones included, offers an optional
 PKR 500 ticket; DJ Night only costs PKR 500. Eligibility and price are
 decided on the server, a second ticket is refused, and the guest list lists
-verified registrations only. In team registrations the ticket is the team
-leader's; teammate admission stays open (V5).
+verified registrations only.
+
+**Final DJ Night team rules (owner, 12 Dec 2026, supersedes the team parts of
+the above and V5):** DJ Night is an individual entitlement. External teams:
+every registered member, leader included, gets a complimentary pass with the
+team fee. BULC teams outside MUN: the leader selects, by name, who attends;
+each selected person adds PKR 500; nobody is selected by default and any
+combination is allowed. The server recomputes every ticket and charge, stores
+it per person, refuses a paid ticket for someone who already holds one, never
+blocks a competition entry because of an existing ticket, and admits only
+payment-verified registrations. The guest list has one row per person.
 
 The payment account (V2) was confirmed by the owner on 12 Dec 2026: bank
 transfer to Allied Bank (ABL), account title MUHAMMAD SHAH ZAMAN, PKR. It is

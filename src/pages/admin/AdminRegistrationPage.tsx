@@ -237,7 +237,10 @@ export function AdminRegistrationPage() {
               label="Registration"
               value={record.mode === 'social_only' ? 'DJ Night ticket only' : 'Competition entry'}
             />
-            <Field label="DJ Night ticket" value={DJ_TICKET_LABELS[record.socialEntitlement]} />
+            <Field
+              label={record.team ? 'DJ Night ticket (team leader)' : 'DJ Night ticket'}
+              value={DJ_TICKET_LABELS[record.socialEntitlement]}
+            />
             {p.university && <Field label="University" value={p.university} />}
             {p.department && <Field label="Department / program" value={p.department} />}
             {p.semester && <Field label="Semester" value={p.semester} />}
@@ -335,6 +338,7 @@ export function AdminRegistrationPage() {
                       AFFILIATION_LABELS[member.affiliation],
                       member.cnic && `CNIC ${maskCnic(member.cnic)}`,
                       member.inGameId && `ID: ${member.inGameId}`,
+                      member.djNight === true ? 'DJ Night ticket' : 'No DJ Night ticket',
                     ]
                       .filter(Boolean)
                       .join(' · ')}

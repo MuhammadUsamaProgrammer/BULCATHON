@@ -1,5 +1,6 @@
 import type { Affiliation, Competition, CompetitionId, EventContent } from '../types';
 import { normalizeCnic } from './cnic';
+import { applyDjNightRules } from './djTickets';
 import type {
   FileMeta,
   IndividualExtras,
@@ -176,6 +177,8 @@ export function buildRegistrationRequest(
         affiliation: draft.affiliation as Affiliation,
         inGameId: has('inGameId') ? trim(member.inGameId) : '',
         cnic: draft.affiliation === 'outsider' ? cnicValue(member.cnic) : '',
+        // The leader's per-person choice; applyDjNightRules decides the final value.
+        djNight: member.djNight === true,
       })),
       captainInGameId: has('inGameId') ? trim(draft.team.captainInGameId) : '',
       startupName: has('startupName') ? trim(draft.team.startupName) : '',
@@ -203,7 +206,11 @@ export function buildRegistrationRequest(
     affiliation: draft.affiliation,
     competitionId: competition?.id ?? null,
     participant,
-    team,
+    team: applyDjNightRules(
+      content,
+      { mode: draft.mode, affiliation: draft.affiliation, competitionId: competition?.id ?? null },
+      team,
+    ),
     pitch,
     extras,
     socialAddOn: !isSocial && draft.socialAddOn,

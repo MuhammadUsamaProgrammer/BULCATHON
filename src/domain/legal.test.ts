@@ -28,7 +28,8 @@ function doc(overrides: Partial<LegalDocument> = {}): LegalDocument {
         id: 'refunds',
         title: 'Refunds',
         scope: 'live',
-        blocks: [{ kind: 'pending', item: 'V5', text: 'Refund procedure.' }],
+        // No item is open at launch; the type is cast so the mechanism stays tested.
+        blocks: [{ kind: 'pending', item: 'V5' as never, text: 'Refund procedure.' }],
       },
     ],
     ...overrides,

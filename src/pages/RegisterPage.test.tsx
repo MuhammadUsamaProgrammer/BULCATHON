@@ -286,7 +286,7 @@ describe('registration wizard', { timeout: 20_000 }, () => {
     expect(screen.getByText('Rs 900')).toBeInTheDocument();
   });
 
-  it('builds a PUBG squad of exactly four and records it as one flat-fee entry', async () => {
+  it('builds a PUBG squad of four with two chosen DJ Night tickets: Rs 1,000 + Rs 1,000', async () => {
     const { user, services } = setup('/register?competition=pubg-mobile');
     await chooseEntry(user, /^BULC student/);
     await fillPersonal(user);
@@ -306,23 +306,31 @@ describe('registration wizard', { timeout: 20_000 }, () => {
     }
     await next(user);
     await heading('DJ Night ticket');
-    // BULC teams may add the leader's DJ Night ticket, or register without it.
-    expect(screen.getByRole('radio', { name: 'No, competition registration only' })).toBeChecked();
-    expect(
-      screen.getByRole('radio', { name: /Yes, add DJ Night ticket \(\+Rs 500\)/ }),
-    ).toBeInTheDocument();
+    // BULC teams choose, per person, who gets a DJ Night ticket. Nobody is selected by default.
+    const group = screen.getByRole('group', {
+      name: 'Select the team members who want to attend DJ Night.',
+    });
+    const boxes = within(group).getAllByRole('checkbox');
+    expect(boxes).toHaveLength(4);
+    for (const box of boxes) expect(box).not.toBeChecked();
+    expect(within(group).getByText('No DJ Night tickets selected.')).toBeInTheDocument();
+    await user.click(within(group).getByRole('checkbox', { name: /\(team leader\) — \+Rs 500/ }));
+    await user.click(within(group).getByRole('checkbox', { name: 'Player 3 — +Rs 500' }));
+    expect(within(group).getByText('2 DJ Night tickets: +Rs 1,000')).toBeInTheDocument();
     await next(user);
     await heading('Fee summary');
-    expect(
-      within(screen.getByRole('table', { name: 'Fee breakdown' })).getAllByText('Rs 1,000'),
-    ).toHaveLength(2);
+    const table = screen.getByRole('table', { name: 'Fee breakdown' });
+    expect(within(table).getByText('DJ Night tickets (2 × Rs 500)')).toBeInTheDocument();
+    expect(within(table).getByText('Rs 2,000')).toBeInTheDocument();
     await next(user, /Continue to payment/);
     await pay(user);
     await heading('You’re registered');
     const [entry] = services.store.getState().registrations;
     expect(entry?.team?.members).toHaveLength(3);
     expect(entry?.team?.teamName).toBe('');
-    expect(entry?.quote.total).toBe(1000);
+    expect(entry?.socialEntitlement).toBe('addon');
+    expect(entry?.team?.members.map((member) => member.djNight)).toEqual([false, true, false]);
+    expect(entry?.quote.total).toBe(2000);
   });
 
   it('registers a Launchpad Live team without a pitch deck and says it comes later', async () => {

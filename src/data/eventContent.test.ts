@@ -167,14 +167,14 @@ describe('canonical event content', () => {
       },
     );
 
-    it('PUBG Mobile: flat per squad, BULC 1,000, outsider 2,500, team coverage unresolved', () => {
+    it('PUBG Mobile: flat per squad, BULC 1,000, outsider 2,500, DJ Night per member', () => {
       const { fee, entry } = competition('pubg-mobile');
       expect(fee.basis).toBe('per_squad');
       expect(fee.bulc.amount).toBe(1000);
       expect(fee.outsider.amount).toBe(2500);
       expect(fee.outsider.social).toBe('included');
-      expect(fee.bulc.socialCoverage).toBe('unresolved_team');
-      expect(fee.outsider.socialCoverage).toBe('unresolved_team');
+      expect(fee.bulc.socialCoverage).toBe('every_member');
+      expect(fee.outsider.socialCoverage).toBe('every_member');
       expect(entry).toMatchObject({ kind: 'team', minMembers: 4, maxMembers: 4 });
     });
 
@@ -183,7 +183,7 @@ describe('canonical event content', () => {
       expect(fee.basis).toBe('per_team');
       expect(fee.bulc.amount).toBe(1000);
       expect(fee.outsider.amount).toBe(2500);
-      expect(fee.outsider.socialCoverage).toBe('unresolved_team');
+      expect(fee.outsider.socialCoverage).toBe('every_member');
       expect(entry).toMatchObject({ kind: 'team', minMembers: 1, maxMembers: 4 });
     });
 

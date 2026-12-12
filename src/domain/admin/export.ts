@@ -1,5 +1,6 @@
 import { AFFILIATION_LABELS } from '../feeDisplay';
 import type { RegistrationRecord, SocialEntitlement } from '../registration/types';
+import { djNightGuestList, djNightGuests } from '../registration/djTickets';
 import { paymentReference } from '../registration/sender';
 import { REGISTRATION_STATUS_LABELS } from '../registration/types';
 import type { Competition } from '../types';
@@ -26,7 +27,7 @@ export function matchesExportScope(record: RegistrationRecord, scope: ExportScop
 export const DJ_TICKET_LABELS: Record<SocialEntitlement, string> = {
   none: 'No',
   included: 'Included',
-  included_coverage_unresolved: 'Included (team leader; teammates TBC)',
+  included_coverage_unresolved: 'Included',
   addon: 'Add-on',
   standalone: 'Standalone ticket',
 };
@@ -139,7 +140,14 @@ export function exportColumns(competition: Competition | null): CsvColumn<Regist
   }
 
   columns.push(
-    { header: 'DJ Night ticket', value: (r) => DJ_TICKET_LABELS[r.socialEntitlement] },
+    { header: 'DJ Night ticket (registrant)', value: (r) => DJ_TICKET_LABELS[r.socialEntitlement] },
+    {
+      header: 'DJ Night attendees',
+      value: (r) =>
+        djNightGuests(r)
+          .map((guest) => guest.name)
+          .join('; '),
+    },
     {
       header: 'Subtotal (PKR)',
       value: (r) => r.quote.discount?.subtotal ?? r.quote.total,
@@ -158,6 +166,31 @@ export function exportRegistrationsCsv(
   competition: Competition | null,
 ): string {
   return toCsv(records, exportColumns(competition));
+}
+
+const DJ_KIND_LABELS = { included: 'Included', addon: 'Add-on', standalone: 'DJ Night only' };
+
+/**
+ * The DJ Night guest list: one row per admitted person, without duplicates,
+ * from confirmed (payment-verified) registrations only. No CNICs.
+ */
+export function exportDjNightGuestsCsv(records: RegistrationRecord[]): {
+  csv: string;
+  rowCount: number;
+} {
+  const guests = djNightGuestList(records);
+  return {
+    csv: toCsv(guests, [
+      { header: 'Name', value: (g) => g.name },
+      { header: 'Email', value: (g) => g.email },
+      { header: 'WhatsApp', value: (g) => g.phone },
+      { header: 'Role', value: (g) => (g.role === 'registrant' ? 'Registrant' : 'Team member') },
+      { header: 'Ticket', value: (g) => DJ_KIND_LABELS[g.ticket] },
+      { header: 'Registration ID', value: (g) => g.registrationId },
+      { header: 'Competition', value: (g) => g.competitionId ?? 'DJ Night only' },
+    ]),
+    rowCount: guests.length,
+  };
 }
 
 export function exportFileName(scope: string, now: Date): string {

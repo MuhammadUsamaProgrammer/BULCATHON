@@ -92,10 +92,10 @@ describe('live submission checks', () => {
     },
   );
 
-  it('keeps the included DJ Night coverage question open instead of refusing (V5)', () => {
+  it('includes DJ Night for every member of an outsider team, with no open question', () => {
     const quote = evaluateSubmission(launchpadRequest(content, { affiliation: 'outsider' }), base);
-    expect(quote.socialEntitlement).toBe('included_coverage_unresolved');
-    expect(quote.notices).toHaveLength(1);
+    expect(quote.socialEntitlement).toBe('included');
+    expect(quote.notices).toHaveLength(0);
   });
 
   it('prices a BULC team’s optional DJ Night ticket on the server and refuses it where included', async () => {

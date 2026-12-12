@@ -1,5 +1,6 @@
 import { quoteWithCoupon, ZERO_PAYABLE_MESSAGE } from '@/domain/registration/coupons';
 import { quoteRegistration } from '@/domain/registration/fees';
+import { memberTicketPurchases, quoteInputFor } from '@/domain/registration/djTickets';
 import { describeConflict, findRegistrationConflicts } from '@/domain/registration/conflicts';
 import { toIdentity } from '@/domain/registration/identity';
 import { validateRegistrationRequest } from '@/domain/registration/request';
@@ -84,6 +85,7 @@ export function createMockRegistrationService(
         mode: input.mode,
         competitionId: input.competitionId,
         buysSocialTicket: input.socialAddOn,
+        memberTicketBuyers: input.memberTicketBuyers,
         people,
       });
       return ok(conflicts.map((conflict) => describeConflict(conflict, competitionName)));
@@ -145,12 +147,7 @@ export function createMockRegistrationService(
         if (!status.open) return fail('closed', status.message);
       }
 
-      const quoted = quoteRegistration(content, {
-        mode: request.mode,
-        affiliation: request.affiliation,
-        competitionId: request.competitionId,
-        socialAddOn: request.socialAddOn,
-      });
+      const quoted = quoteRegistration(content, quoteInputFor(content, request));
       if (!quoted.ok) return fail('policy_unresolved', quoted.message);
       // Re-validate the code at submission with authoritative prices and usage.
       let quote = quoted.quote;
@@ -184,6 +181,7 @@ export function createMockRegistrationService(
         mode: request.mode,
         competitionId: request.competitionId,
         buysSocialTicket: request.socialAddOn,
+        memberTicketBuyers: memberTicketPurchases(content, request),
         people: submissionIdentities(request.participant, request.team),
       });
       if (conflicts.length) {

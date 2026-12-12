@@ -1,5 +1,6 @@
 import { describeConflict, findRegistrationConflicts } from '@/domain/registration/conflicts';
 import { quoteRegistration } from '@/domain/registration/fees';
+import { memberTicketPurchases, quoteInputFor } from '@/domain/registration/djTickets';
 import { validateRegistrationRequest } from '@/domain/registration/request';
 import type { Quote, RegistrationRecord, RegistrationRequest } from '@/domain/registration/types';
 import { normalizeTransactionId, submissionIdentities } from '@/domain/registration/validation';
@@ -54,13 +55,8 @@ export function evaluateSubmission(request: RegistrationRequest, state: Submissi
     throw httpError('closed', 'Registration has not opened yet.');
   }
 
-  // Priced first: options with unresolved pricing (team DJ add-ons) are refused.
-  const quoted = quoteRegistration(content, {
-    mode: request.mode,
-    affiliation: request.affiliation,
-    competitionId: request.competitionId,
-    socialAddOn: request.socialAddOn,
-  });
+  // Priced first, from the request's choices and the server's own rules.
+  const quoted = quoteRegistration(content, quoteInputFor(content, request));
   if (!quoted.ok) throw httpError('policy_unresolved', quoted.message);
   let quote = quoted.quote;
 
@@ -129,6 +125,7 @@ export function evaluateSubmission(request: RegistrationRequest, state: Submissi
     mode: request.mode,
     competitionId: request.competitionId,
     buysSocialTicket: request.socialAddOn,
+    memberTicketBuyers: memberTicketPurchases(content, request),
     people: submissionIdentities(request.participant, request.team),
   });
   if (conflicts.length) {

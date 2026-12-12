@@ -21,28 +21,42 @@ test.describe('registration scenarios', () => {
     await expect(page.getByText('DJ Night ticket only')).toBeVisible();
   });
 
-  test('Launchpad Live team of 1 (BULC) costs Rs 1,000, or Rs 1,500 with DJ Night', async ({
+  test('Launchpad Live BULC team of 2: Rs 1,000, plus Rs 500 per selected DJ Night ticket', async ({
     page,
   }) => {
     await page.goto('/register?competition=launchpad-live');
     await startRegistration(page, /^BULC student/);
     await expectStep(page, 'Competition');
     await expect(page.getByText('1 member', { exact: true })).toBeVisible();
-    await page.getByLabel('Team name').fill('Solo Founders');
+    await page.getByRole('button', { name: 'Add a team member' }).click();
+    await page.getByLabel('Member 2 name').fill('Sara Synthetic');
+    await page.getByLabel('Member 2 email').fill('member2.e2e@example.com');
+    await page.getByLabel('Member 2 WhatsApp number').fill('0300 5550022');
+    await page.getByLabel('Team name').fill('Duo Founders');
     await page.getByLabel('Short startup description').fill('A synthetic pitch.');
     // The pitch deck is submitted after registration.
     await expect(page.getByLabel('Pitch deck')).toHaveCount(0);
     await expect(page.getByText(/Pitch deck submission is mandatory/)).toBeVisible();
     await continueStep(page);
-    // Optional DJ Night ticket for BULC teams: "No" by default, +Rs 500 for "Yes".
-    await expect(
-      page.getByRole('radio', { name: 'No, competition registration only' }),
-    ).toBeChecked();
-    await page.getByRole('radio', { name: /Yes, add DJ Night ticket \(\+Rs 500\)/ }).check();
+    // BULC teams pick who attends DJ Night, by name; nobody is selected by default.
+    const group = page.getByRole('group', {
+      name: 'Select the team members who want to attend DJ Night.',
+    });
+    const leader = group.getByRole('checkbox', { name: /\(team leader\) — \+Rs 500/ });
+    const mate = group.getByRole('checkbox', { name: 'Sara Synthetic — +Rs 500' });
+    await expect(leader).not.toBeChecked();
+    await expect(mate).not.toBeChecked();
+    await leader.check();
+    await mate.check();
+    await expect(group.getByText('2 DJ Night tickets: +Rs 1,000')).toBeVisible();
+    await continueStep(page);
+    expect(await totalDue(page)).toBe('Rs 2,000');
+    await page.getByRole('button', { name: 'Edit dj night ticket' }).click();
+    await leader.uncheck();
     await continueStep(page);
     expect(await totalDue(page)).toBe('Rs 1,500');
     await page.getByRole('button', { name: 'Edit dj night ticket' }).click();
-    await page.getByRole('radio', { name: 'No, competition registration only' }).check();
+    await mate.uncheck();
     await continueStep(page);
     expect(await totalDue(page)).toBe('Rs 1,000');
     await payAndSubmit(page);
@@ -70,9 +84,12 @@ test.describe('registration scenarios', () => {
     await page.getByLabel('Short startup description').fill('A synthetic pitch.');
     await expect(page.getByLabel('Member 2 university')).toHaveCount(0);
     await continueStep(page);
+    // External teams: DJ Night is included for every member, at no extra charge.
+    await expect(page.getByText('DJ Night included for every team member')).toBeVisible();
+    await expect(page.getByText(/Member 2, Member 3, Member 4/)).toBeVisible();
+    await expect(page.getByRole('checkbox')).toHaveCount(0);
     await continueStep(page);
     expect(await totalDue(page)).toBe('Rs 2,500');
-    await expect(page.getByText('To be confirmed by the organizers')).toBeVisible();
     await payAndSubmit(page);
   });
 
@@ -90,6 +107,8 @@ test.describe('registration scenarios', () => {
     // In-game names are optional.
     await page.getByLabel('Member 2 in-game name / ID').fill('P2');
     await continueStep(page);
+    // No DJ Night tickets selected: the flat squad fee only.
+    await expect(page.getByText('No DJ Night tickets selected.')).toBeVisible();
     await continueStep(page);
     expect(await totalDue(page)).toBe('Rs 1,000');
     await payAndSubmit(page);

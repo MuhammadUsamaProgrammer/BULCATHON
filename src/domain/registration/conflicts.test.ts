@@ -101,6 +101,16 @@ describe('findRegistrationConflicts', () => {
     expect(findRegistrationConflicts(content, existing, candidate('cloud-quest'))).toMatchObject([
       { kind: 'duplicate_entry' },
     ]);
+    // A second competition is fine, but not a second paid DJ Night ticket.
+    const withTicket = [record({ competitionId: 'cloud-quest', socialEntitlement: 'addon' })];
+    expect(findRegistrationConflicts(content, withTicket, candidate('vibe-coding'))).toEqual([]);
+    expect(
+      findRegistrationConflicts(
+        content,
+        withTicket,
+        candidate('vibe-coding', undefined, 'competition', true),
+      ),
+    ).toMatchObject([{ kind: 'social_already_held' }]);
   });
 
   it('keeps social-only tickets out of competition clash groups', () => {
