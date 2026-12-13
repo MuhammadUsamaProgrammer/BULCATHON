@@ -25,6 +25,7 @@ const STATUS: Record<ServiceErrorCode, number> = {
   policy_unresolved: 422,
   coupon_invalid: 422,
   unauthorized: 401,
+  forbidden: 403,
   unknown: 500,
 };
 

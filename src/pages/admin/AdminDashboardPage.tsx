@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight, Download, Search } from 'lucide-react';
 import { useCallback, useId, useState } from 'react';
 import { Link } from 'react-router';
+import { DjNightGuestList } from '@/components/admin/DjNightGuestList';
 import { StatusBadge } from '@/components/admin/StatusBadge';
 import { SeatIndicator } from '@/components/event/SeatIndicator';
 import { PageMeta } from '@/components/layout/PageMeta';
@@ -21,9 +22,11 @@ import { AFFILIATION_LABELS } from '@/domain/feeDisplay';
 import { formatPKR } from '@/domain/money';
 import { REGISTRATION_STATUS_LABELS } from '@/domain/registration/types';
 import { useAdminQuery } from '@/hooks/useAdminQuery';
+import { useAdminSession } from '@/hooks/useAdminSession';
 import { useEventContent } from '@/hooks/useEventContent';
 import { useServices } from '@/hooks/useServices';
 import { downloadTextFile } from '@/lib/download';
+import { isReadOnly } from '@/services/contracts/auth';
 
 const selectClass =
   'min-h-11 w-full rounded-[var(--radius-control)] border border-line-strong bg-surface/80 px-3 text-sm text-fg';
@@ -34,6 +37,8 @@ function SummaryCards() {
   const load = useCallback(() => admin.getDashboardSummary(), [admin]);
   const summary = useAdminQuery(load);
   const [message, setMessage] = useState('');
+  // Viewers get no exports; the service refuses them as well.
+  const canExport = !isReadOnly(useAdminSession());
 
   if (summary.status === 'loading' && !summary.data)
     return <LoadingState label="Loading summary…" className="min-h-40" />;
@@ -109,24 +114,26 @@ function SummaryCards() {
         <Card className="overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-3 p-5">
             <h3 className="font-semibold text-fg">By competition</h3>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => void exportScope('dj-night', 'DJ Night guest')}
-                leadingIcon={<Download aria-hidden className="size-4" />}
-              >
-                DJ Night guest list, verified only (CSV)
-              </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => void exportScope('all', 'total')}
-                leadingIcon={<Download aria-hidden className="size-4" />}
-              >
-                Export all (CSV)
-              </Button>
-            </div>
+            {canExport && (
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => void exportScope('dj-night', 'DJ Night guest')}
+                  leadingIcon={<Download aria-hidden className="size-4" />}
+                >
+                  DJ Night guest list, verified only (CSV)
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => void exportScope('all', 'total')}
+                  leadingIcon={<Download aria-hidden className="size-4" />}
+                >
+                  Export all (CSV)
+                </Button>
+              </div>
+            )}
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[36rem] text-sm">
@@ -148,9 +155,11 @@ function SummaryCards() {
                   <th scope="col" className="px-3 py-2 text-right font-medium">
                     Total
                   </th>
-                  <th scope="col" className="px-4 py-2 text-right font-medium">
-                    <span className="sr-only">Export</span>
-                  </th>
+                  {canExport && (
+                    <th scope="col" className="px-4 py-2 text-right font-medium">
+                      <span className="sr-only">Export</span>
+                    </th>
+                  )}
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
@@ -167,17 +176,19 @@ function SummaryCards() {
                     <td className="px-3 py-2 text-right font-semibold tabular-nums">
                       {row.counts.total}
                     </td>
-                    <td className="px-4 py-1 text-right">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        aria-label={`Export ${row.label} registrations as CSV`}
-                        onClick={() => void exportScope(row.id, row.label)}
-                        leadingIcon={<Download aria-hidden className="size-4" />}
-                      >
-                        CSV
-                      </Button>
-                    </td>
+                    {canExport && (
+                      <td className="px-4 py-1 text-right">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          aria-label={`Export ${row.label} registrations as CSV`}
+                          onClick={() => void exportScope(row.id, row.label)}
+                          leadingIcon={<Download aria-hidden className="size-4" />}
+                        >
+                          CSV
+                        </Button>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -470,12 +481,19 @@ function ConnectionCheck() {
 export function AdminDashboardPage() {
   const { admin } = useServices();
   const live = Boolean(admin.checkHealth);
+  const readOnly = isReadOnly(useAdminSession());
   return (
     <div className="space-y-10">
       <PageMeta title="Admin dashboard" />
       <div className="space-y-3">
         <h1 className="text-3xl font-bold">Dashboard</h1>
-        {live ? (
+        {readOnly ? (
+          <Notice tone="info" title="Read-only access">
+            You can view registrations, statuses, team details and the DJ Night guest list. Contact
+            details, CNICs and payment details are masked, and payment screenshots, exports and all
+            changes are reserved for the super admin.
+          </Notice>
+        ) : live ? (
           <ConnectionCheck />
         ) : (
           <Notice tone="demo" title="Demo data only">
@@ -485,6 +503,7 @@ export function AdminDashboardPage() {
         )}
       </div>
       <SummaryCards />
+      <DjNightGuestList />
       <RegistrationList />
     </div>
   );

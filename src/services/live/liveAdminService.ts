@@ -2,7 +2,12 @@ import { eventContent } from '@/data/eventContent';
 import type { RegistrationSettingsUpdate } from '@/domain/admin/settings';
 import type { CouponSummary } from '@/domain/registration/coupons';
 import type { RegistrationRecord } from '@/domain/registration/types';
-import type { AdminService, HealthReport } from '../contracts/admin';
+import type {
+  AdminService,
+  DjNightGuestRow,
+  HealthReport,
+  ViewerAccount,
+} from '../contracts/admin';
 import { fail, ok, type Result } from '../contracts/result';
 import { createDemoStore } from '../mock/demoStore';
 import { createMockAdminService } from '../mock/mockAdminService';
@@ -79,7 +84,14 @@ export function createLiveAdminService(
       }
       return result;
     },
-    exportRegistrations: afterRefresh((scope) => local.exportRegistrations(scope), true),
+    // Read-only viewers may not export (their data is masked by the server anyway).
+    exportRegistrations: afterRefresh(
+      (scope) =>
+        auth.getSession()?.role === 'viewer'
+          ? Promise.resolve(fail('forbidden', 'Read-only access: exports are not available.'))
+          : local.exportRegistrations(scope),
+      true,
+    ),
     async getRegistrationSettings() {
       return apiRequest<RegistrationSettingsUpdate>('/api/admin/settings', {
         token: await token(),
@@ -121,6 +133,21 @@ export function createLiveAdminService(
         {},
         await token(),
       );
+    },
+    async getDjNightGuests() {
+      return apiRequest<DjNightGuestRow[]>('/api/admin/dj-night-guests', { token: await token() });
+    },
+    async listViewers() {
+      return apiRequest<ViewerAccount[]>('/api/admin/viewers', { token: await token() });
+    },
+    async grantViewer(email) {
+      return apiJson<ViewerAccount>('/api/admin/viewers', 'POST', { email }, await token());
+    },
+    async revokeViewer(uid) {
+      return apiRequest<{ uid: string }>(`/api/admin/viewers/${encodeURIComponent(uid)}`, {
+        method: 'DELETE',
+        token: await token(),
+      });
     },
     async checkHealth() {
       return apiRequest<HealthReport>('/api/admin/health', { token: await token() });

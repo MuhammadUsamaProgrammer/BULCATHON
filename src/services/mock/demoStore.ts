@@ -11,7 +11,7 @@ export interface MockHoldCounts {
 /** Demo organizer session. Phase 1 only; not real authentication. */
 export interface DemoAdminSession {
   displayName: string;
-  role: 'demo_organizer';
+  role: 'demo_organizer' | 'viewer';
   isDemo: true;
 }
 

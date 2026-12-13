@@ -147,6 +147,13 @@ function normalizeCnic(raw) {
 	if (DASHED.test(value)) return value.replace(/-/g, "");
 	return null;
 }
+/** Shows only the last four digits: `•••••-••••567-1`. */
+function maskCnic(raw) {
+	if (raw.includes("•")) return raw;
+	const digits = normalizeCnic(raw);
+	if (!digits) return "";
+	return `•••••-••••${digits.slice(9, 12)}-${digits.slice(12)}`;
+}
 function isSyntheticCnic(digits) {
 	return digits.startsWith(SYNTHETIC_CNIC_PREFIX);
 }
@@ -2585,6 +2592,11 @@ function createMockAdminService(store) {
 			}));
 			return ok(updated);
 		},
+		async getDjNightGuests() {
+			const denied = requireSession();
+			if (denied) return denied;
+			return ok(djNightGuestList(store.getState().registrations));
+		},
 		async exportRegistrations(scope) {
 			const denied = requireSession();
 			if (denied) return denied;
@@ -2732,6 +2744,7 @@ const STATUS = {
 	policy_unresolved: 422,
 	coupon_invalid: 422,
 	unauthorized: 401,
+	forbidden: 403,
 	unknown: 500
 };
 function errorResponse(error, headers = {}) {
@@ -3150,24 +3163,47 @@ function adminAuth(config) {
 }
 // server/admin.ts
 const MAX_REASON = 300;
+/** Custom-claim key holding a viewer's role. */
+const VIEWER_CLAIM = "bulcathonRole";
 /**
-* Verifies the Firebase ID token and that it belongs to ADMIN_UID. Revoked
-* tokens are refused. Hiding admin screens in the browser is never relied on.
+* Verifies the Firebase ID token (revoked tokens and disabled accounts are
+* refused) and resolves the role. A viewer's claim is read from the account
+* as it is now, not from the token, so removing the role or disabling the
+* account takes effect on the very next request. Hiding admin screens in
+* the browser is never relied on.
 */
-async function requireAdmin(request, config) {
+async function requireOrganizer(request, config) {
 	const header = request.headers.get("authorization") ?? "";
 	const token = /^Bearer (.+)$/.exec(header)?.[1];
 	if (!token) throw httpError("unauthorized", "Please sign in.");
 	try {
-		const decoded = await adminAuth(config).verifyIdToken(token, true);
-		if (decoded.uid !== config.adminUid) throw new Error("not admin");
-		return {
+		const auth = adminAuth(config);
+		const decoded = await auth.verifyIdToken(token, true);
+		const displayName = decoded.email ?? "Organizer";
+		if (decoded.uid === config.adminUid) return {
 			uid: decoded.uid,
-			displayName: decoded.email ?? "Organizer"
+			displayName,
+			role: "super_admin"
 		};
+		const user = await auth.getUser(decoded.uid);
+		if (!user.disabled && user.customClaims?.["bulcathonRole"] === "viewer") return {
+			uid: decoded.uid,
+			displayName,
+			role: "viewer"
+		};
+		throw new Error("no organizer role");
 	} catch {
 		throw httpError("unauthorized", "Your session is not authorized. Please sign in again.");
 	}
+}
+/** The super admin only; viewers get 403, everyone else 401. */
+async function requireAdmin(request, config) {
+	const identity = await requireOrganizer(request, config);
+	assertSuperAdmin(identity);
+	return identity;
+}
+function assertSuperAdmin(identity) {
+	if (identity.role !== "super_admin") throw httpError("forbidden", "Read-only access: this action needs the super admin.");
 }
 async function verifyPayment(db, id, body, admin, now) {
 	const decision = body.decision;
@@ -3437,6 +3473,157 @@ async function enforceRateLimit(db, config, request, bucket, now = Date.now()) {
 		return current + 1;
 	}) > max) throw httpError("unavailable", "Too many attempts from your network. Please wait and try again later.");
 }
+// server/viewerView.ts
+/**
+* What a read-only viewer receives. Records are rebuilt field by field (a
+* whitelist), so a field added later is withheld until it is listed here.
+* Contact details, ID numbers and payment details are masked on the server;
+* screenshots and ID files are never described.
+*/
+const HIDDEN = "•••";
+function maskEmail(email) {
+	const at = email.lastIndexOf("@");
+	if (at < 1) return email ? HIDDEN : "";
+	const local = email.slice(0, at);
+	return `${local.slice(0, local.length > 3 ? 2 : 1)}${HIDDEN}@${email.slice(at + 1)}`;
+}
+function maskPhone(phone) {
+	const digits = phone.replace(/\D/g, "");
+	if (!digits) return "";
+	return digits.length > 4 ? `${HIDDEN} ${HIDDEN}${digits.slice(-3)}` : HIDDEN;
+}
+/** Keeps only the last `keep` characters. */
+function maskTail(value, keep) {
+	const text = value.trim();
+	if (!text) return "";
+	return text.length > keep * 2 ? `${HIDDEN}${text.slice(-keep)}` : HIDDEN;
+}
+function maskName(name) {
+	const text = name.trim();
+	return text ? `${text.charAt(0)}${HIDDEN}` : "";
+}
+function viewerParticipant(p) {
+	return {
+		fullName: p.fullName,
+		email: maskEmail(p.email),
+		phone: maskPhone(p.phone),
+		university: p.university,
+		department: p.department,
+		semester: p.semester,
+		enrollmentNumber: maskTail(p.enrollmentNumber, 3),
+		cnic: p.cnic ? maskCnic(p.cnic) : ""
+	};
+}
+function viewerMember(m) {
+	return {
+		name: m.name,
+		email: maskEmail(m.email),
+		phone: maskPhone(m.phone),
+		university: m.university,
+		affiliation: m.affiliation,
+		inGameId: m.inGameId,
+		cnic: m.cnic ? maskCnic(m.cnic) : "",
+		...m.djNight === void 0 ? {} : { djNight: m.djNight }
+	};
+}
+function viewerRecord(record) {
+	const { sender, transactionId } = record.payment;
+	return {
+		id: record.id,
+		createdAt: record.createdAt,
+		mode: record.mode,
+		affiliation: record.affiliation,
+		competitionId: record.competitionId,
+		participant: viewerParticipant(record.participant),
+		studentIdFile: null,
+		team: record.team && {
+			teamName: record.team.teamName,
+			members: record.team.members.map(viewerMember),
+			captainInGameId: record.team.captainInGameId,
+			startupName: record.team.startupName,
+			startupDescription: record.team.startupDescription,
+			prototypeLink: record.team.prototypeLink
+		},
+		pitch: record.pitch,
+		extras: record.extras,
+		socialEntitlement: record.socialEntitlement,
+		quote: record.quote,
+		payment: {
+			sender: sender && {
+				senderName: maskName(sender.senderName),
+				transactionId: maskTail(sender.transactionId, 4)
+			},
+			transactionId: transactionId && maskTail(transactionId, 4),
+			screenshot: {
+				name: "Hidden",
+				size: 0,
+				type: "hidden"
+			}
+		},
+		status: record.status,
+		history: record.history,
+		isDemo: record.isDemo,
+		...record.isTest ? { isTest: true } : {}
+	};
+}
+/**
+* The DJ Night guest list, de-duplicated on the full records first so masked
+* values can never merge two people; masked afterwards for viewers.
+*/
+function guestList(records, masked) {
+	const list = djNightGuestList(records);
+	return masked ? list.map((guest) => ({
+		...guest,
+		email: maskEmail(guest.email),
+		phone: maskPhone(guest.phone)
+	})) : list;
+}
+// server/viewers.ts
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+function toAccount(user) {
+	return {
+		uid: user.uid,
+		email: user.email ?? null,
+		disabled: user.disabled,
+		lastSignIn: user.metadata.lastSignInTime ?? null
+	};
+}
+const isViewer = (user) => user.customClaims?.[VIEWER_CLAIM] === "viewer";
+async function listViewers(config) {
+	const auth = adminAuth(config);
+	const viewers = [];
+	let pageToken;
+	do {
+		const page = await auth.listUsers(1e3, pageToken);
+		viewers.push(...page.users.filter(isViewer).map(toAccount));
+		pageToken = page.pageToken;
+	} while (pageToken);
+	return viewers.sort((a, b) => (a.email ?? "").localeCompare(b.email ?? ""));
+}
+async function grantViewer(config, rawEmail) {
+	const email = typeof rawEmail === "string" ? rawEmail.trim().toLowerCase() : "";
+	if (!EMAIL.test(email) || email.length > 254) throw httpError("validation", "Enter the viewer’s email address.", { fieldErrors: { email: "Enter a valid email address." } });
+	const auth = adminAuth(config);
+	const user = await auth.getUserByEmail(email).catch(() => null);
+	if (!user) throw httpError("not_found", "No account uses this email. Create it first in Firebase console → Authentication → Users.");
+	if (user.uid === config.adminUid) throw httpError("validation", "This is the super admin account; it already has full access.");
+	await auth.setCustomUserClaims(user.uid, {
+		...user.customClaims,
+		[VIEWER_CLAIM]: "viewer"
+	});
+	return toAccount(await auth.getUser(user.uid));
+}
+/** Removes the role and signs the account out everywhere. */
+async function revokeViewer(config, uid) {
+	if (uid === config.adminUid) throw httpError("validation", "The super admin account cannot be changed here.");
+	const auth = adminAuth(config);
+	const user = await auth.getUser(uid).catch(() => null);
+	if (!user || !isViewer(user)) throw httpError("not_found", "Viewer not found.");
+	const claims = Object.fromEntries(Object.entries(user.customClaims ?? {}).filter(([key]) => key !== VIEWER_CLAIM));
+	await auth.setCustomUserClaims(uid, Object.keys(claims).length > 0 ? claims : null);
+	await auth.revokeRefreshTokens(uid);
+	return { uid };
+}
 // server/router.ts
 /** Largest accepted request; Vercel refuses bodies over 4.5 MB before this runs. */
 const MAX_BODY_BYTES = 4718592;
@@ -3676,10 +3863,26 @@ async function route(request, ctx) {
 	if (method === "POST" && path === "/api/registrations/check") return checkConflicts(request, ctx);
 	if (method === "POST" && path === "/api/coupons/preview") return previewCoupon(request, ctx);
 	if (path.startsWith("/api/admin/")) {
-		const admin = await requireAdmin(request, ctx.config);
-		if (method === "GET" && path === "/api/admin/session") return okResponse({ displayName: admin.displayName });
+		const admin = await requireOrganizer(request, ctx.config);
+		const viewer = admin.role === "viewer";
+		if (method === "GET" && path === "/api/admin/session") return okResponse({
+			displayName: admin.displayName,
+			role: admin.role
+		});
+		if (method === "GET" && path === "/api/admin/registrations") {
+			const records = await listRegistrations(ctx.db);
+			return okResponse(viewer ? records.map(viewerRecord) : records);
+		}
+		if (method === "GET" && path === "/api/admin/dj-night-guests") return okResponse(guestList(await listRegistrations(ctx.db), viewer));
+		assertSuperAdmin(admin);
 		if (method === "GET" && path === "/api/admin/health") return health(ctx);
-		if (method === "GET" && path === "/api/admin/registrations") return okResponse(await listRegistrations(ctx.db));
+		if (method === "GET" && path === "/api/admin/viewers") return okResponse(await listViewers(ctx.config));
+		if (method === "POST" && path === "/api/admin/viewers") {
+			const body = await request.json().catch(() => null);
+			return okResponse(await grantViewer(ctx.config, body?.email));
+		}
+		const viewerMatch = /^\/api\/admin\/viewers\/([A-Za-z0-9_-]{1,128})$/.exec(path);
+		if (viewerMatch?.[1] && method === "DELETE") return okResponse(await revokeViewer(ctx.config, viewerMatch[1]));
 		const match = /^\/api\/admin\/registrations\/(BULC-[A-Z2-9]{8})\/(verify|screenshot)$/.exec(path);
 		if (match?.[1] && match[2] === "verify" && method === "POST") {
 			const body = await request.json().catch(() => ({}));

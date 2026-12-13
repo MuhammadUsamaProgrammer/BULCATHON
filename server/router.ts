@@ -15,7 +15,14 @@ import { couponOperation, couponState } from './coupons';
 import type { CompetitionId } from '@/domain/types';
 import type { RegistrationSettingsUpdate } from '@/domain/admin/settings';
 import type { SubmissionReceipt } from '@/services/contracts/registration';
-import { readSettings, requireAdmin, updateSettings, verifyPayment } from './admin';
+import {
+  assertSuperAdmin,
+  readSettings,
+  requireAdmin,
+  requireOrganizer,
+  updateSettings,
+  verifyPayment,
+} from './admin';
 import { deleteDriveFile, downloadDriveFile, driveFolderId, uploadDriveFile } from './drive';
 import {
   isProductionDeployment,
@@ -38,6 +45,8 @@ import {
   saveSubmission,
   screenshotFileId,
 } from './store';
+import { guestList, viewerRecord } from './viewerView';
+import { grantViewer, listViewers, revokeViewer } from './viewers';
 
 /** Largest accepted request; Vercel refuses bodies over 4.5 MB before this runs. */
 const MAX_BODY_BYTES = 4.5 * 1024 * 1024;
@@ -404,13 +413,33 @@ async function route(request: Request, ctx: Context): Promise<Response> {
   if (method === 'POST' && path === '/api/coupons/preview') return previewCoupon(request, ctx);
 
   if (path.startsWith('/api/admin/')) {
-    const admin = await requireAdmin(request, ctx.config);
+    const admin = await requireOrganizer(request, ctx.config);
+    const viewer = admin.role === 'viewer';
+    // Read-only routes, open to viewers with masked data.
     if (method === 'GET' && path === '/api/admin/session') {
-      return okResponse({ displayName: admin.displayName });
+      return okResponse({ displayName: admin.displayName, role: admin.role });
     }
-    if (method === 'GET' && path === '/api/admin/health') return health(ctx);
     if (method === 'GET' && path === '/api/admin/registrations') {
-      return okResponse(await listRegistrations(ctx.db));
+      const records = await listRegistrations(ctx.db);
+      return okResponse(viewer ? records.map(viewerRecord) : records);
+    }
+    if (method === 'GET' && path === '/api/admin/dj-night-guests') {
+      return okResponse(guestList(await listRegistrations(ctx.db), viewer));
+    }
+    // Everything below changes data or exposes screenshots, coupons, settings,
+    // diagnostics or accounts: super admin only (403 for viewers).
+    assertSuperAdmin(admin);
+    if (method === 'GET' && path === '/api/admin/health') return health(ctx);
+    if (method === 'GET' && path === '/api/admin/viewers') {
+      return okResponse(await listViewers(ctx.config));
+    }
+    if (method === 'POST' && path === '/api/admin/viewers') {
+      const body = (await request.json().catch(() => null)) as { email?: unknown } | null;
+      return okResponse(await grantViewer(ctx.config, body?.email));
+    }
+    const viewerMatch = /^\/api\/admin\/viewers\/([A-Za-z0-9_-]{1,128})$/.exec(path);
+    if (viewerMatch?.[1] && method === 'DELETE') {
+      return okResponse(await revokeViewer(ctx.config, viewerMatch[1]));
     }
     const match = /^\/api\/admin\/registrations\/(BULC-[A-Z2-9]{8})\/(verify|screenshot)$/.exec(
       path,

@@ -768,4 +768,186 @@ describe.skipIf(!EMULATOR || !AUTH_EMULATOR)('live API (emulators)', () => {
     );
     expect(response.status).toBe(401);
   });
+
+  describe('read-only viewers', () => {
+    const json = async <T>(response: Response) => ((await response.json()) as { data: T }).data;
+
+    /** A new Firebase account, granted the viewer role by the super admin. */
+    async function viewer() {
+      const email = `viewer.${crypto.randomUUID().slice(0, 8)}@example.com`;
+      const account = await signUp(email);
+      const granted = await send('POST', '/api/admin/viewers', { email }, adminToken);
+      expect(granted.status).toBe(200);
+      return { token: account.idToken, uid: account.localId, email };
+    }
+
+    async function seed() {
+      const outsider = launchpadRequest(content, {
+        affiliation: 'outsider',
+        members: 1,
+        email: 'leader.outside@example.com',
+        phone: '0300 5556667',
+        transactionId: 'TXN-SECRET-7788',
+      });
+      const created = await submit(outsider);
+      expect(created.status).toBe(201);
+      return (await json<{ registrationId: string }>(created)).registrationId;
+    }
+
+    it('keeps the super admin’s full access and reports each role', async () => {
+      const { token } = await viewer();
+      expect(await json(await adminGet('/api/admin/session'))).toMatchObject({
+        role: 'super_admin',
+      });
+      expect(await json(await adminGet('/api/admin/session', token))).toMatchObject({
+        role: 'viewer',
+      });
+      const id = await seed();
+      const [record] = await json<{ participant: { cnic: string; email: string } }[]>(
+        await adminGet('/api/admin/registrations'),
+      );
+      expect(record?.participant.cnic).toBe('3520212345670');
+      expect(record?.participant.email).toBe('leader.outside@example.com');
+      expect((await adminGet(`/api/admin/registrations/${id}/screenshot`)).status).toBe(200);
+      expect((await adminGet('/api/admin/health')).status).toBe(200);
+      expect((await adminGet('/api/admin/viewers')).status).toBe(200);
+    });
+
+    it('lets a viewer read masked registrations and the guest list only', async () => {
+      const { token } = await viewer();
+      const id = await seed();
+      const list = await adminGet('/api/admin/registrations', token);
+      expect(list.status).toBe(200);
+      const text = JSON.stringify(await json(list));
+      expect(text).toContain(id);
+      for (const secret of [
+        '3520212345670',
+        '35202-1234567-0',
+        'leader.outside@example.com',
+        '5556667',
+        'TXN-SECRET-7788',
+        'proof.png',
+        'screenshotFileId',
+      ]) {
+        expect(text).not.toContain(secret);
+      }
+      expect((await adminGet('/api/admin/dj-night-guests', token)).status).toBe(200);
+    });
+
+    it('refuses every change, screenshot, coupon, setting, diagnostic and account call', async () => {
+      const { token } = await viewer();
+      const id = await seed();
+      const before = (await db.doc(`registrations/${id}`).get()).data();
+      const calls: [string, string, unknown?][] = [
+        ['POST', `/api/admin/registrations/${id}/verify`, { decision: 'approve' }],
+        ['POST', `/api/admin/registrations/${id}/verify`, { decision: 'reject', reason: 'x' }],
+        ['GET', `/api/admin/registrations/${id}/screenshot`],
+        ['GET', '/api/admin/coupons'],
+        ['POST', '/api/admin/coupons', coupon('VIEWER1')],
+        ['POST', '/api/admin/coupons/VIEWER1/enabled', { enabled: false }],
+        ['POST', '/api/admin/coupons/VIEWER1/archive', {}],
+        ['GET', '/api/admin/settings'],
+        ['PUT', '/api/admin/settings', { globalOpen: false, competitions: {} }],
+        ['GET', '/api/admin/health'],
+        ['GET', '/api/admin/viewers'],
+        ['POST', '/api/admin/viewers', { email: 'someone@example.com' }],
+        ['DELETE', '/api/admin/test-registrations'],
+      ];
+      for (const [method, path, body] of calls) {
+        expect((await send(method, path, body, token)).status, `${method} ${path}`).toBe(403);
+      }
+      expect((await db.doc(`registrations/${id}`).get()).data()).toEqual(before);
+      expect((await db.collection('coupons').get()).size).toBe(0);
+      expect((await db.doc('config/registration').get()).get('liveEnabled')).toBe(true);
+      // A viewer cannot submit an organizer test registration either.
+      expect((await submit(ctfRequest(content), { token })).status).toBe(403);
+    });
+
+    it('refuses signed-out, unknown and forged-role accounts', async () => {
+      const forgedEmail = `forged.${crypto.randomUUID().slice(0, 8)}@example.com`;
+      const forged = await signUp(forgedEmail);
+      // A claim with the wrong value, as if set elsewhere, grants nothing.
+      const { adminAuth } = await import('./firebase');
+      const { readServerConfig } = await import('./env');
+      const config = readServerConfig();
+      if (!config) throw new Error('config');
+      await adminAuth(config).setCustomUserClaims(forged.localId, {
+        bulcathonRole: 'super_admin',
+        role: 'admin',
+        admin: true,
+      });
+      for (const token of [undefined, otherToken, forged.idToken, 'forged']) {
+        const response = await handle(
+          new Request('https://bulcathon.test/api/admin/registrations', {
+            headers: {
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+              'X-Role': 'super_admin',
+              'X-Bulcathon-Role': 'viewer',
+            },
+          }),
+        );
+        expect(response.status).toBe(401);
+      }
+      // A role in the request body is ignored.
+      const grant = await send(
+        'POST',
+        '/api/admin/viewers',
+        { email: forgedEmail, role: 'super_admin' },
+        otherToken,
+      );
+      expect(grant.status).toBe(401);
+    });
+
+    it('enforces a revoked or disabled viewer on the next request', async () => {
+      const revoked = await viewer();
+      expect((await adminGet('/api/admin/registrations', revoked.token)).status).toBe(200);
+      expect(
+        (await send('DELETE', `/api/admin/viewers/${revoked.uid}`, undefined, adminToken)).status,
+      ).toBe(200);
+      expect((await adminGet('/api/admin/registrations', revoked.token)).status).toBe(401);
+      const listed = await json<{ uid: string }[]>(await adminGet('/api/admin/viewers'));
+      expect(listed.some((account) => account.uid === revoked.uid)).toBe(false);
+
+      const disabled = await viewer();
+      const { adminAuth } = await import('./firebase');
+      const { readServerConfig } = await import('./env');
+      const config = readServerConfig();
+      if (!config) throw new Error('config');
+      await adminAuth(config).updateUser(disabled.uid, { disabled: true });
+      expect((await adminGet('/api/admin/registrations', disabled.token)).status).toBe(401);
+    });
+
+    it('lets only the super admin manage viewers, never the super admin account', async () => {
+      expect(
+        (await send('POST', '/api/admin/viewers', { email: 'organizer@example.com' }, adminToken))
+          .status,
+      ).toBe(422);
+      expect(
+        (await send('POST', '/api/admin/viewers', { email: 'nobody.here@example.com' }, adminToken))
+          .status,
+      ).toBe(404);
+      expect(
+        (await send('POST', '/api/admin/viewers', { email: 'not an email' }, adminToken)).status,
+      ).toBe(422);
+      const first = await viewer();
+      const second = await viewer();
+      const listed = await json<{ uid: string }[]>(await adminGet('/api/admin/viewers'));
+      expect(listed.map((account) => account.uid)).toEqual(
+        expect.arrayContaining([first.uid, second.uid]),
+      );
+      // A viewer cannot promote or remove anyone, including themselves.
+      expect(
+        (await send('DELETE', `/api/admin/viewers/${second.uid}`, undefined, first.token)).status,
+      ).toBe(403);
+    });
+
+    it('keeps public registration open while viewers exist', async () => {
+      await viewer();
+      expect((await submit(ctfRequest(content))).status).toBe(201);
+      const config = await (
+        await handle(new Request('https://bulcathon.test/api/public/config'))
+      ).json();
+      expect((config as { data: { liveEnabled: boolean } }).data.liveEnabled).toBe(true);
+    });
+  });
 });

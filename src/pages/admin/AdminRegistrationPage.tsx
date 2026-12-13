@@ -18,8 +18,10 @@ import { describeCouponValue } from '@/domain/registration/coupons';
 import { paidAmountMismatch } from '@/domain/registration/sender';
 import { REGISTRATION_STATUS_LABELS } from '@/domain/registration/types';
 import { useAdminQuery } from '@/hooks/useAdminQuery';
+import { useAdminSession } from '@/hooks/useAdminSession';
 import { useEventContent } from '@/hooks/useEventContent';
 import { useServices } from '@/hooks/useServices';
+import { isReadOnly } from '@/services/contracts/auth';
 
 /** Loads the private screenshot through the server, for the signed-in organizer only. */
 function PaymentScreenshot({ id }: { id: string }) {
@@ -100,6 +102,8 @@ export function AdminRegistrationPage() {
   const { content } = useEventContent();
   const load = useCallback(() => admin.getRegistration(id), [admin, id]);
   const detail = useAdminQuery(load);
+  // Viewers: no decisions and no screenshot. The server refuses both anyway.
+  const readOnly = isReadOnly(useAdminSession());
   const [dialog, setDialog] = useState<'approve' | 'reject' | null>(null);
   const [reason, setReason] = useState('');
   const [reasonError, setReasonError] = useState<string | undefined>();
@@ -202,7 +206,14 @@ export function AdminRegistrationPage() {
         {feedback && <Notice tone={feedback.tone}>{feedback.text}</Notice>}
       </div>
 
-      {pending && (
+      {readOnly && (
+        <Notice tone="info" title="Read-only access">
+          Contact details, CNIC and payment details are masked. Payment decisions and screenshots
+          are reserved for the super admin.
+        </Notice>
+      )}
+
+      {pending && !readOnly && (
         <Card className="flex flex-col gap-3 border-warning/40 p-5 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-fg-muted">
             Match the transaction ID, amount and screenshot to the received payment, then record
@@ -296,25 +307,31 @@ export function AdminRegistrationPage() {
                 manually and contact the participant if needed.
               </p>
             )}
-          <div className="mt-4 flex items-center gap-4 rounded-xl border border-dashed border-line-strong p-4">
-            <span className="inline-flex size-16 shrink-0 items-center justify-center rounded-lg bg-surface-3 text-fg-subtle">
-              <ImageOff aria-hidden className="size-7" />
-            </span>
-            <div className="min-w-0 text-sm">
-              <p className="truncate font-medium text-fg">{record.payment.screenshot.name}</p>
-              <p className="text-fg-subtle">
-                {formatBytes(record.payment.screenshot.size)} · {record.payment.screenshot.type}
-              </p>
-              {record.isDemo ? (
-                <p className="mt-1 text-fg-muted">
-                  Demo preview: screenshots never leave the registrant’s browser in Phase 1. Phase 2
-                  shows the private image to authorized organizers only.
+          {readOnly ? (
+            <p className="mt-4 rounded-xl border border-dashed border-line-strong p-4 text-sm text-fg-muted">
+              Payment screenshot: super admin only.
+            </p>
+          ) : (
+            <div className="mt-4 flex items-center gap-4 rounded-xl border border-dashed border-line-strong p-4">
+              <span className="inline-flex size-16 shrink-0 items-center justify-center rounded-lg bg-surface-3 text-fg-subtle">
+                <ImageOff aria-hidden className="size-7" />
+              </span>
+              <div className="min-w-0 text-sm">
+                <p className="truncate font-medium text-fg">{record.payment.screenshot.name}</p>
+                <p className="text-fg-subtle">
+                  {formatBytes(record.payment.screenshot.size)} · {record.payment.screenshot.type}
                 </p>
-              ) : (
-                <PaymentScreenshot id={record.id} />
-              )}
+                {record.isDemo ? (
+                  <p className="mt-1 text-fg-muted">
+                    Demo preview: screenshots never leave the registrant’s browser in Phase 1. Phase
+                    2 shows the private image to authorized organizers only.
+                  </p>
+                ) : (
+                  <PaymentScreenshot id={record.id} />
+                )}
+              </div>
             </div>
-          </div>
+          )}
         </Section>
 
         {record.team && (

@@ -16,6 +16,8 @@ export type ServiceErrorCode =
   | 'policy_unresolved'
   | 'coupon_invalid'
   | 'unauthorized'
+  /** Signed in, but the account's role does not allow this action. */
+  | 'forbidden'
   | 'unknown';
 
 export interface ServiceError {

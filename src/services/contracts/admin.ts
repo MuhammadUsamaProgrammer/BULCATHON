@@ -40,6 +40,25 @@ export interface HealthReport {
   liveEnabled: boolean;
 }
 
+/** One admitted DJ Night guest (verified registrations only). */
+export interface DjNightGuestRow {
+  name: string;
+  email: string;
+  phone: string;
+  role: 'registrant' | 'team member';
+  ticket: 'included' | 'addon' | 'standalone';
+  registrationId: string;
+  competitionId: string | null;
+}
+
+/** A read-only viewer account, as the super admin sees it. */
+export interface ViewerAccount {
+  uid: string;
+  email: string | null;
+  disabled: boolean;
+  lastSignIn: string | null;
+}
+
 export interface RegistrationExport {
   fileName: string;
   csv: string;
@@ -76,6 +95,12 @@ export interface AdminService {
   /** Notifies when registrations, coupons or settings change. */
   /** Live mode: whether Firestore and Google Drive are reachable with the production credentials. */
   checkHealth?(): Promise<Result<HealthReport>>;
+  /** The DJ Night guest list on screen (masked for viewers by the server). */
+  getDjNightGuests?(): Promise<Result<DjNightGuestRow[]>>;
+  /** Live mode, super admin only: read-only viewer accounts. */
+  listViewers?(): Promise<Result<ViewerAccount[]>>;
+  grantViewer?(email: string): Promise<Result<ViewerAccount>>;
+  revokeViewer?(uid: string): Promise<Result<{ uid: string }>>;
   /** Live mode: the payment screenshot, for authorized organizers only. */
   getPaymentScreenshot?(id: string): Promise<Result<Blob>>;
   subscribe(listener: () => void): () => void;

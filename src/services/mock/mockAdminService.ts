@@ -18,6 +18,7 @@ import {
   summarizeCoupon,
   validateCoupon,
 } from '@/domain/registration/coupons';
+import { djNightGuestList } from '@/domain/registration/djTickets';
 import { canTransition } from '@/domain/registration/status';
 import type { EmailEvent, RegistrationRecord } from '@/domain/registration/types';
 import { REGISTRATION_STATUS_LABELS } from '@/domain/registration/types';
@@ -167,6 +168,12 @@ export function createMockAdminService(store: DemoStore): AdminService {
           : [...current.emailEvents, email],
       }));
       return ok(updated);
+    },
+
+    async getDjNightGuests() {
+      const denied = requireSession<never>();
+      if (denied) return denied;
+      return ok(djNightGuestList(store.getState().registrations));
     },
 
     async exportRegistrations(scope) {

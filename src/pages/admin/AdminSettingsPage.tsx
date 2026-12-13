@@ -1,5 +1,6 @@
 import { RotateCcw, Save } from 'lucide-react';
 import { useCallback, useEffect, useId, useState } from 'react';
+import { ViewerAccess } from '@/components/admin/ViewerAccess';
 import { PageMeta } from '@/components/layout/PageMeta';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -372,6 +373,7 @@ export function AdminSettingsPage() {
           </Button>
         )}
       </Card>
+      <ViewerAccess />
     </div>
   );
 }

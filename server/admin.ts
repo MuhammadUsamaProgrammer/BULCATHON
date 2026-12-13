@@ -15,25 +15,65 @@ import { listRegistrations, liveContent, readLiveConfig, toRecord } from './stor
 
 const MAX_REASON = 300;
 
+/**
+ * Organizer roles. The super admin is the ADMIN_UID account, unchanged. A
+ * viewer is any other Firebase Auth account whose custom claim
+ * `VIEWER_CLAIM` is `'viewer'`, set only by the super admin through
+ * `/api/admin/viewers` (the Admin SDK). Roles are never read from anything
+ * the browser sends.
+ */
+export type AdminRole = 'super_admin' | 'viewer';
+
+/** Custom-claim key holding a viewer's role. */
+export const VIEWER_CLAIM = 'bulcathonRole';
+
 export interface AdminIdentity {
   uid: string;
   displayName: string;
+  role: AdminRole;
 }
 
 /**
- * Verifies the Firebase ID token and that it belongs to ADMIN_UID. Revoked
- * tokens are refused. Hiding admin screens in the browser is never relied on.
+ * Verifies the Firebase ID token (revoked tokens and disabled accounts are
+ * refused) and resolves the role. A viewer's claim is read from the account
+ * as it is now, not from the token, so removing the role or disabling the
+ * account takes effect on the very next request. Hiding admin screens in
+ * the browser is never relied on.
  */
-export async function requireAdmin(request: Request, config: ServerConfig): Promise<AdminIdentity> {
+export async function requireOrganizer(
+  request: Request,
+  config: ServerConfig,
+): Promise<AdminIdentity> {
   const header = request.headers.get('authorization') ?? '';
   const token = /^Bearer (.+)$/.exec(header)?.[1];
   if (!token) throw httpError('unauthorized', 'Please sign in.');
   try {
-    const decoded = await adminAuth(config).verifyIdToken(token, true);
-    if (decoded.uid !== config.adminUid) throw new Error('not admin');
-    return { uid: decoded.uid, displayName: decoded.email ?? 'Organizer' };
+    const auth = adminAuth(config);
+    const decoded = await auth.verifyIdToken(token, true);
+    const displayName = decoded.email ?? 'Organizer';
+    if (decoded.uid === config.adminUid) {
+      return { uid: decoded.uid, displayName, role: 'super_admin' };
+    }
+    const user = await auth.getUser(decoded.uid);
+    if (!user.disabled && user.customClaims?.[VIEWER_CLAIM] === 'viewer') {
+      return { uid: decoded.uid, displayName, role: 'viewer' };
+    }
+    throw new Error('no organizer role');
   } catch {
     throw httpError('unauthorized', 'Your session is not authorized. Please sign in again.');
+  }
+}
+
+/** The super admin only; viewers get 403, everyone else 401. */
+export async function requireAdmin(request: Request, config: ServerConfig): Promise<AdminIdentity> {
+  const identity = await requireOrganizer(request, config);
+  assertSuperAdmin(identity);
+  return identity;
+}
+
+export function assertSuperAdmin(identity: AdminIdentity): void {
+  if (identity.role !== 'super_admin') {
+    throw httpError('forbidden', 'Read-only access: this action needs the super admin.');
   }
 }
 

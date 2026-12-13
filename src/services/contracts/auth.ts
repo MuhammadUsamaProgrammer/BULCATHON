@@ -2,9 +2,19 @@ import type { Result } from './result';
 
 export interface AdminSession {
   displayName: string;
-  role: 'demo_organizer' | 'organizer';
+  /**
+   * `viewer`: read-only organizing-committee account. The role comes from the
+   * server's answer to `/api/admin/session`; the server enforces it on every
+   * request, so this only decides which controls are shown.
+   */
+  role: 'demo_organizer' | 'organizer' | 'viewer';
   /** `true` in Phase 1: the session is not real authentication. */
   isDemo: boolean;
+}
+
+/** Read-only viewers see no management controls. */
+export function isReadOnly(session: AdminSession | null): boolean {
+  return session?.role === 'viewer';
 }
 
 /**

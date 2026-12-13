@@ -340,3 +340,56 @@ describe('admin discount codes', () => {
     ).toBeInTheDocument();
   });
 });
+
+describe('read-only viewer', () => {
+  async function viewerServices() {
+    const services = await signedInServices();
+    services.store.setState((state) => ({
+      ...state,
+      adminSession: { displayName: 'committee@example.com', role: 'viewer', isDemo: true },
+    }));
+    return services;
+  }
+
+  it('shows the dashboard without management controls or exports', SLOW, async () => {
+    renderApp('/admin', await viewerServices());
+    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument();
+    expect(screen.getAllByText('Read-only access').length).toBeGreaterThanOrEqual(1);
+    const nav = screen.getByRole('navigation', { name: 'Admin' });
+    expect(within(nav).getByRole('link', { name: 'Dashboard' })).toBeInTheDocument();
+    expect(within(nav).queryByRole('link', { name: 'Discount codes' })).not.toBeInTheDocument();
+    expect(within(nav).queryByRole('link', { name: 'Settings' })).not.toBeInTheDocument();
+    expect(await screen.findByText('DJ Night guest list')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /CSV/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Check connections' })).not.toBeInTheDocument();
+  });
+
+  it('redirects restricted screens back to the dashboard', SLOW, async () => {
+    const services = await viewerServices();
+    for (const path of ['/admin/settings', '/admin/coupons']) {
+      const { unmount } = renderApp(path, services);
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Dashboard' }),
+      ).toBeInTheDocument();
+      unmount();
+    }
+  });
+
+  it('shows a registration without payment decisions or the screenshot', SLOW, async () => {
+    const pending = DEMO_REGISTRATIONS.find((r) => r.status === 'pending_verification');
+    if (!pending) throw new Error('fixture');
+    renderApp(`/admin/registrations/${pending.id}`, await viewerServices());
+    expect(await screen.findByText('Payment screenshot: super admin only.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approve payment' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reject payment' })).not.toBeInTheDocument();
+  });
+
+  it('keeps full controls for the organizer', SLOW, async () => {
+    renderApp('/admin', await signedInServices());
+    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument();
+    expect(screen.queryByText('Read-only access')).not.toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Export all (CSV)' })).toBeInTheDocument();
+    const nav = screen.getByRole('navigation', { name: 'Admin' });
+    expect(within(nav).getByRole('link', { name: 'Settings' })).toBeInTheDocument();
+  });
+});

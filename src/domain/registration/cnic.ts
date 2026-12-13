@@ -26,6 +26,8 @@ export function formatCnic(digits: string): string {
 
 /** Shows only the last four digits: `•••••-••••567-1`. */
 export function maskCnic(raw: string): string {
+  // Already masked by the server (read-only viewers): shown as received.
+  if (raw.includes('•')) return raw;
   const digits = normalizeCnic(raw);
   if (!digits) return '';
   return `•••••-••••${digits.slice(9, 12)}-${digits.slice(12)}`;
