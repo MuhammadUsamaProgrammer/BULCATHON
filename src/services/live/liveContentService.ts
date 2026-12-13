@@ -22,10 +22,7 @@ export interface LiveContentService extends ContentService {
  * live settings from the server. If the server cannot be reached, pages still
  * render and registration shows as closed — never as open on stale data.
  */
-export function createLiveContentService(
-  /** Whether the verified organizer is signed in in this tab (organizer test mode). */
-  isOrganizer: () => boolean = () => false,
-): LiveContentService {
+export function createLiveContentService(): LiveContentService {
   let loading: Promise<{ content: EventContent; soldOut: Set<CompetitionId> }> | null = null;
   const listeners = new Set<() => void>();
 
@@ -55,9 +52,7 @@ export function createLiveContentService(
             // switch submissions on, registration simply shows as closed, so
             // nobody sees the payment account or pays before it opens.
             liveRegistrationEnabled: true,
-            globalOpen:
-              merged.registration.globalOpen && (result.data.liveEnabled === true || isOrganizer()),
-            organizerTestMode: result.data.liveEnabled !== true && isOrganizer(),
+            globalOpen: merged.registration.globalOpen && result.data.liveEnabled === true,
           },
         },
         soldOut: new Set(result.data.soldOut),

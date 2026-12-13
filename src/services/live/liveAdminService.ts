@@ -122,17 +122,6 @@ export function createLiveAdminService(
         await token(),
       );
     },
-    async deleteTestRegistrations() {
-      const result = await apiRequest<{ deleted: number; filesNotDeleted: number }>(
-        '/api/admin/test-registrations',
-        { method: 'DELETE', token: await token() },
-      );
-      if (result.ok) {
-        await refresh(true);
-        contentService.refresh();
-      }
-      return result;
-    },
     async checkHealth() {
       return apiRequest<HealthReport>('/api/admin/health', { token: await token() });
     },

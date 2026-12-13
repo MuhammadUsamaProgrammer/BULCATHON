@@ -180,7 +180,7 @@ function validateCnicField(value, label, { demo }) {
 	if (!value.trim()) return `${label} is required for students from other universities.`;
 	const digits = normalizeCnic(value);
 	if (!digits) return `Enter ${label} as 13 digits, e.g. 12345-1234567-1 or 1234512345671.`;
-	if (demo && !isSyntheticCnic(digits)) return `This demo only accepts synthetic CNICs starting with ${SYNTHETIC_CNIC_PREFIX}. Never enter a real CNIC here — use the sample button.`;
+	if (demo && !isSyntheticCnic(digits)) return `This demo only accepts synthetic CNICs starting with ${SYNTHETIC_CNIC_PREFIX}. Never enter a real CNIC here.`;
 	return null;
 }
 /**
@@ -3367,6 +3367,15 @@ function readServerConfig(env = process.env) {
 function isProductionDeployment(env = process.env) {
 	return env.VERCEL_ENV === "production";
 }
+/**
+* Organizer test registrations (submitting with an organizer token while
+* registration is closed, and deleting those records again) exist only
+* against the Firestore emulator, for local runs and automated tests. Every
+* Vercel deployment refuses them, whatever its Firestore credentials.
+*/
+function testRegistrationsAllowed(env = process.env) {
+	return Boolean(env.FIRESTORE_EMULATOR_HOST?.trim()) && !env.VERCEL_ENV;
+}
 // server/files.ts
 /** Detects the real image type from the file's first bytes, ignoring its name. */
 function sniffImageType(bytes) {
@@ -3532,7 +3541,9 @@ function receipt(record, content) {
 }
 async function submit(request, ctx) {
 	await enforceRateLimit(ctx.db, ctx.config, request, "submit");
-	const organizerTest = request.headers.has("authorization") ? (await requireAdmin(request, ctx.config), true) : false;
+	const hasToken = request.headers.has("authorization");
+	if (hasToken && !testRegistrationsAllowed()) throw httpError("unauthorized", "Test registrations are not accepted. Sign out of the organizer area and register normally.");
+	const organizerTest = hasToken ? (await requireAdmin(request, ctx.config), true) : false;
 	const read = await readSubmission(request);
 	const { key, bytes, type, fingerprint } = read;
 	const content = liveContent(await readLiveConfig(ctx.db));
@@ -3689,6 +3700,7 @@ async function route(request, ctx) {
 			return okResponse(await couponOperation(ctx.db, admin, ctx.now(), (s) => couponMatch[2] === "archive" ? s.archiveCoupon(code) : s.setCouponEnabled(code, body.enabled === true)));
 		}
 		if (path === "/api/admin/test-registrations" && method === "DELETE") {
+			if (!testRegistrationsAllowed()) throw httpError("not_found", "Not found.");
 			const result = await deleteTestRegistrations(ctx.db, (fileId) => deleteDriveFile(ctx.config, fileId));
 			publicCache = null;
 			return okResponse(result);

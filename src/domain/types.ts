@@ -441,11 +441,6 @@ export interface RegistrationSettings {
    * Stays `false` until payment details and required policies are approved.
    */
   liveRegistrationEnabled: boolean;
-  /**
-   * Live site only: the signed-in organizer may submit test registrations
-   * while public registration is still switched off.
-   */
-  organizerTestMode?: boolean;
   /** Bumped whenever fees or registration rules change. */
   configVersion: number;
   /**

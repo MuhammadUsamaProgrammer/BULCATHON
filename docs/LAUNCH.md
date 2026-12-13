@@ -92,34 +92,24 @@ With `liveEnabled` still `false`:
 5. From a signed-out private window, the registration page still says
    "Registration is currently closed."
 
-## Full test registration (registrations stay closed)
+## Test registrations (emulator only)
 
-Signed in as the organizer, the form accepts **your** submissions while
-`liveEnabled` is false. The server verifies your token on each one and saves
-it as a **test** registration. Nobody else can submit.
+Organizer test registrations were retired on 13 Dec 2026, when the site went
+live. Every Vercel deployment (production and previews) refuses a submission
+that carries an organizer token, and `DELETE /api/admin/test-registrations`
+answers 404 there. The admin dashboard no longer has a test-registrations
+section, and the registration form has no sample-data buttons.
 
-1. Admin dashboard → **Open the registration form** (use this link; it keeps
-   your session). An "Organizer test mode" notice appears.
-2. Register as a BULC student for an individual competition (e.g. Chess),
-   with your own email and phone. Payment: sender name "TEST", transaction ID
-   `TEST-0001` and any small JPEG or PNG (the amount due is calculated by the
-   website; there is no amount field). **Do not transfer money.**
-3. Note the registration ID on the confirmation screen.
-4. Admin dashboard: the registration is listed with a **Test** label. Open it
-   → **View payment screenshot** → **Approve payment**. Status becomes
-   Confirmed.
-5. Optional: submit a second test and **Reject** it with a reason.
-6. Optional, discount code: Admin → **Discount codes** → create a synthetic
-   code (e.g. `TESTCODE`, fixed Rs 100, limit 1). Apply it on the fee summary
-   of a new test: subtotal, discount and total are shown. A second test with
-   the same code is refused (limit reached). Archive the code afterwards.
-7. Optional, Launchpad Live: register a team of 2 (BULC leader): the fee is
-   Rs 1,000, teammates are not asked for a university, and the confirmation
-   says the pitch deck is submitted separately.
-8. Dashboard → **Delete test registrations**. It removes the test records,
-   their screenshots in Drive, and their transaction-ID and retry records, so `TEST-0001` can be used again and discount-code uses
-   are released. Real registrations are never touched.
-9. Firebase console: `config/registration.liveEnabled` is still `false`.
+Both server paths still exist for the automated API tests against the
+Firestore and Auth emulators (`npm run test:server`), where
+`FIRESTORE_EMULATOR_HOST` is set and `VERCEL_ENV` is not.
+
+Test records created before launch stay in Firestore and keep their **Test**
+label in the dashboard. Delete them only deliberately, by hand, in the Firebase
+console, together with their Drive screenshots.
+
+To try the full flow without touching production data, run the demo locally
+(`npm run dev`, no `VITE_DATA_MODE`) or point a local build at the emulators.
 
 ## Emergency shutdown
 

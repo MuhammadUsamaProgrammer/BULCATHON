@@ -46,3 +46,13 @@ export function readServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
 export function isProductionDeployment(env: NodeJS.ProcessEnv = process.env): boolean {
   return env.VERCEL_ENV === 'production';
 }
+
+/**
+ * Organizer test registrations (submitting with an organizer token while
+ * registration is closed, and deleting those records again) exist only
+ * against the Firestore emulator, for local runs and automated tests. Every
+ * Vercel deployment refuses them, whatever its Firestore credentials.
+ */
+export function testRegistrationsAllowed(env: NodeJS.ProcessEnv = process.env): boolean {
+  return Boolean(env.FIRESTORE_EMULATOR_HOST?.trim()) && !env.VERCEL_ENV;
+}

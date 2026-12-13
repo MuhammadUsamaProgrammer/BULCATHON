@@ -63,7 +63,7 @@ export function validateCnicField(
   const digits = normalizeCnic(value);
   if (!digits) return `Enter ${label} as 13 digits, e.g. 12345-1234567-1 or 1234512345671.`;
   if (demo && !isSyntheticCnic(digits)) {
-    return `This demo only accepts synthetic CNICs starting with ${SYNTHETIC_CNIC_PREFIX}. Never enter a real CNIC here — use the sample button.`;
+    return `This demo only accepts synthetic CNICs starting with ${SYNTHETIC_CNIC_PREFIX}. Never enter a real CNIC here.`;
   }
   return null;
 }

@@ -5,6 +5,7 @@ import {
   clientNavigate,
   continueStep,
   expectStep,
+  fillPersonalDetails,
   payAndSubmit,
   startRegistration,
   totalDue,
@@ -194,7 +195,7 @@ test.describe('registration scenarios', () => {
     await applyScenario(page, 'Clash with an existing entry');
     await page.getByRole('radio', { name: /^BULC student/ }).check();
     await continueStep(page);
-    await page.getByRole('button', { name: 'Fill synthetic sample details' }).click();
+    await fillPersonalDetails(page);
     await page.getByLabel('Email').fill('clash.demo@example.com');
     await continueStep(page);
     await expectStep(page, 'Competition');

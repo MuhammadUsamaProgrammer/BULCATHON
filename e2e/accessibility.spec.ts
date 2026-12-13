@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { axeViolations, continueStep, expectStep } from './helpers';
+import { axeViolations, continueStep, expectStep, fillPersonalDetails } from './helpers';
 
 const PUBLIC_ROUTES = [
   '/',
@@ -41,7 +41,7 @@ test.describe('automated accessibility (axe, WCAG 2.1 A/AA)', () => {
     await continueStep(page);
     await expect(page.getByText('Full name is required.')).toBeVisible();
     expect(await axeViolations(page)).toEqual([]);
-    await page.getByRole('button', { name: 'Fill synthetic sample details' }).click();
+    await fillPersonalDetails(page);
     await continueStep(page);
     await expectStep(page, 'Competition');
     await page.getByRole('button', { name: 'Add a team member' }).click();

@@ -181,7 +181,7 @@ export function AdminRegistrationPage() {
           </h1>
           {record.isTest && (
             <p className="mt-1 text-sm font-semibold text-warning">
-              Test registration — delete it from the dashboard after testing.
+              Test registration — submitted by an organizer before launch, not by a participant.
             </p>
           )}
           <p className="mt-2 text-fg-muted">

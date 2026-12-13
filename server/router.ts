@@ -22,6 +22,7 @@ import {
   missingServerConfig,
   readServerConfig,
   type ServerConfig,
+  testRegistrationsAllowed,
 } from './env';
 import { screenshotFileName, sniffImageType } from './files';
 import { firestore } from './firebase';
@@ -195,11 +196,18 @@ function receipt(
 
 async function submit(request: Request, ctx: Context): Promise<Response> {
   await enforceRateLimit(ctx.db, ctx.config, request, 'submit');
-  // A request carrying a token must be the verified organizer: it becomes a
-  // test registration, accepted even while public registration is off.
-  const organizerTest = request.headers.has('authorization')
-    ? (await requireAdmin(request, ctx.config), true)
-    : false;
+  // Off the emulator, a submission carrying a token is refused before anything
+  // is read or stored: test registrations cannot be created on a deployment.
+  // On the emulator it must be the verified organizer, and becomes a test
+  // registration accepted even while public registration is off.
+  const hasToken = request.headers.has('authorization');
+  if (hasToken && !testRegistrationsAllowed()) {
+    throw httpError(
+      'unauthorized',
+      'Test registrations are not accepted. Sign out of the organizer area and register normally.',
+    );
+  }
+  const organizerTest = hasToken ? (await requireAdmin(request, ctx.config), true) : false;
   const read = await readSubmission(request);
   const { key, bytes, type, fingerprint } = read;
   const content = liveContent(await readLiveConfig(ctx.db));
@@ -445,6 +453,8 @@ async function route(request: Request, ctx: Context): Promise<Response> {
       );
     }
     if (path === '/api/admin/test-registrations' && method === 'DELETE') {
+      // Emulator only: deployments never delete registrations in bulk.
+      if (!testRegistrationsAllowed()) throw httpError('not_found', 'Not found.');
       const result = await deleteTestRegistrations(ctx.db, (fileId) =>
         deleteDriveFile(ctx.config, fileId),
       );

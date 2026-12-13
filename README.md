@@ -141,9 +141,10 @@ domain. While live registration is disabled, every public page shows a
 
 1. Open a competition (for example `/competitions/ctf`) and choose
    **Register for this competition**.
-2. Pick a participant type, use **Fill synthetic sample details**, continue
-   through the steps, then on the payment step use **Use a synthetic ID** and
-   choose any non-sensitive image.
+2. Pick a participant type and type made-up details (a CNIC for students
+   from another university must start with `00000`), continue through the
+   steps, then on the payment step enter a made-up sender name and transaction
+   ID and choose any non-sensitive image.
 3. On the confirmation screen, choose **Open the organizer demo** and
    **Continue as demo organizer**.
 4. Find the registration on the dashboard, open it, and approve or reject the

@@ -34,9 +34,3 @@ export function maskCnic(raw: string): string {
 export function isSyntheticCnic(digits: string): boolean {
   return digits.startsWith(SYNTHETIC_CNIC_PREFIX);
 }
-
-/** A random synthetic CNIC for demo sample buttons. */
-export function syntheticCnic(): string {
-  const tail = Array.from(crypto.getRandomValues(new Uint8Array(8)), (byte) => byte % 10).join('');
-  return formatCnic(`${SYNTHETIC_CNIC_PREFIX}${tail}`);
-}

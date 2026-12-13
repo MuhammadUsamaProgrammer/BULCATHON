@@ -1,4 +1,4 @@
-import { Check, Copy, Wand2 } from 'lucide-react';
+import { Check, Copy } from 'lucide-react';
 import { useState } from 'react';
 import { IS_LIVE_MODE } from '@/app/dataMode';
 import { Button } from '@/components/ui/Button';
@@ -100,7 +100,7 @@ export function PaymentStep({
         </Notice>
       ) : (
         <Notice tone="demo" title="Mock payment — do not transfer money">
-          This demo does not accept payments. Use synthetic values below. Nothing is sent to any
+          This demo does not accept payments. Enter made-up values below. Nothing is sent to any
           server.
         </Notice>
       )}
@@ -130,26 +130,13 @@ export function PaymentStep({
       </section>
 
       <section aria-labelledby="sender-heading" className="space-y-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h3 id="sender-heading" className="font-semibold text-fg">
-              Your payment
-            </h3>
-            <p className="mt-1 text-sm text-fg-muted">
-              So organizers can find your transfer. Never share passwords, PINs, OTPs or card
-              numbers.
-            </p>
-          </div>
-          {!live && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => dispatch({ type: 'fillSampleSender' })}
-              leadingIcon={<Wand2 aria-hidden className="size-4" />}
-            >
-              Use synthetic payment details
-            </Button>
-          )}
+        <div>
+          <h3 id="sender-heading" className="font-semibold text-fg">
+            Your payment
+          </h3>
+          <p className="mt-1 text-sm text-fg-muted">
+            So organizers can find your transfer. Never share passwords, PINs, OTPs or card numbers.
+          </p>
         </div>
         <div className="grid gap-5 sm:grid-cols-2">
           <TextField

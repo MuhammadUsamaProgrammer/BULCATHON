@@ -68,6 +68,19 @@ describe('production safety', () => {
     );
   });
 
+  it('ships no autofill, test-registration or organizer test-mode controls', () => {
+    for (const { file, text } of sourceFiles) {
+      expect(text, file).not.toMatch(
+        /fillSample|synthetic sample details|synthetic payment details/,
+      );
+      expect(text, file).not.toMatch(
+        /test-registrations|deleteTestRegistrations|organizerTestMode/,
+      );
+    }
+    // Registration submissions never carry the organizer's token.
+    expect(read('src/services/live/liveRegistrationService.ts')).not.toMatch(/token|auth/i);
+  });
+
   it('denies all direct Firestore access from browsers', () => {
     expect(read('firestore.rules')).toMatch(
       /match \/\{document=\*\*\} \{\s*allow read, write: if false;\s*\}/,

@@ -21,14 +21,54 @@ async function chooseEntry(user: UserEvent, label: RegExp) {
   await heading('Personal details');
 }
 
+let people = 0;
+
+/** Types a made-up participant into every empty personal-details field shown. */
+async function typePersonal(user: UserEvent) {
+  people += 1;
+  const id = String(people).padStart(3, '0');
+  const values: [RegExp, string][] = [
+    [/^Full name/, `Test Participant ${id}`],
+    [/^Email/, `participant${id}@example.com`],
+    [/^WhatsApp number/, `0300 1234${id}`],
+    [/^University/, 'Example University'],
+    [/^Department or program/, 'Computer Science'],
+    [/^Semester/, '5'],
+    [/^Enrollment number/, `03-134-${id}`],
+    [/^CNIC number/, `00000-1234${id}-1`],
+  ];
+  for (const [label, value] of values) {
+    const field = screen.queryByLabelText<HTMLInputElement>(label);
+    if (field && !field.value) await user.type(field, value);
+  }
+}
+
+/** Registrants type their own details: no step offers to fill them in. */
+function expectNoAutofill() {
+  expect(
+    screen.queryByRole('button', { name: /sample details|synthetic payment/i }),
+  ).not.toBeInTheDocument();
+}
+
 async function fillPersonal(user: UserEvent) {
-  await user.click(screen.getByRole('button', { name: 'Fill synthetic sample details' }));
+  expectNoAutofill();
+  await typePersonal(user);
   await next(user);
+}
+
+/** Types made-up sender details on the payment step. */
+async function typeSender(user: UserEvent) {
+  await user.type(screen.getByLabelText(/^Sender name/), 'Test Sender');
+  await user.type(
+    screen.getByLabelText(/^Transaction ID/),
+    `TXN-${String(people).padStart(6, '0')}`,
+  );
 }
 
 async function pay(user: UserEvent) {
   await heading('Payment');
-  await user.click(screen.getByRole('button', { name: 'Use synthetic payment details' }));
+  expectNoAutofill();
+  await typeSender(user);
   await user.upload(screen.getByLabelText('Payment screenshot'), png());
   await user.click(screen.getByRole('button', { name: 'Submit registration' }));
 }
@@ -121,7 +161,7 @@ describe('registration wizard', { timeout: 20_000 }, () => {
   it('asks outsiders for a CNIC and refuses a real-looking one in the demo', async () => {
     const { user } = setup('/register?competition=ctf');
     await chooseEntry(user, /^Student from another university/);
-    await user.click(screen.getByRole('button', { name: 'Fill synthetic sample details' }));
+    await typePersonal(user);
     const cnic = screen.getByLabelText('CNIC number');
     expect((cnic as HTMLInputElement).value).toMatch(/^00000-/);
     await user.clear(cnic);
@@ -171,7 +211,7 @@ describe('registration wizard', { timeout: 20_000 }, () => {
     services.demo?.applyScenario('clash');
     const { user } = setup('/register?competition=mun', services);
     await chooseEntry(user, /^BULC student/);
-    await user.click(screen.getByRole('button', { name: 'Fill synthetic sample details' }));
+    await typePersonal(user);
     const email = screen.getByLabelText('Email');
     await user.clear(email);
     await user.type(email, DEMO_CLASH_IDENTITY.email);
@@ -206,7 +246,7 @@ describe('registration wizard', { timeout: 20_000 }, () => {
     expect(screen.getByText('Transaction ID is required.')).toBeInTheDocument();
     expect(screen.getByText('Payment screenshot is required.')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Use synthetic payment details' }));
+    await typeSender(user);
     await user.upload(screen.getByLabelText('Payment screenshot'), png());
     expect(screen.getByText('payment.png')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Submit registration' }));
@@ -226,7 +266,7 @@ describe('registration wizard', { timeout: 20_000 }, () => {
     await next(user);
     await next(user, /Continue to payment/);
     await heading('Payment');
-    await user.click(screen.getByRole('button', { name: 'Use synthetic payment details' }));
+    await typeSender(user);
     const big = new File([new Uint8Array(4 * 1024 * 1024 + 1)], 'big.png', { type: 'image/png' });
     await user.upload(screen.getByLabelText('Payment screenshot'), big);
     await user.click(screen.getByRole('button', { name: 'Submit registration' }));
@@ -246,7 +286,7 @@ describe('registration wizard', { timeout: 20_000 }, () => {
     await next(user);
     await next(user, /Continue to payment/);
     await heading('Payment');
-    await user.click(screen.getByRole('button', { name: 'Use synthetic payment details' }));
+    await typeSender(user);
     await user.upload(screen.getByLabelText('Payment screenshot'), png());
     const submit = screen.getByRole('button', { name: 'Submit registration' });
     await user.click(submit);
@@ -268,7 +308,7 @@ describe('registration wizard', { timeout: 20_000 }, () => {
     await heading('Payment');
 
     services.demo?.applyScenario('fee-change');
-    await user.click(screen.getByRole('button', { name: 'Use synthetic payment details' }));
+    await typeSender(user);
     await user.upload(screen.getByLabelText('Payment screenshot'), png());
     await user.click(screen.getByRole('button', { name: 'Submit registration' }));
 

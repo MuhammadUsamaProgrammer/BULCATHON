@@ -1,4 +1,3 @@
-import { syntheticCnic } from '@/domain/registration/cnic';
 import { quoteRegistration, socialAddOnOffer } from '@/domain/registration/fees';
 import {
   BULC_UNIVERSITY_NAME,
@@ -84,9 +83,7 @@ export type DraftAction =
   | { type: 'setMemberDjNight'; index: number; value: boolean }
   | { type: 'setExtra'; key: keyof IndividualExtras; value: string }
   | { type: 'setSocialAddOn'; value: boolean }
-  | { type: 'setSender'; field: keyof SenderAccountDetails; value: string }
-  | { type: 'fillSample' }
-  | { type: 'fillSampleSender' };
+  | { type: 'setSender'; field: keyof SenderAccountDetails; value: string };
 
 export interface DraftUpdate {
   draft: RegistrationDraft;
@@ -320,41 +317,6 @@ export function updateDraft(
         draft: { ...draft, sender: { ...draft.sender, [action.field]: action.value } },
         notice: null,
       };
-
-    case 'fillSampleSender': {
-      const digits = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b % 10).join('');
-      return {
-        draft: {
-          ...draft,
-          sender: {
-            senderName: draft.participant.fullName.trim() || 'Demo Sender',
-            transactionId: `DEMO-${digits}`,
-          },
-        },
-        notice: null,
-      };
-    }
-
-    case 'fillSample': {
-      const suffix = String(Math.floor(Math.random() * 900) + 100);
-      const outsider = draft.affiliation === 'outsider';
-      return {
-        draft: {
-          ...draft,
-          participant: {
-            fullName: `Demo Participant ${suffix}`,
-            email: `demo.user${suffix}@example.com`,
-            phone: `0300 0000${suffix}`,
-            university: outsider ? 'Demo University of Technology' : BULC_UNIVERSITY_NAME,
-            department: 'Computer Science',
-            semester: '5',
-            enrollmentNumber: outsider ? '' : `03-DEMO-${suffix}`,
-            cnic: outsider ? syntheticCnic() : '',
-          },
-        },
-        notice: null,
-      };
-    }
   }
 }
 

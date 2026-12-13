@@ -245,6 +245,61 @@ describe.skipIf(!EMULATOR || !AUTH_EMULATOR)('live API (emulators)', () => {
     );
   });
 
+  it('refuses test registrations and their clean-up on every Vercel deployment', async () => {
+    // One real registration and one emulator-only test record already exist.
+    expect((await submit(ctfRequest(content))).status).toBe(201);
+    await db.doc('config/registration').set({ liveEnabled: false });
+    const test = ctfRequest(content, {
+      email: 'organizer.test@example.com',
+      phone: '0300 7654321',
+      transactionId: 'TEST-TXN-0002',
+    });
+    expect((await submit(test, { token: adminToken })).status).toBe(201);
+    await db.doc('config/registration').set({ liveEnabled: true });
+    const uploads = drive.uploads;
+
+    for (const deployment of ['production', 'preview']) {
+      vi.stubEnv('VERCEL_ENV', deployment);
+      try {
+        const refused = await submit(
+          ctfRequest(content, {
+            email: 'refused.test@example.com',
+            phone: '0300 1111111',
+            transactionId: 'TEST-TXN-0003',
+          }),
+          { token: adminToken },
+        );
+        expect(refused.status).toBe(401);
+        const cleanup = await handle(
+          new Request('https://bulcathon.test/api/admin/test-registrations', {
+            method: 'DELETE',
+            headers: { Authorization: `Bearer ${adminToken}` },
+          }),
+        );
+        expect(cleanup.status).toBe(404);
+        // Public registration keeps working on the deployment.
+        const real = await submit(
+          ctfRequest(content, {
+            email: `real.${deployment}@example.com`,
+            phone: deployment === 'production' ? '0300 2222222' : '0300 3333333',
+            transactionId: `REAL-${deployment.toUpperCase()}`,
+          }),
+        );
+        expect(real.status).toBe(201);
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    }
+
+    // Nothing was deleted: both earlier records and their screenshots remain.
+    const records = await db.collection('registrations').get();
+    expect(records.size).toBe(4);
+    expect(records.docs.filter((doc) => doc.get('isTest') === true)).toHaveLength(1);
+    expect(drive.uploads).toBe(uploads + 2);
+    expect(drive.files.size).toBe(4);
+    expect(drive.deletes).toBe(0);
+  });
+
   it('saves a valid registration as pending with its screenshot in Drive', async () => {
     const response = await submit(ctfRequest(content));
     expect(response.status).toBe(201);

@@ -3,17 +3,13 @@ import type { Quote } from '@/domain/registration/types';
 import type { RegistrationService, SubmissionReceipt } from '../contracts/registration';
 import { fail, ok } from '../contracts/result';
 import { apiJson, apiRequest } from './api';
-import type { LiveAuthService } from './liveAuthService';
 import type { LiveContentService } from './liveContentService';
 
 /**
  * Live registration. Prices shown in the browser are previews; the server
  * prices every submission again and refuses a total that differs.
  */
-export function createLiveRegistrationService(
-  content: LiveContentService,
-  auth: LiveAuthService,
-): RegistrationService {
+export function createLiveRegistrationService(content: LiveContentService): RegistrationService {
   return {
     async quoteRegistration(input) {
       const result = quoteRegistration(await content.current(), input);
@@ -38,8 +34,6 @@ export function createLiveRegistrationService(
           fieldErrors: { 'payment.screenshot': 'Payment screenshot is required.' },
         });
       }
-      // The signed-in organizer's submissions are saved as test records.
-      const token = auth.getSession() ? await auth.getIdToken() : null;
       const form = new FormData();
       form.set('request', JSON.stringify(request));
       form.set('idempotencyKey', idempotencyKey);
@@ -47,7 +41,6 @@ export function createLiveRegistrationService(
       const result = await apiRequest<SubmissionReceipt>('/api/registrations', {
         method: 'POST',
         body: form,
-        token,
         timeoutMs: 60_000,
       });
       if (result.ok) content.refresh();

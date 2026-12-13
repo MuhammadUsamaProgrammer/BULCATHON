@@ -425,53 +425,6 @@ function RegistrationList() {
   );
 }
 
-/** Live mode: organizer test registrations, submitted through the real form. */
-function TestRegistrations() {
-  const { admin } = useServices();
-  const [message, setMessage] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const remove = admin.deleteTestRegistrations?.bind(admin);
-  if (!remove) return null;
-  return (
-    <Card className="space-y-3 p-5">
-      <h2 className="text-lg font-semibold text-fg">Test registrations</h2>
-      <p className="text-sm text-fg-muted">
-        While you are signed in here, the registration form accepts your submissions even when
-        public registration is closed. They are saved as test registrations, marked “Test”.
-      </p>
-      <div className="flex flex-wrap gap-3">
-        <Link
-          to="/register"
-          className="inline-flex min-h-11 items-center rounded-[var(--radius-control)] border border-line-strong px-4 text-sm font-medium text-fg hover:bg-surface-2"
-        >
-          Open the registration form
-        </Link>
-        <Button
-          variant="secondary"
-          disabled={busy}
-          onClick={() => {
-            if (!window.confirm('Delete all test registrations and their screenshots?')) return;
-            setBusy(true);
-            void remove().then((result) => {
-              setBusy(false);
-              setMessage(
-                result.ok
-                  ? `Deleted ${result.data.deleted} test registration(s).${result.data.filesNotDeleted ? ` ${result.data.filesNotDeleted} screenshot(s) could not be deleted from Drive; remove them by hand.` : ''}`
-                  : result.error.message,
-              );
-            });
-          }}
-        >
-          {busy ? 'Deleting…' : 'Delete test registrations'}
-        </Button>
-      </div>
-      <div role="status" aria-live="polite">
-        {message && <p className="text-sm text-fg-muted">{message}</p>}
-      </div>
-    </Card>
-  );
-}
-
 /** Live mode: checks the production connections without exposing any credential. */
 function ConnectionCheck() {
   const { admin } = useServices();
@@ -523,10 +476,7 @@ export function AdminDashboardPage() {
       <div className="space-y-3">
         <h1 className="text-3xl font-bold">Dashboard</h1>
         {live ? (
-          <>
-            <ConnectionCheck />
-            <TestRegistrations />
-          </>
+          <ConnectionCheck />
         ) : (
           <Notice tone="demo" title="Demo data only">
             Synthetic registrations plus any you submit in this tab. Nothing is stored on a server,

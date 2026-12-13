@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { eventContent } from '@/data/eventContent';
-import { normalizeCnic } from '@/domain/registration/cnic';
 import {
   BULC_UNIVERSITY_NAME,
   emptyDraft,
@@ -101,19 +100,6 @@ describe('updateDraft', () => {
       { type: 'setAffiliation', affiliation: 'bulc' },
     );
     expect(back.draft.participant.cnic).toBe('');
-  });
-
-  it('fills synthetic details, with a synthetic CNIC for outsiders', () => {
-    const { draft } = apply(
-      start(),
-      { type: 'setAffiliation', affiliation: 'outsider' },
-      { type: 'fillSample' },
-    );
-    expect(normalizeCnic(draft.participant.cnic)?.startsWith('00000')).toBe(true);
-    expect(draft.participant.email).toMatch(/@example\.com$/);
-    const sender = apply(draft, { type: 'fillSampleSender' }).draft.sender;
-    expect(sender.transactionId).toMatch(/^DEMO-\d{8}$/);
-    expect(sender).not.toHaveProperty('paidAmount');
   });
 
   it('prepares exactly three teammates for PUBG and resets team data when the format changes', () => {

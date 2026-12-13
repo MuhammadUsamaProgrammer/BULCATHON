@@ -20,16 +20,40 @@ export async function expectStep(page: Page, title: string) {
   await expect(page.getByRole('heading', { level: 2, name: title })).toBeVisible();
 }
 
-/** Step 1 + 2: choose how the person attends and fill synthetic details. */
+let people = 0;
+
+/**
+ * Types a made-up participant into every empty personal-details field shown,
+ * as a registrant would: the form has no autofill.
+ */
+export async function fillPersonalDetails(page: Page) {
+  people += 1;
+  const id = String(people).padStart(3, '0');
+  const values: [RegExp, string][] = [
+    [/^Full name/, `Test Participant ${id}`],
+    [/^Email/, `participant${id}@example.com`],
+    [/^WhatsApp number/, `0300 1234${id}`],
+    [/^University/, 'Example University'],
+    [/^Department or program/, 'Computer Science'],
+    [/^Semester/, '5'],
+    [/^Enrollment number/, `03-134-${id}`],
+    [/^CNIC number/, `00000-1234${id}-1`],
+  ];
+  for (const [label, value] of values) {
+    const field = page.getByLabel(label);
+    if ((await field.count()) === 1 && !(await field.inputValue())) await field.fill(value);
+  }
+}
+
 /**
  * Chooses the fee tier (intent comes from the URL: a competition entry by
- * default, a DJ Night ticket with `?mode=dj-night`) and fills synthetic details.
+ * default, a DJ Night ticket with `?mode=dj-night`) and types made-up details.
  */
 export async function startRegistration(page: Page, tier: RegExp) {
   await page.getByRole('radio', { name: tier }).check();
   await continueStep(page);
   await expectStep(page, 'Personal details');
-  await page.getByRole('button', { name: 'Fill synthetic sample details' }).click();
+  await fillPersonalDetails(page);
   await continueStep(page);
 }
 
@@ -38,7 +62,8 @@ export async function payAndSubmit(page: Page): Promise<string> {
   await expectStep(page, 'Fee summary');
   await continueStep(page, /Continue to payment/);
   await expectStep(page, 'Payment');
-  await page.getByRole('button', { name: 'Use synthetic payment details' }).click();
+  await page.getByLabel(/^Sender name/).fill('Test Sender');
+  await page.getByLabel(/^Transaction ID/).fill(`TXN-${String(people).padStart(6, '0')}`);
   await page.setInputFiles('input[name="payment.screenshot"]', PNG);
   await page.getByRole('button', { name: 'Submit registration' }).click();
   await expectStep(page, 'You’re registered');
