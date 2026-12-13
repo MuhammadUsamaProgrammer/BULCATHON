@@ -84,16 +84,20 @@ describe('canonical event content', () => {
     });
   });
 
-  it('has GDGoC BULC as organizer and the five co-organizers from the brief', () => {
+  it('has GDGoC BULC and the Debating Society as equal organizers, then four co-organizers', () => {
     const roles = eventContent.societies.map((s) => [s.id, s.name, s.role]);
     expect(roles).toEqual([
       ['gdgoc-bulc', 'Google Developer Groups on Campus BULC', 'organizer'],
+      ['debates-bulc', 'Debating Society, Bahria University', 'organizer'],
       ['tedx-bahria', 'TEDx Bahria University', 'co-organizer'],
       ['owasp-bulc', 'OWASP BULC Chapter', 'co-organizer'],
       ['rizq-bulc', 'RIZQ BULC Chapter', 'co-organizer'],
-      ['debates-bulc', 'Debating Society, Bahria University', 'co-organizer'],
       ['canva-bulc', 'Canva Student Community BULC', 'co-organizer'],
     ]);
+    expect(eventContent.event.organizerIds).toEqual(['gdgoc-bulc', 'debates-bulc']);
+    expect(eventContent.event.about).toContain('Organized by GDGoC BULC & Debating Society');
+    expect(eventContent.event.invitation[0]).toMatch(/^GDGoC BULC & Debating Society, together/);
+    expect(JSON.stringify(eventContent)).not.toMatch(/Organized by GDGoC BULC with/);
   });
 
   it("credits the TEDTalk Session to TEDx and the Professors' Panel to GDGoC", () => {

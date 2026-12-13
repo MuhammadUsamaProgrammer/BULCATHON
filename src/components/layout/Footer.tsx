@@ -5,7 +5,7 @@ import { Tagline } from '@/components/brand/Tagline';
 import { LogoTile } from '@/components/event/SocietyLogo';
 import { ButtonLink } from '@/components/ui/Button';
 import { Container } from '@/components/ui/Container';
-import { getCoOrganizers, getOrganizer } from '@/domain/content';
+import { getCoOrganizers, getOrganizers, organizerCredit } from '@/domain/content';
 import { getEventTiming } from '@/domain/eventDate';
 import { useEventContent } from '@/hooks/useEventContent';
 import { cn } from '@/lib/cn';
@@ -18,7 +18,7 @@ const groupHeadingClass = 'text-sm font-semibold text-ink';
 export function Footer({ flush = false }: { flush?: boolean }) {
   const { content } = useEventContent();
   const { event } = content;
-  const organizer = getOrganizer(content);
+  const organizers = getOrganizers(content);
   const coOrganizers = getCoOrganizers(content);
   const timing = getEventTiming(event.date);
   const { email, whatsapp, instagram } = event.contact;
@@ -82,14 +82,14 @@ export function Footer({ flush = false }: { flush?: boolean }) {
         <div>
           <h2 className={groupHeadingClass}>Organizers</h2>
           <ul className="mt-3">
-            {organizer && (
-              <li>
+            {organizers.map((organizer) => (
+              <li key={organizer.id}>
                 <Link to={ORGANIZERS_PATH} className={footerLinkClass}>
                   {organizer.shortName}
                   <span className="ml-2 text-xs font-semibold text-accent-mark">Organizer</span>
                 </Link>
               </li>
-            )}
+            ))}
             {coOrganizers.map((society) => (
               <li key={society.id}>
                 <Link to={ORGANIZERS_PATH} className={footerLinkClass}>
@@ -144,8 +144,17 @@ export function Footer({ flush = false }: { flush?: boolean }) {
       </Container>
       <div className="border-t border-border">
         <Container className="flex flex-col gap-3 py-6 text-xs text-ink-muted lg:flex-row lg:items-center lg:justify-between lg:gap-8">
-          <p>
-            {event.name} {event.edition} is organized by {organizer?.name ?? 'GDGoC BULC'}.
+          <p className="flex flex-wrap items-center gap-2.5">
+            {organizers.map(
+              (organizer) =>
+                organizer.logo && (
+                  <LogoTile key={organizer.id} logo={organizer.logo} alt="" size="xs" />
+                ),
+            )}
+            <span>
+              {event.name} {event.edition} is organized by{' '}
+              {organizerCredit(content, 'name') || 'its organizing societies'}.
+            </span>
           </p>
           <nav aria-label="Legal">
             <ul className="flex flex-wrap gap-x-6">

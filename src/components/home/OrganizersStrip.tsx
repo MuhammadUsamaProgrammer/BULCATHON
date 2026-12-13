@@ -3,16 +3,17 @@ import { Link } from 'react-router';
 import { LogoTile, SocietyLogo } from '@/components/event/SocietyLogo';
 import { Container } from '@/components/ui/Container';
 import { Eyebrow } from '@/components/ui/SectionHeading';
-import { getCoOrganizers, getCompetitionsBySociety, getOrganizer } from '@/domain/content';
+import { getCoOrganizers, getCompetitionsBySociety, getOrganizers } from '@/domain/content';
 import type { EventContent } from '@/domain/types';
 
 /**
- * Organizer hierarchy with the supplied marks (F01): GDGoC BULC first and
- * largest, the five co-organizers as an even row of tiles, and the host
- * university shown apart from the societies.
+ * Organizer hierarchy with the supplied marks (F01): the official organizers
+ * (GDGoC BULC and the Debating Society) side by side at the same size, the
+ * co-organizers as an even row of tiles, and the host university shown apart
+ * from the societies.
  */
 export function OrganizersStrip({ content }: { content: EventContent }) {
-  const organizer = getOrganizer(content);
+  const organizers = getOrganizers(content);
   const coOrganizers = getCoOrganizers(content);
   const { venue } = content.event;
 
@@ -38,31 +39,39 @@ export function OrganizersStrip({ content }: { content: EventContent }) {
           </Link>
         </div>
 
-        <div className="mt-10 grid gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,2fr)] lg:gap-6">
-          {organizer && (
-            <div className="flex flex-col justify-between gap-8 rounded-[var(--radius-feature)] on-ink p-6 sm:p-8">
-              <div className="flex items-center gap-5">
-                <SocietyLogo society={organizer} size="2xl" />
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-brand-cyan">Organizer</p>
-                  <h3 className="mt-1 text-[1.375rem] leading-tight font-bold tracking-[-0.02em] text-white">
-                    {organizer.name}
-                  </h3>
-                </div>
-              </div>
-              <p className="text-[0.9375rem] leading-relaxed text-ink-secondary">
-                Runs{' '}
-                {getCompetitionsBySociety(content, organizer.id)
-                  .map((competition) => competition.shortName)
-                  .join(', ')}{' '}
-                and leads {content.event.name} {content.event.edition}.
-              </p>
-            </div>
+        <div className="mt-10 grid gap-5 lg:gap-6">
+          {organizers.length > 0 && (
+            <ul
+              aria-label="Organizers"
+              className="grid gap-x-6 gap-y-8 rounded-[var(--radius-feature)] on-ink p-6 sm:p-8 md:grid-cols-2"
+            >
+              {organizers.map((organizer) => (
+                <li key={organizer.id} className="flex flex-col gap-6">
+                  <div className="flex items-center gap-5">
+                    <SocietyLogo society={organizer} size="2xl" />
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-brand-cyan">Organizer</p>
+                      <h3 className="mt-1 text-[1.375rem] leading-tight font-bold tracking-[-0.02em] text-white">
+                        {organizer.name}
+                      </h3>
+                    </div>
+                  </div>
+                  <p className="text-[0.9375rem] leading-relaxed text-ink-secondary">
+                    Runs{' '}
+                    {getCompetitionsBySociety(content, organizer.id)
+                      .map((competition) => competition.shortName)
+                      .join(', ')}{' '}
+                    and {organizers.length > 1 ? 'co-leads' : 'leads'} {content.event.name}{' '}
+                    {content.event.edition}.
+                  </p>
+                </li>
+              ))}
+            </ul>
           )}
 
           <div className="rounded-[var(--radius-feature)] border border-border bg-surface p-6 sm:p-8">
             <p className="text-sm font-semibold text-ink-secondary">Co-organizers</p>
-            <ul className="mt-5 grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 lg:grid-cols-5">
+            <ul className="mt-5 grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-4">
               {coOrganizers.map((society) => (
                 <li key={society.id} className="flex flex-col items-center text-center">
                   <SocietyLogo society={society} size="xl" />

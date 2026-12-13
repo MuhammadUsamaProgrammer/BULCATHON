@@ -43,6 +43,36 @@ describe('Home page', () => {
     expect(stats).not.toHaveTextContent(/open/i);
   });
 
+  it('credits both official organizers in the hero and footer, with both logos', async () => {
+    renderApp('/');
+    const hero = (await screen.findByRole('heading', { level: 1 })).closest(
+      'section',
+    ) as HTMLElement;
+    expect(hero).toHaveTextContent('GDGoC BULC & Debating Society present the first edition');
+    const heroLogos = [...hero.querySelectorAll('img[src^="/assets/societies/"]')];
+    expect(heroLogos.map((img) => img.getAttribute('src'))).toEqual([
+      expect.stringContaining('gdg-on-campus-bulc'),
+      expect.stringContaining('debating-society-bulc'),
+    ]);
+
+    const footer = screen.getByRole('contentinfo');
+    expect(footer).toHaveTextContent(
+      'BULCATHON 2026 is organized by Google Developer Groups on Campus BULC & Debating Society, Bahria University.',
+    );
+    const footerOrganizers = within(footer)
+      .getByRole('heading', { level: 2, name: 'Organizers' })
+      .closest('div') as HTMLElement;
+    const entries = within(footerOrganizers)
+      .getAllByRole('link')
+      .map((link) => link.textContent);
+    expect(entries.filter((text) => text?.includes('Debating Society'))).toHaveLength(1);
+    expect(entries.filter((text) => text?.endsWith('Organizer'))).toEqual([
+      'GDGoC BULCOrganizer',
+      'Debating SocietyOrganizer',
+    ]);
+    expect(entries).toHaveLength(6);
+  });
+
   it('shows the official about and invitation copy', async () => {
     renderApp('/');
     const about = (
@@ -139,20 +169,30 @@ describe('Home page', () => {
     );
   });
 
-  it('shows the organizer, five co-organizers and the host venue with logos (F01)', async () => {
+  it('shows both organizers equally, four co-organizers and the host venue with logos (F01)', async () => {
     renderApp('/');
     const organizers = (
       await screen.findByRole('heading', { level: 2, name: 'Six societies, one festival' })
     ).closest('section') as HTMLElement;
-    expect(within(organizers).getByText('Organizer')).toBeInTheDocument();
+    const leads = within(organizers).getByRole('list', { name: 'Organizers' });
+    expect(within(leads).getAllByText('Organizer')).toHaveLength(2);
     expect(
-      within(organizers).getByRole('heading', { level: 3, name: /Google Developer Groups/ }),
-    ).toBeInTheDocument();
+      within(leads)
+        .getAllByRole('heading', { level: 3 })
+        .map((heading) => heading.textContent),
+    ).toEqual(['Google Developer Groups on Campus BULC', 'Debating Society, Bahria University']);
+    // Equal prominence: both marks are drawn at the same size.
+    const sizes = [...leads.querySelectorAll('img')].map((img) =>
+      img.parentElement?.className.match(/(?:sm:)?size-\S+/g),
+    );
+    expect(sizes).toEqual([
+      ['size-32', 'sm:size-36'],
+      ['size-32', 'sm:size-36'],
+    ]);
     for (const name of [
       'TEDx Bahria University',
       'OWASP BULC Chapter',
       'RIZQ BULC Chapter',
-      'Debating Society, Bahria University',
       'Canva Student Community BULC',
     ]) {
       expect(within(organizers).getByText(name)).toBeInTheDocument();
@@ -247,10 +287,15 @@ describe('DJ Night page', () => {
 });
 
 describe('Organizers page', () => {
-  it('shows GDGoC BULC as organizer and five co-organizers with logos, formats and socials (F01, F09)', async () => {
+  it('shows GDGoC BULC and the Debating Society as organizers, four co-organizers, formats and socials (F01, F09)', async () => {
     renderApp('/organizers');
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Organizers' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Organized by GDGoC BULC & Debating Society with 4 co-organizing societies at Bahria University Lahore Campus.',
+      ),
     ).toBeInTheDocument();
     const organizer = screen
       .getByRole('heading', { level: 3, name: /Google Developer Groups on Campus BULC/ })
@@ -259,10 +304,15 @@ describe('Organizers page', () => {
     for (const name of ['Cloud Quest', 'Data Hackathon', 'Vibe Coding Web Dev Competition']) {
       expect(within(organizer).getByRole('link', { name: new RegExp(name) })).toBeInTheDocument();
     }
+    const organizersSection = within(screen.getByRole('main'))
+      .getByRole('heading', { level: 2, name: 'Organizers' })
+      .closest('section') as HTMLElement;
+    expect(within(organizersSection).getAllByRole('article')).toHaveLength(2);
     const coOrganizers = screen
       .getByRole('heading', { level: 2, name: 'Co-organizers' })
       .closest('section') as HTMLElement;
-    expect(within(coOrganizers).getAllByRole('article')).toHaveLength(5);
+    expect(within(coOrganizers).getAllByRole('article')).toHaveLength(4);
+    expect(within(coOrganizers).queryByText(/Debating Society/)).not.toBeInTheDocument();
     expect(within(coOrganizers).getByRole('link', { name: /TEDTalk Session/ })).toHaveAttribute(
       'href',
       '/sessions#tedtalk',
@@ -271,7 +321,13 @@ describe('Organizers page', () => {
     const debating = screen
       .getByRole('heading', { level: 3, name: 'Debating Society, Bahria University' })
       .closest('article') as HTMLElement;
-    expect(debating).toHaveTextContent('Co-organizer');
+    expect(debating).toHaveTextContent('Organizer');
+    expect(debating).not.toHaveTextContent('Co-organizer');
+    expect(
+      within(debating).getByRole('link', { name: /One Day MUN Committee/ }),
+    ).toBeInTheDocument();
+    // Equal prominence: both organizer cards use the same featured layout.
+    expect(debating.className).toBe(organizer.className);
     const instagram = within(debating).getByRole('link', {
       name: 'Debating Society on Instagram (opens in a new tab)',
     });

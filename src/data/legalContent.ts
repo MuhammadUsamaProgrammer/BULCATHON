@@ -53,7 +53,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       blocks: [
         {
           kind: 'paragraph',
-          text: `This policy explains what information the BULCATHON 2026 website collects, why it is needed, where it is kept, who can see it and when it is deleted. The data controller is the ${DATA_CONTROLLER} (“we”). BULCATHON 2026 is organized by {{event.organizer}} with its co-organizer societies and hosted at {{event.venue}}.`,
+          text: `This policy explains what information the BULCATHON 2026 website collects, why it is needed, where it is kept, who can see it and when it is deleted. The data controller is the ${DATA_CONTROLLER} (“we”). BULCATHON 2026 is organized by {{event.organizer}}, with their co-organizer societies, and hosted at {{event.venue}}.`,
         },
       ],
     },

@@ -45,6 +45,27 @@ describe('validateEventContent', () => {
     );
   });
 
+  it('requires the event organizers to match the organizer-role societies', () => {
+    const demoted = cloneContent();
+    const debating = demoted.societies.find((society) => society.id === 'debates-bulc');
+    if (debating) debating.role = 'co-organizer';
+    expect(messagesFor(demoted)).toContainEqual(
+      expect.stringContaining('event.organizerIds: Event organizers must be exactly'),
+    );
+
+    const duplicated = cloneContent();
+    duplicated.event.organizerIds.push('debates-bulc');
+    expect(messagesFor(duplicated)).toContainEqual(
+      expect.stringContaining('Organizer "debates-bulc" is listed twice'),
+    );
+
+    const none = cloneContent();
+    none.event.organizerIds = [];
+    expect(messagesFor(none)).toContainEqual(
+      expect.stringContaining('At least one organizer is required'),
+    );
+  });
+
   it.each([
     ['negative', -300],
     ['fractional', 299.5],

@@ -512,7 +512,11 @@ export interface EventInfo {
   date: EventDate;
   /** Host venue. Its logo is shown separately from the societies. */
   venue: { name: string; shortName: string; city: string; logo: LogoAsset | null };
-  organizerId: SocietyId;
+  /**
+   * The official organizers, in display order. They have equal standing:
+   * every organizer is shown with the same logo size and the same label.
+   */
+  organizerIds: SocietyId[];
   eligibility: string;
   contact: ContactDetails;
 }

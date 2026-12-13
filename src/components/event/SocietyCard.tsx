@@ -67,7 +67,7 @@ export interface SocietyCardProps {
   society: Society;
   competitions: Competition[];
   sessions: Session[];
-  /** The organizer is drawn larger on a brand-ink panel. */
+  /** Organizers are drawn larger on a brand-ink panel, two to a row on wide screens. */
   featured?: boolean;
   headingLevel?: 'h2' | 'h3';
 }
@@ -123,7 +123,7 @@ export function SocietyCard({
           <Heading
             className={cn(
               'mt-1 leading-tight font-bold tracking-[-0.02em] text-ink',
-              featured ? 'text-[1.75rem] sm:text-[2.25rem]' : 'text-[1.3125rem]',
+              featured ? 'text-[1.75rem] sm:text-[2.25rem] lg:text-[1.75rem]' : 'text-[1.3125rem]',
             )}
           >
             {society.name}

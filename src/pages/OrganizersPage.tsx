@@ -7,20 +7,23 @@ import { SectionHeading } from '@/components/ui/SectionHeading';
 import {
   getCoOrganizers,
   getCompetitionsBySociety,
-  getOrganizer,
+  getOrganizers,
   getSessionsBySociety,
+  organizerCredit,
 } from '@/domain/content';
 import type { Society } from '@/domain/types';
 import { useEventContent } from '@/hooks/useEventContent';
 
 /**
- * Organizers (F01, F09): GDGoC BULC as organizer, the five co-organizers with
- * their supplied logos, the formats each runs and their social links, and the
- * host university shown apart from the societies.
+ * Organizers (F01, F09): GDGoC BULC and the Debating Society as equal
+ * official organizers, the co-organizers with their supplied logos, the
+ * formats each runs and their social links, and the host university shown
+ * apart from the societies.
  */
 export function OrganizersPage() {
   const { content } = useEventContent();
-  const organizer = getOrganizer(content);
+  const organizers = getOrganizers(content);
+  const credit = organizerCredit(content);
   const coOrganizers = getCoOrganizers(content);
   const { venue } = content.event;
 
@@ -34,20 +37,26 @@ export function OrganizersPage() {
     <>
       <PageMeta
         title="Organizers"
-        description={`BULCATHON 2026 is organized by ${organizer?.name ?? 'GDGoC BULC'} with ${coOrganizers.length} co-organizing societies.`}
+        description={`BULCATHON 2026 is organized by ${credit} with ${coOrganizers.length} co-organizing societies.`}
       />
       <PageHeader
         eyebrow="The organizers"
         title="Organizers"
-        description={`Organized by ${organizer?.shortName ?? 'GDGoC BULC'} with ${coOrganizers.length} co-organizing societies at ${venue.name}.`}
+        description={`Organized by ${credit} with ${coOrganizers.length} co-organizing societies at ${venue.name}.`}
       />
       <Container className="space-y-16 py-12 sm:py-16">
-        {organizer && (
+        {organizers.length > 0 && (
           <section aria-labelledby="organizer-heading">
             <h2 id="organizer-heading" className="sr-only">
-              Organizer
+              {organizers.length > 1 ? 'Organizers' : 'Organizer'}
             </h2>
-            <SocietyCard {...cardProps(organizer)} featured headingLevel="h3" />
+            <ul className="grid gap-5 lg:grid-cols-2">
+              {organizers.map((organizer) => (
+                <li key={organizer.id}>
+                  <SocietyCard {...cardProps(organizer)} featured headingLevel="h3" />
+                </li>
+              ))}
+            </ul>
           </section>
         )}
 
@@ -55,7 +64,7 @@ export function OrganizersPage() {
           <SectionHeading
             id="co-organizers-heading"
             title="Co-organizers"
-            description="Five societies run formats across the day."
+            description="Societies that run formats across the day with the organizers."
           />
           <ul className="mt-8 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
             {coOrganizers.map((society) => (

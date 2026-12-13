@@ -928,11 +928,11 @@ export const eventContent: EventContent = {
     editionLabel: 'First edition',
     slogan: 'THINK. BUILD. LEAD.',
     about:
-      'BULCATHON 2026 is the first edition of a one-day inter-university festival of tech, ideas, debate and gaming at Bahria University Lahore Campus. Organized by GDGoC BULC with five co-organizing societies, it brings 11 competitions and 2 open sessions under one roof, and closes with a DJ Night.',
+      'BULCATHON 2026 is the first edition of a one-day inter-university festival of tech, ideas, debate and gaming at Bahria University Lahore Campus. Organized by GDGoC BULC & Debating Society with four co-organizing societies, it brings 11 competitions and 2 open sessions under one roof, and closes with a DJ Night.',
     // Reviewer overrides (F03, F06): the standalone "every university is
     // welcome" line is removed and "register your seat" reads "register".
     invitation: [
-      'GDGoC BULC, together with TEDx Bahria University, OWASP BULC, RIZQ BULC, the Debating Society and Canva Student Community BULC, invites you to the first-ever BULCATHON at Bahria University Lahore Campus on 16 December 2026.',
+      'GDGoC BULC & Debating Society, together with TEDx Bahria University, OWASP BULC, RIZQ BULC and Canva Student Community BULC, invite you to the first-ever BULCATHON at Bahria University Lahore Campus on 16 December 2026.',
       'Code against the clock, hunt flags, pitch a startup, argue a crisis at MUN, or take the gaming crown. Hear from professors and TEDx speakers between rounds. Then stay for the DJ Night that closes the day.',
       'Pick your format, register, and come ready to Think. Build. Lead.',
     ],
@@ -951,7 +951,8 @@ export const eventContent: EventContent = {
       city: 'Lahore',
       logo: logo('bahria-university', '#ffffff', 200),
     },
-    organizerId: 'gdgoc-bulc',
+    // Official co-organizers with equal standing (13 Dec 2026).
+    organizerIds: ['gdgoc-bulc', 'debates-bulc'],
     eligibility: 'Open to BULC students and students of all universities.',
     // Official general event inquiries (13 Dec 2026). The privacy contact in
     // legalContent.ts is separate and unchanged.
@@ -974,6 +975,22 @@ export const eventContent: EventContent = {
       ],
       activitySummary:
         "Runs Cloud Quest, the Data Hackathon, the Vibe Coding Web Dev Competition and The Professors' Panel",
+    },
+    {
+      id: 'debates-bulc',
+      name: 'Debating Society, Bahria University',
+      shortName: 'Debating Society',
+      role: 'organizer',
+      description: null,
+      logo: logo('debating-society-bulc', '#f7f7f7'),
+      links: [
+        {
+          platform: 'instagram',
+          label: 'Debating Society on Instagram',
+          url: 'https://www.instagram.com/bulc.debatingsociety',
+        },
+      ],
+      activitySummary: 'Runs the One Day MUN Committee',
     },
     {
       id: 'tedx-bahria',
@@ -1023,22 +1040,6 @@ export const eventContent: EventContent = {
       ],
       activitySummary:
         'Runs Launchpad Live: RIZQ Social Startup Challenge and the BULCATHON Gaming Arena',
-    },
-    {
-      id: 'debates-bulc',
-      name: 'Debating Society, Bahria University',
-      shortName: 'Debating Society',
-      role: 'co-organizer',
-      description: null,
-      logo: logo('debating-society-bulc', '#f7f7f7'),
-      links: [
-        {
-          platform: 'instagram',
-          label: 'Debating Society on Instagram',
-          url: 'https://www.instagram.com/bulc.debatingsociety',
-        },
-      ],
-      activitySummary: 'Runs the One Day MUN Committee',
     },
     {
       id: 'canva-bulc',

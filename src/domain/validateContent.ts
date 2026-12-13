@@ -277,14 +277,26 @@ export function validateEventContent(content: EventContent): ContentIssue[] {
   for (const duplicate of findDuplicates(content.societies.map((society) => society.id))) {
     issues.push({ path: 'societies', message: `Duplicate society ID "${duplicate}".` });
   }
-  const organizers = content.societies.filter((society) => society.role === 'organizer');
-  if (organizers.length !== 1) {
-    issues.push({ path: 'societies', message: 'Exactly one organizer society is required.' });
+  const organizerRoles = content.societies
+    .filter((society) => society.role === 'organizer')
+    .map((society) => society.id);
+  const { organizerIds } = content.event;
+  if (organizerIds.length === 0) {
+    issues.push({ path: 'event.organizerIds', message: 'At least one organizer is required.' });
   }
-  if (organizers[0] && organizers[0].id !== content.event.organizerId) {
+  for (const duplicate of findDuplicates(organizerIds)) {
     issues.push({
-      path: 'event.organizerId',
-      message: 'Event organizer must reference the organizer society.',
+      path: 'event.organizerIds',
+      message: `Organizer "${duplicate}" is listed twice.`,
+    });
+  }
+  if (
+    organizerRoles.length !== new Set(organizerIds).size ||
+    organizerRoles.some((id) => !organizerIds.includes(id))
+  ) {
+    issues.push({
+      path: 'event.organizerIds',
+      message: 'Event organizers must be exactly the societies with the organizer role.',
     });
   }
   content.societies.forEach((society) => {

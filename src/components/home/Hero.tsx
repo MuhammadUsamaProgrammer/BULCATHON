@@ -3,13 +3,15 @@ import type { CSSProperties, ReactNode } from 'react';
 import { registerPathFor } from '@/app/navigation';
 import { Tagline } from '@/components/brand/Tagline';
 import { Countdown } from '@/components/event/Countdown';
+import { LogoTile } from '@/components/event/SocietyLogo';
 import { ButtonLink } from '@/components/ui/Button';
 import { Container } from '@/components/ui/Container';
 import {
   CATEGORY_LABELS,
   countCompetitionsByCategory,
   getEventStats,
-  getOrganizer,
+  getOrganizers,
+  organizerCredit,
   getVisibleCompetitions,
 } from '@/domain/content';
 import { getEventTiming } from '@/domain/eventDate';
@@ -30,7 +32,7 @@ function joinList(items: string[]): string {
  */
 export function Hero({ content, now }: { content: EventContent; now?: Date }) {
   const { event } = content;
-  const organizer = getOrganizer(content);
+  const organizers = getOrganizers(content);
   const timing = getEventTiming(event.date, now);
   const stats = getEventStats(content);
   const counts = countCompetitionsByCategory(getVisibleCompetitions(content));
@@ -42,9 +44,23 @@ export function Hero({ content, now }: { content: EventContent; now?: Date }) {
     <section aria-labelledby="hero-heading" className="relative isolate overflow-hidden on-ink">
       <Container className="grid gap-10 pt-10 pb-12 sm:pt-14 sm:pb-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-14 lg:pt-12 lg:pb-16 xl:gap-20">
         <div>
-          <p className="animate-rise text-[0.9375rem] font-medium text-ink-secondary">
-            {organizer ? `${organizer.shortName} presents the ` : 'The '}
-            {event.editionLabel.toLowerCase()}
+          <p className="flex animate-rise flex-wrap items-center gap-x-2.5 gap-y-2 text-[0.9375rem] font-medium text-ink-secondary">
+            {organizers.length > 0 && (
+              <span className="flex gap-1.5">
+                {organizers.map(
+                  (organizer) =>
+                    organizer.logo && (
+                      <LogoTile key={organizer.id} logo={organizer.logo} alt="" size="sm" />
+                    ),
+                )}
+              </span>
+            )}
+            <span>
+              {organizers.length > 0
+                ? `${organizerCredit(content)} ${organizers.length > 1 ? 'present' : 'presents'} the `
+                : 'The '}
+              {event.editionLabel.toLowerCase()}
+            </span>
           </p>
           <h1
             id="hero-heading"

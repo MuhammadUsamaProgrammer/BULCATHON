@@ -46,8 +46,24 @@ export function findSociety(content: EventContent, id: SocietyId): Society | und
   return content.societies.find((society) => society.id === id);
 }
 
-export function getOrganizer(content: EventContent): Society | undefined {
-  return findSociety(content, content.event.organizerId);
+/** The official organizers, in display order. */
+export function getOrganizers(content: EventContent): Society[] {
+  return content.event.organizerIds
+    .map((id) => findSociety(content, id))
+    .filter((society): society is Society => society !== undefined);
+}
+
+/**
+ * The organizers' names as one credit line, e.g. "GDGoC BULC & Debating
+ * Society". `name` gives the full names for formal text.
+ */
+export function organizerCredit(
+  content: EventContent,
+  key: 'shortName' | 'name' = 'shortName',
+): string {
+  return getOrganizers(content)
+    .map((society) => society[key])
+    .join(' & ');
 }
 
 export function getCoOrganizers(content: EventContent): Society[] {
@@ -139,7 +155,7 @@ export function resolveContentTokens(text: string, content: EventContent): strin
       content.payment.refundPolicy ??
       'The refund policy is being finalized and will be published here.',
     'event.venue': content.event.venue.name,
-    'event.organizer': getOrganizer(content)?.name ?? 'the organizing societies',
+    'event.organizer': organizerCredit(content, 'name') || 'the organizing societies',
     // D03: sensitive participant data is deleted within 30 days after the event.
     'retention.deleteBy': content.event.date.proposedDate
       ? formatLegalDate(addDays(content.event.date.proposedDate, 30))

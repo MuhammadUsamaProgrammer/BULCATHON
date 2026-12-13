@@ -59,7 +59,9 @@ describe('legal pages', () => {
     ).toHaveAttribute('href', 'https://developers.google.com/terms/api-services-user-data-policy');
     expect(section).toHaveTextContent(/including the Limited Use requirements/);
     // Tokens are resolved, never shown raw.
-    expect(document.body).toHaveTextContent('organized by Google Developer Groups on Campus BULC');
+    expect(document.body).toHaveTextContent(
+      'organized by Google Developer Groups on Campus BULC & Debating Society, Bahria University, with their co-organizer societies',
+    );
     expect(document.body).not.toHaveTextContent('{{');
   });
 

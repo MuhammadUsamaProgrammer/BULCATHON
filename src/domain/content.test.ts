@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { eventContent } from '@/data/eventContent';
 import {
   findCompetitionBySlug,
+  getOrganizers,
   getPrizeSplit,
+  organizerCredit,
   getVisibleCompetitions,
   parseCategoryFilter,
   resolveContentTokens,
@@ -29,6 +31,22 @@ describe('findCompetitionBySlug', () => {
     expect(findCompetitionBySlug(eventContent, 'nope')).toBeUndefined();
     expect(findCompetitionBySlug(eventContent, null)).toBeUndefined();
     expect(findCompetitionBySlug(eventContent, '')).toBeUndefined();
+  });
+});
+
+describe('organizers', () => {
+  it('lists GDGoC BULC and the Debating Society as the official organizers', () => {
+    expect(getOrganizers(eventContent).map((society) => society.id)).toEqual([
+      'gdgoc-bulc',
+      'debates-bulc',
+    ]);
+    expect(organizerCredit(eventContent)).toBe('GDGoC BULC & Debating Society');
+    expect(organizerCredit(eventContent, 'name')).toBe(
+      'Google Developer Groups on Campus BULC & Debating Society, Bahria University',
+    );
+    expect(resolveContentTokens('Organized by {{event.organizer}}', eventContent)).toBe(
+      'Organized by Google Developer Groups on Campus BULC & Debating Society, Bahria University',
+    );
   });
 });
 
