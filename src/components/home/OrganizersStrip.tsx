@@ -47,7 +47,8 @@ export function OrganizersStrip({ content }: { content: EventContent }) {
             >
               {organizers.map((organizer) => (
                 <li key={organizer.id} className="flex flex-col gap-6">
-                  <div className="flex items-center gap-5">
+                  {/* Stacked on the narrowest phones so long names keep their width. */}
+                  <div className="flex flex-col items-start gap-4 min-[400px]:flex-row min-[400px]:items-center min-[400px]:gap-5">
                     <SocietyLogo society={organizer} size="2xl" />
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-brand-cyan">Organizer</p>
