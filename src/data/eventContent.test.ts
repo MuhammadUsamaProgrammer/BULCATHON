@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   countCompetitionsByCategory,
@@ -236,7 +237,7 @@ describe('canonical event content', () => {
     expect(text('cloud-quest')).toContain('FullName_Cloud');
     expect(text('cloud-quest')).toContain('MCQ Google Form');
     expect(text('cloud-quest')).not.toContain('PDF');
-    expect(text('data-hackathon')).toContain('submission.csv');
+    expect(text('data-hackathon')).toContain('150 minutes.');
     expect(text('graphic-design')).toContain('AI-generated images, designs or text');
     expect(text('launchpad-live')).toContain(
       'Pitch deck submission is mandatory for Launchpad Live. Submission instructions and the deadline will be communicated separately by the organizers.',
@@ -265,6 +266,8 @@ describe('canonical event content', () => {
       '17 December',
       '2026-12-17',
       'Debates Society',
+      'natural language processing',
+      'submission.csv',
       'Canva Student Chapter',
       'Little Stars',
       '"business"',
@@ -351,7 +354,11 @@ describe('canonical event content', () => {
   });
 
   it('contains no invented contact details, and only the confirmed payment account and refund policy', () => {
-    expect(eventContent.event.contact).toEqual({ email: null, whatsapp: null, instagram: null });
+    expect(eventContent.event.contact).toEqual({
+      email: 'gdgoc.bulc@bahria.edu.pk',
+      whatsapp: null,
+      instagram: null,
+    });
     expect(eventContent.payment.methods).toEqual([
       expect.objectContaining({
         kind: 'bank',
@@ -364,9 +371,47 @@ describe('canonical event content', () => {
       /^Registrations cancelled by participants are non-refundable\./,
     );
     expect(eventContent.registration.liveRegistrationEnabled).toBe(false);
-    for (const society of eventContent.societies) {
-      expect(society.links).toEqual([]);
-    }
+  });
+
+  it('links each society to its official Instagram account and nothing else', () => {
+    expect(
+      Object.fromEntries(
+        eventContent.societies.map((s) => [s.id, s.links.map((l) => [l.platform, l.url])]),
+      ),
+    ).toEqual({
+      'gdgoc-bulc': [['instagram', 'https://www.instagram.com/gdgoc.bulc']],
+      'tedx-bahria': [['instagram', 'https://www.instagram.com/tedxbulc']],
+      'owasp-bulc': [['instagram', 'https://www.instagram.com/owasp.bulc']],
+      'rizq-bulc': [['instagram', 'https://www.instagram.com/rizq.bulc']],
+      'debates-bulc': [['instagram', 'https://www.instagram.com/bulc.debatingsociety']],
+      'canva-bulc': [['instagram', 'https://www.instagram.com/canva.bulc']],
+    });
+  });
+
+  it('uses the official Data Hackathon format without changing its registration setup', () => {
+    const data = competition('data-hackathon');
+    expect(data.summary).toBe(
+      'A 150-minute solo data competition where students from different universities investigate a cybersecurity incident at a fictional payment processor.',
+    );
+    expect(data.sections.rules?.[0]?.table?.rows.map((row) => row[0])).toEqual([
+      'Participation',
+      'Duration',
+      'Structure',
+      'Materials',
+      'Tools',
+      'Evaluation',
+      'Progression',
+    ]);
+    expect(data.sections.submission).toBeNull();
+    expect(data.sections.judging).toBeNull();
+    // Registration configuration stays as it was: solo entry, same fees and prizes.
+    expect(data.entry).toEqual({ kind: 'individual', label: 'Individual' });
+    expect(data.fee.basis).toBe('per_person');
+    expect([data.fee.bulc.amount, data.fee.outsider.amount]).toEqual([300, 1000]);
+    expect(data.capacity).toEqual({ cap: null, unit: 'participants' });
+    expect([data.prizes.winner.amount, data.prizes.runnerUp.amount]).toEqual([5000, 3000]);
+    expect(data.rulesDocument?.href).toBe('/downloads/bulcathon-data-competition-format.docx');
+    expect(existsSync(`public${data.rulesDocument?.href}`)).toBe(true);
   });
 
   it('uses the supplied logo for every society and the venue (F01)', () => {

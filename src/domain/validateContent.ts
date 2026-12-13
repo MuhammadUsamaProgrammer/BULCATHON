@@ -113,6 +113,17 @@ function checkCompetition(
     });
   }
 
+  const document = competition.rulesDocument;
+  if (
+    document &&
+    (!/^\/downloads\/[a-z0-9-]+\.(docx|pdf)$/.test(document.href) || !document.label.trim())
+  ) {
+    issues.push({
+      path: `${base}.rulesDocument`,
+      message: 'Rules documents need a label and a public file under /downloads/.',
+    });
+  }
+
   if (competition.groupId !== null && !groupIds.has(competition.groupId)) {
     issues.push({
       path: `${base}.groupId`,

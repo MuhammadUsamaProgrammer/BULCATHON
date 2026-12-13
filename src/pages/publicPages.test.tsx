@@ -267,7 +267,18 @@ describe('Organizers page', () => {
       'href',
       '/sessions#tedtalk',
     );
-    expect(screen.getAllByText('Social links coming soon')).toHaveLength(6);
+    expect(screen.queryByText('Social links coming soon')).not.toBeInTheDocument();
+    const debating = screen
+      .getByRole('heading', { level: 3, name: 'Debating Society, Bahria University' })
+      .closest('article') as HTMLElement;
+    expect(debating).toHaveTextContent('Co-organizer');
+    const instagram = within(debating).getByRole('link', {
+      name: 'Debating Society on Instagram (opens in a new tab)',
+    });
+    expect(instagram).toHaveAttribute('href', 'https://www.instagram.com/bulc.debatingsociety');
+    expect(instagram).toHaveAttribute('target', '_blank');
+    expect(instagram).toHaveAttribute('rel', 'noreferrer noopener');
+    expect(screen.getAllByRole('link', { name: /on Instagram/ })).toHaveLength(6);
     expect(screen.getByText('Bahria University Lahore Campus, Lahore')).toBeInTheDocument();
   });
 
@@ -444,14 +455,16 @@ describe('FAQ & Contact page', () => {
     expect(question).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('marks unconfirmed contact details as coming soon under #contact', async () => {
+  it('shows the official event email under #contact and marks the rest as coming soon', async () => {
     const { container } = renderApp('/faq');
     await screen.findByRole('heading', { level: 1 });
     const contact = container.querySelector('#contact') as HTMLElement;
-    expect(within(contact).getAllByText('Coming soon')).toHaveLength(3);
-    expect(
-      within(contact).queryByRole('link', { name: /mailto|instagram/i }),
-    ).not.toBeInTheDocument();
+    expect(within(contact).getByRole('link', { name: 'gdgoc.bulc@bahria.edu.pk' })).toHaveAttribute(
+      'href',
+      'mailto:gdgoc.bulc@bahria.edu.pk',
+    );
+    expect(within(contact).getAllByText('Coming soon')).toHaveLength(2);
+    expect(within(contact).getAllByRole('link', { name: /on Instagram/ })).toHaveLength(6);
   });
 });
 

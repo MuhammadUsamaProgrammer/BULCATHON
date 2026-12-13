@@ -87,7 +87,11 @@ export function FAQContactPage() {
           <SectionHeading
             id="contact-heading"
             title="Contact"
-            description="Official contact details will be published here once confirmed by the organizers."
+            description={
+              email
+                ? 'For general event inquiries, email the organizers. Other contact details will be published here once confirmed.'
+                : 'Official contact details will be published here once confirmed by the organizers.'
+            }
           />
           <div className="mt-8 grid gap-4 md:grid-cols-3">
             <ContactCard icon={<Mail aria-hidden className="size-5" />} title="Event email">

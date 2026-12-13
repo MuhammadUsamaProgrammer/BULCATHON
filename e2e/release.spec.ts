@@ -93,6 +93,15 @@ test.describe('official revision release checks', () => {
         expect(href, `placeholder link on ${route}`).not.toMatch(/^(#|javascript:)?$/);
         if (!href.startsWith('/') || href.startsWith('//')) continue;
         const path = href.split('#')[0] ?? '';
+        if (path.startsWith('/downloads/')) {
+          // Public files, not pages: they must be served as themselves, not the app shell.
+          if (seen.has(path)) continue;
+          seen.add(path);
+          const response = await page.request.get(path);
+          expect(response.status(), `${path} should be served`).toBe(200);
+          expect(response.headers()['content-type'] ?? '', path).not.toContain('text/html');
+          continue;
+        }
         if (path && !path.startsWith('/admin') && !seen.has(path)) queue.push(path);
       }
     }

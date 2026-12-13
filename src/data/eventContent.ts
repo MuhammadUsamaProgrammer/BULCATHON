@@ -165,8 +165,11 @@ const competitions: Competition[] = [
     name: 'Data Hackathon',
     shortName: 'Data Hackathon',
     tagline: null,
+    // Official format and rules: "BULCathon Data Competition Format" (13 Dec
+    // 2026), which supersedes the earlier NLP brief. Served as a download from
+    // public/downloads/. Fees, prizes, capacity and entry stay unchanged.
     summary:
-      'A natural language processing challenge: classify multilingual customer-support complaints.',
+      'A 150-minute solo data competition where students from different universities investigate a cybersecurity incident at a fictional payment processor.',
     category: 'tech',
     societyId: 'gdgoc-bulc',
     societyCredit: 'organized',
@@ -180,47 +183,57 @@ const competitions: Competition[] = [
       overview: [
         {
           paragraphs: [
-            'A natural language processing and predictive modelling challenge. Build a model that classifies multilingual customer-support complaints, including informal expressions, spelling variations and mixed-language text.',
-            'You receive training data, test data and a sample submission file. Use the training data to build your model and the test data to generate final predictions.',
+            'A 150-minute solo data competition where students from different universities investigate a cybersecurity incident at a fictional payment processor.',
+          ],
+        },
+        {
+          heading: 'The challenge',
+          paragraphs: [
+            'Two merchants report changes to their payout details that they did not authorize. One batch of payments has already gone out, and the next is approaching its cutoff. Participants act as analysts, using synthetic records and threat intelligence to reconstruct what happened, assess how much money is at risk, and recommend which payouts to hold.',
           ],
         },
       ],
       rules: [
         {
-          heading: 'Allowed',
-          bullets: [
-            'AI tools and large language models',
-            'Google Colab, VS Code, Jupyter Notebook or any suitable environment',
-            'Python libraries and machine learning frameworks',
-          ],
-          paragraphs: [
-            'Preprocessing, text cleaning, feature engineering, and traditional or deep learning models are all encouraged.',
-          ],
-        },
-        {
-          heading: 'Not allowed',
-          bullets: [
-            'Accessing hidden test labels',
-            'Manually editing test predictions',
-            'Exploiting the evaluation system',
-            'Sharing solutions with other competitors',
-          ],
+          heading: 'Competition format',
+          table: {
+            caption: 'Data Hackathon competition format',
+            columns: ['Component', 'Details'],
+            rows: [
+              ['Participation', 'Individual entries from participating universities.'],
+              ['Duration', '150 minutes.'],
+              ['Structure', 'One round and one case, with core and advanced objectives.'],
+              [
+                'Materials',
+                'All datasets, instructions, and case constraints are available at the start.',
+              ],
+              [
+                'Tools',
+                'AI assistants are permitted. Participants may choose their own tools and analytical methods.',
+              ],
+              [
+                'Evaluation',
+                'Entries are assessed privately on the accuracy of their findings, the evidence supporting them, and the reasoning for their recommended response.',
+              ],
+              [
+                'Progression',
+                'All participants have the full competition window. There are no eliminations and no live leaderboard.',
+              ],
+            ],
+          },
         },
       ],
-      submission: [
-        {
-          bullets: [
-            'A. submission.csv with predictions for the test records, in the format of sample_submission.csv',
-            'B. Your complete source code as .ipynb or .py for verification',
-          ],
-          paragraphs: ['Late submissions are not accepted.'],
-        },
-      ],
+      submission: null,
       judging: null,
     },
     featured: null,
     extraFields: [],
     registrationOpen: true,
+    rulesDocument: {
+      label: 'Download Competition Format',
+      href: '/downloads/bulcathon-data-competition-format.docx',
+      description: 'Official format and rules, Word document (37 KB)',
+    },
     visible: true,
   },
   {
@@ -940,7 +953,9 @@ export const eventContent: EventContent = {
     },
     organizerId: 'gdgoc-bulc',
     eligibility: 'Open to BULC students and students of all universities.',
-    contact: { email: null, whatsapp: null, instagram: null },
+    // Official general event inquiries (13 Dec 2026). The privacy contact in
+    // legalContent.ts is separate and unchanged.
+    contact: { email: 'gdgoc.bulc@bahria.edu.pk', whatsapp: null, instagram: null },
   },
   societies: [
     {
@@ -950,7 +965,13 @@ export const eventContent: EventContent = {
       role: 'organizer',
       description: null,
       logo: logo('gdg-on-campus-bulc', '#000000'),
-      links: [],
+      links: [
+        {
+          platform: 'instagram',
+          label: 'GDGoC BULC on Instagram',
+          url: 'https://www.instagram.com/gdgoc.bulc',
+        },
+      ],
       activitySummary:
         "Runs Cloud Quest, the Data Hackathon, the Vibe Coding Web Dev Competition and The Professors' Panel",
     },
@@ -961,7 +982,13 @@ export const eventContent: EventContent = {
       role: 'co-organizer',
       description: null,
       logo: logo('tedx-bahria', '#000000'),
-      links: [],
+      links: [
+        {
+          platform: 'instagram',
+          label: 'TEDx Bahria University on Instagram',
+          url: 'https://www.instagram.com/tedxbulc',
+        },
+      ],
       activitySummary: 'Runs the TEDTalk Session',
     },
     {
@@ -971,7 +998,13 @@ export const eventContent: EventContent = {
       role: 'co-organizer',
       description: null,
       logo: logo('owasp-bulc', '#ffffff'),
-      links: [],
+      links: [
+        {
+          platform: 'instagram',
+          label: 'OWASP BULC on Instagram',
+          url: 'https://www.instagram.com/owasp.bulc',
+        },
+      ],
       activitySummary: 'Runs Capture the Flag',
     },
     {
@@ -981,7 +1014,13 @@ export const eventContent: EventContent = {
       role: 'co-organizer',
       description: null,
       logo: logo('rizq-bulc', '#ffffff'),
-      links: [],
+      links: [
+        {
+          platform: 'instagram',
+          label: 'RIZQ BULC on Instagram',
+          url: 'https://www.instagram.com/rizq.bulc',
+        },
+      ],
       activitySummary:
         'Runs Launchpad Live: RIZQ Social Startup Challenge and the BULCATHON Gaming Arena',
     },
@@ -992,7 +1031,13 @@ export const eventContent: EventContent = {
       role: 'co-organizer',
       description: null,
       logo: logo('debating-society-bulc', '#f7f7f7'),
-      links: [],
+      links: [
+        {
+          platform: 'instagram',
+          label: 'Debating Society on Instagram',
+          url: 'https://www.instagram.com/bulc.debatingsociety',
+        },
+      ],
       activitySummary: 'Runs the One Day MUN Committee',
     },
     {
@@ -1002,7 +1047,13 @@ export const eventContent: EventContent = {
       role: 'co-organizer',
       description: null,
       logo: logo('canva-bulc', '#ffffff'),
-      links: [],
+      links: [
+        {
+          platform: 'instagram',
+          label: 'Canva BULC on Instagram',
+          url: 'https://www.instagram.com/canva.bulc',
+        },
+      ],
       activitySummary: 'Powers the Graphic Designing Competition',
     },
   ],

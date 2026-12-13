@@ -1,4 +1,4 @@
-import { ArrowRight, ChevronRight, Gift, Trophy, Users } from 'lucide-react';
+import { ArrowRight, ChevronRight, Download, FileText, Gift, Trophy, Users } from 'lucide-react';
 import { Link, useParams } from 'react-router';
 import { RULES_PATH } from '@/app/navigation';
 import { CATEGORY_TONES } from '@/components/event/categories';
@@ -10,6 +10,7 @@ import { RegistrationStatusBadge } from '@/components/event/RegistrationStatusBa
 import { SocietyLogo } from '@/components/event/SocietyLogo';
 import { PageMeta } from '@/components/layout/PageMeta';
 import { Badge } from '@/components/ui/Badge';
+import { buttonClasses } from '@/components/ui/buttonStyles';
 import { Notice } from '@/components/ui/Notice';
 import { Card } from '@/components/ui/Card';
 import { Container } from '@/components/ui/Container';
@@ -18,6 +19,7 @@ import { describePrizes } from '@/domain/feeDisplay';
 import type { Competition, CompetitionSections } from '@/domain/types';
 import { useCompetitionEntries } from '@/hooks/useCompetitionEntries';
 import { useEventContent } from '@/hooks/useEventContent';
+import { cn } from '@/lib/cn';
 import { NotFoundPage } from './NotFoundPage';
 
 /** The brief's competition template. Sections the organizers did not supply are omitted. */
@@ -135,6 +137,25 @@ export function CompetitionDetailPage() {
                 {title}
               </h2>
               <ContentSectionView section={competition.sections[key]} />
+              {key === 'rules' && competition.rulesDocument && (
+                <div className="mt-6 flex flex-col gap-3 rounded-[var(--radius-card)] border border-border bg-surface p-5 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex items-start gap-3">
+                    <FileText aria-hidden className="mt-0.5 size-5 shrink-0 text-cyan" />
+                    <p className="text-sm text-fg-muted">{competition.rulesDocument.description}</p>
+                  </div>
+                  <a
+                    href={competition.rulesDocument.href}
+                    download
+                    className={cn(
+                      buttonClasses({ variant: 'secondary', size: 'sm' }),
+                      'w-full shrink-0 whitespace-normal sm:w-auto',
+                    )}
+                  >
+                    <Download aria-hidden className="size-4" />
+                    {competition.rulesDocument.label}
+                  </a>
+                </div>
+              )}
             </section>
           ))}
 

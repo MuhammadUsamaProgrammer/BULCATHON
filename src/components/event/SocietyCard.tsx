@@ -13,9 +13,30 @@ const PLATFORM_LABELS: Record<SocialPlatform, string> = {
   youtube: 'YouTube',
 };
 
+/** Instagram glyph (lucide 1.x ships no brand icons), drawn in the lucide style. */
+function InstagramIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+      <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+      <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+    </svg>
+  );
+}
+
 /**
  * A society's verified social links (F09). Until a society supplies them the
- * card says so plainly: no guessed handles, no `#` placeholders.
+ * card says so plainly: no guessed handles, no `#` placeholders. The visible
+ * text is the platform; the accessible name also names the society.
  */
 export function SocialLinks({ society }: { society: Society }) {
   if (society.links.length === 0) {
@@ -29,11 +50,12 @@ export function SocialLinks({ society }: { society: Society }) {
             href={link.url}
             target="_blank"
             rel="noreferrer noopener"
+            aria-label={`${link.label || `${society.shortName} on ${PLATFORM_LABELS[link.platform]}`} (opens in a new tab)`}
             className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-link hover:text-ink"
           >
-            {link.label || PLATFORM_LABELS[link.platform]}
+            {link.platform === 'instagram' && <InstagramIcon className="size-4" />}
+            {PLATFORM_LABELS[link.platform]}
             <ExternalLink aria-hidden className="size-3.5" />
-            <span className="sr-only"> (opens in a new tab)</span>
           </a>
         </li>
       ))}

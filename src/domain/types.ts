@@ -277,7 +277,19 @@ export interface Competition {
    * confirmation. Never names a deadline the organizers have not announced.
    */
   submissionNotice?: string;
+  /** The organizers' official rules document, served as a public static file. */
+  rulesDocument?: CompetitionDocument;
   visible: boolean;
+}
+
+/** A public download kept under `/downloads/`, never in private upload storage. */
+export interface CompetitionDocument {
+  /** Button text, e.g. "Download Competition Format". */
+  label: string;
+  /** Same-origin path under `/downloads/`. */
+  href: string;
+  /** File type and size shown beside the button, e.g. "Word document, 37 KB". */
+  description: string;
 }
 
 export type CompetitionGroupId = 'gaming-arena';

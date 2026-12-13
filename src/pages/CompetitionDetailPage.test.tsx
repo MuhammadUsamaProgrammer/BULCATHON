@@ -16,14 +16,22 @@ function keyFacts() {
 describe('Competition detail template', () => {
   it('follows the brief template and omits sections the organizers did not supply', async () => {
     await openDetail('data-hackathon');
-    for (const title of ['Overview', 'Rules', 'Submission']) {
+    for (const title of ['Overview', 'Rules']) {
       expect(screen.getByRole('heading', { level: 2, name: title })).toBeInTheDocument();
     }
-    expect(
-      screen.queryByRole('heading', { level: 2, name: 'Judging and scoring' }),
-    ).not.toBeInTheDocument();
+    for (const title of ['Submission', 'Judging and scoring']) {
+      expect(screen.queryByRole('heading', { level: 2, name: title })).not.toBeInTheDocument();
+    }
     expect(screen.queryByText('Details coming soon')).not.toBeInTheDocument();
-    expect(screen.getByText(/submission\.csv/)).toBeInTheDocument();
+    expect(screen.queryByText(/submission\.csv/)).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'The challenge' })).toBeInTheDocument();
+    const format = screen.getByRole('table', { name: 'Data Hackathon competition format' });
+    expect(within(format).getByRole('rowheader', { name: 'Duration' })).toBeInTheDocument();
+    expect(within(format).getByText('150 minutes.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Download Competition Format' })).toHaveAttribute(
+      'href',
+      '/downloads/bulcathon-data-competition-format.docx',
+    );
     // No invented durations or timings.
     expect(within(keyFacts()).queryByText(/Duration/)).not.toBeInTheDocument();
   });
