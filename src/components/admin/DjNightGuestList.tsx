@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { Link } from 'react-router';
 import { Card } from '@/components/ui/Card';
 import { ErrorState, LoadingState } from '@/components/ui/feedback';
@@ -16,7 +16,8 @@ const TICKET_LABELS: Record<DjNightGuestRow['ticket'], string> = {
 /**
  * The DJ Night guest list on screen: everyone admitted through a verified
  * registration, each person once. Contact details arrive masked for
- * read-only viewers; the server decides.
+ * read-only viewers; the server decides. Loaded only once the section is
+ * opened, so a dashboard visit does not fetch it.
  */
 export function DjNightGuestList() {
   const { admin } = useServices();
@@ -28,7 +29,8 @@ export function DjNightGuestList() {
         : Promise.resolve({ ok: true as const, data: [] }),
     [admin],
   );
-  const guests = useAdminQuery(load);
+  const [open, setOpen] = useState(false);
+  const guests = useAdminQuery(load, { enabled: open });
   if (!admin.getDjNightGuests) return null;
 
   const competitionName = (id: string | null) =>
@@ -36,11 +38,15 @@ export function DjNightGuestList() {
 
   return (
     <Card className="overflow-hidden">
-      <details>
+      <details onToggle={(event) => setOpen(event.currentTarget.open)}>
         <summary className="flex min-h-11 cursor-pointer flex-wrap items-center justify-between gap-2 p-5 font-semibold text-fg">
           <span>DJ Night guest list</span>
           <span className="text-sm font-normal text-fg-muted">
-            {guests.data ? `${guests.data.length} verified guests` : 'Loading…'}
+            {guests.data
+              ? `${guests.data.length} verified guests`
+              : open
+                ? 'Loading…'
+                : 'Open to load'}
           </span>
         </summary>
         {guests.status === 'loading' && !guests.data ? (

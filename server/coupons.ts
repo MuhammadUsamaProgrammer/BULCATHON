@@ -7,7 +7,8 @@ import { createDemoStore } from '@/services/mock/demoStore';
 import { createMockAdminService } from '@/services/mock/mockAdminService';
 import type { AdminIdentity } from './admin';
 import { HttpError } from './http';
-import { listRegistrations, liveContent, readLiveConfig } from './store';
+import { countQuery, countReads, countWrites } from './monitor';
+import { listDiscountedRegistrations, liveContent, readLiveConfig } from './store';
 
 /**
  * Discount codes in Firestore (`coupons/{CODE}`). Admin changes reuse the
@@ -17,7 +18,9 @@ import { listRegistrations, liveContent, readLiveConfig } from './store';
  * rejected and deleted test registrations release it.
  */
 export async function loadCoupons(db: Firestore): Promise<Coupon[]> {
-  return (await db.collection('coupons').get()).docs.map((doc) => doc.data() as Coupon);
+  const snapshot = await db.collection('coupons').get();
+  countQuery(snapshot.size);
+  return snapshot.docs.map((doc) => doc.data() as Coupon);
 }
 
 /** The coupon and the registrations using it, read inside a transaction when given. */
@@ -33,6 +36,8 @@ export async function couponState(
   const [doc, uses] = tx
     ? await Promise.all([tx.get(ref), tx.get(query)])
     : await Promise.all([ref.get(), query.get()]);
+  countReads(1);
+  countQuery(uses.size);
   return {
     coupons: doc.exists ? [doc.data() as Coupon] : [],
     couponRegistrations: uses.docs.map((d) => ({
@@ -49,9 +54,11 @@ export async function couponOperation<T>(
   now: Date,
   run: (service: AdminService) => Promise<Result<T>>,
 ): Promise<T> {
+  // Usage is derived only from registrations that carry a discount code, so
+  // registrations without one are never read here.
   const [coupons, registrations, config] = await Promise.all([
     loadCoupons(db),
-    listRegistrations(db),
+    listDiscountedRegistrations(db),
     readLiveConfig(db),
   ]);
   const store = createDemoStore({
@@ -74,6 +81,9 @@ export async function couponOperation<T>(
     batch.set(db.doc(`coupons/${coupon.code}`), coupon);
     changed += 1;
   }
-  if (changed) await batch.commit();
+  if (changed) {
+    await batch.commit();
+    countWrites(changed);
+  }
   return result.data;
 }

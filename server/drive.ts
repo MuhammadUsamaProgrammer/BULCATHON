@@ -55,6 +55,8 @@ async function driveFetch(config: ServerConfig, url: string, init: RequestInit =
   return response;
 }
 
+const knownFolders = new Map<DriveFolder, string>();
+
 /** The private folder's ID, creating it once and remembering it in Firestore. */
 export async function driveFolderId(
   config: ServerConfig,
@@ -62,10 +64,18 @@ export async function driveFolderId(
   folder: DriveFolder,
 ): Promise<string> {
   const ref = db.doc('config/drive');
-  const known = (await ref.get()).data()?.[folder] as string | undefined;
+  // The folder IDs rarely change: remembered per server instance, so a
+  // submission does not read `config/drive` every time. The Drive check below
+  // still confirms the folder exists before it is used.
+  const known =
+    knownFolders.get(folder) ?? ((await ref.get()).data()?.[folder] as string | undefined);
   if (known) {
     const check = await driveFetch(config, `${API}/files/${known}?fields=id,trashed`);
-    if (check.ok && !((await check.json()) as { trashed?: boolean }).trashed) return known;
+    if (check.ok && !((await check.json()) as { trashed?: boolean }).trashed) {
+      knownFolders.set(folder, known);
+      return known;
+    }
+    knownFolders.delete(folder);
   }
   const response = await driveFetch(config, `${API}/files?fields=id`, {
     method: 'POST',
@@ -77,6 +87,7 @@ export async function driveFolderId(
   });
   const { id } = (await response.json()) as { id: string };
   await ref.set({ [folder]: id }, { merge: true });
+  knownFolders.set(folder, id);
   return id;
 }
 

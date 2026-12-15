@@ -7,6 +7,10 @@
 import { generateKeyPairSync } from 'node:crypto';
 import type { Firestore } from 'firebase-admin/firestore';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { RegistrationRecord } from '@/domain/registration/types';
+import { record as syntheticRecord } from '@/tests/registrationFactory';
+import { lastMetrics } from './monitor';
+import { LIMITS } from './rateLimit';
 import { liveContent } from './store';
 import { ctfRequest, launchpadRequest, PNG_BYTES } from './testRequests';
 
@@ -78,6 +82,7 @@ async function signUp(email: string): Promise<{ idToken: string; localId: string
 
 describe.skipIf(!EMULATOR || !AUTH_EMULATOR)('live API (emulators)', () => {
   let handle: (request: Request) => Promise<Response>;
+  let resetInstanceCaches: () => void;
   let db: Firestore;
   let adminToken = '';
   let otherToken = '';
@@ -100,7 +105,7 @@ describe.skipIf(!EMULATOR || !AUTH_EMULATOR)('live API (emulators)', () => {
       ADMIN_UID: admin.localId,
     });
     vi.stubGlobal('fetch', fakeDrive(globalThis.fetch));
-    ({ handle } = await import('./router'));
+    ({ handle, resetInstanceCaches } = await import('./router'));
     const { firestore } = await import('./firebase');
     const { readServerConfig } = await import('./env');
     const config = readServerConfig();
@@ -121,6 +126,7 @@ describe.skipIf(!EMULATOR || !AUTH_EMULATOR)('live API (emulators)', () => {
     drive.uploads = 0;
     drive.deletes = 0;
     drive.failUpload = false;
+    resetInstanceCaches();
     await db.doc('config/registration').set({ liveEnabled: true });
   });
 
@@ -391,12 +397,27 @@ describe.skipIf(!EMULATOR || !AUTH_EMULATOR)('live API (emulators)', () => {
   it('rate-limits repeated submissions from one network', async () => {
     const from = ip();
     const statuses: number[] = [];
-    for (let i = 0; i < 9; i += 1) {
-      statuses.push(
-        (await submit(ctfRequest(content, { transactionId: `RL-TXN-${i}` }), { from })).status,
-      );
+    let last: Response | null = null;
+    for (let i = 0; i <= LIMITS.submit.max; i += 1) {
+      last = await submit(ctfRequest(content, { transactionId: `RL-TXN-${i}` }), { from });
+      statuses.push(last.status);
     }
     expect(statuses.at(-1)).toBe(503);
+    expect(Number(last?.headers.get('Retry-After'))).toBeGreaterThan(0);
+    // Turned away in memory, before any database operation.
+    expect(lastMetrics()).toMatchObject({ rateLimited: true, reads: 0, writes: 0 });
+    // Another participant on a different network is unaffected.
+    expect(
+      (
+        await submit(
+          ctfRequest(content, {
+            email: 'other.net@example.com',
+            phone: '0300 4440001',
+            transactionId: 'RL-OTHER-1',
+          }),
+        )
+      ).status,
+    ).toBe(201);
   });
 
   it('lets only the admin account read registrations and screenshots', async () => {
@@ -948,6 +969,208 @@ describe.skipIf(!EMULATOR || !AUTH_EMULATOR)('live API (emulators)', () => {
         await handle(new Request('https://bulcathon.test/api/public/config'))
       ).json();
       expect((config as { data: { liveEnabled: boolean } }).data.liveEnabled).toBe(true);
+    });
+  });
+
+  describe('Firestore read economy', () => {
+    const json = async <T>(response: Response) => ((await response.json()) as { data: T }).data;
+    let seq = 0;
+    const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+    /** A registration ID in the server's format (`BULC-` + 8 of its letters and digits). */
+    const seedId = (n: number) => {
+      let code = '';
+      for (let v = n; code.length < 8; v = Math.floor(v / ALPHABET.length)) {
+        code = ALPHABET[v % ALPHABET.length] + code;
+      }
+      return `BULC-${code}`;
+    };
+
+    /** Synthetic registrations written straight to the emulator (never production). */
+    async function seedRecords(
+      count: number,
+      overrides: Partial<RegistrationRecord> = {},
+    ): Promise<string[]> {
+      const batch = db.batch();
+      const ids: string[] = [];
+      for (let i = 0; i < count; i += 1) {
+        seq += 1;
+        const id = seedId(seq);
+        const at = new Date(Date.UTC(2026, 11, 1, 0, 0, seq)).toISOString();
+        ids.push(id);
+        batch.set(
+          db.doc(`registrations/${id}`),
+          syntheticRecord({
+            id,
+            createdAt: at,
+            competitionId: 'ctf',
+            isDemo: false,
+            history: [{ status: 'pending_verification', at, actor: 'Registrant', note: null }],
+            participant: {
+              ...syntheticRecord().participant,
+              email: `seed${seq}@example.com`,
+              phone: `0301 ${String(1_000_000 + seq)}`,
+            },
+            ...overrides,
+          }),
+        );
+      }
+      await batch.commit();
+      return ids;
+    }
+
+    const capCtf = (cap: number) =>
+      db.doc('config/registration').set({
+        liveEnabled: true,
+        settings: {
+          globalOpen: true,
+          deadline: null,
+          competitions: { ctf: { registrationOpen: true, cap } },
+        },
+      });
+
+    const publicConfig = () => handle(new Request('https://bulcathon.test/api/public/config'));
+
+    it('answers public configuration with counts, not a read per registration', async () => {
+      await capCtf(60);
+      await seedRecords(60);
+      const response = await publicConfig();
+      expect(response.headers.get('cache-control')).toMatch(/public.*s-maxage=\d+/);
+      expect((await json<{ soldOut: string[] }>(response)).soldOut).toEqual(['ctf']);
+      // Config document + two count() aggregations, whatever the number of registrations.
+      expect(lastMetrics()).toMatchObject({ cache: 'miss', reads: 3 });
+
+      await publicConfig();
+      expect(lastMetrics()).toMatchObject({ cache: 'hit', reads: 0 });
+    });
+
+    it('shares one Firestore read between concurrent public requests', async () => {
+      await capCtf(10);
+      const responses = await Promise.all(Array.from({ length: 5 }, publicConfig));
+      expect(responses.every((r) => r.status === 200)).toBe(true);
+      const all = await Promise.all(responses.map((r) => json<{ soldOut: string[] }>(r)));
+      expect(all.every((data) => data.soldOut.length === 0)).toBe(true);
+    });
+
+    it('counts only pending and confirmed entries as seat holds', async () => {
+      await capCtf(3);
+      await seedRecords(2);
+      await seedRecords(5, { status: 'rejected' });
+      expect((await json<{ soldOut: string[] }>(await publicConfig())).soldOut).toEqual([]);
+      resetInstanceCaches();
+      await seedRecords(1, { status: 'confirmed' });
+      expect((await json<{ soldOut: string[] }>(await publicConfig())).soldOut).toEqual(['ctf']);
+    });
+
+    it('never lets shared caches keep an error or an admin answer', async () => {
+      const response = await adminGet('/api/admin/registrations?since=not-a-time');
+      expect(response.status).toBe(422);
+      expect(response.headers.get('cache-control')).toBe('no-store');
+      expect((await adminGet('/api/admin/registrations')).headers.get('cache-control')).toBe(
+        'no-store',
+      );
+    });
+
+    it('prices and saves a submission without reading the competition’s registrations', async () => {
+      await capCtf(500);
+      await seedRecords(120);
+      expect((await submit(ctfRequest(content))).status).toBe(201);
+      const metrics = lastMetrics();
+      expect(metrics?.status).toBe(201);
+      // Rate limit, config, idempotency, identity, transaction ID and locks,
+      // twice (pre-check and transaction): bounded, independent of the 120.
+      expect(metrics?.reads).toBeLessThanOrEqual(25);
+    });
+
+    it('still refuses a seat over the cap with counted holds', async () => {
+      await capCtf(3);
+      await seedRecords(3);
+      const response = await submit(ctfRequest(content));
+      expect(response.status).toBe(409);
+      expect(((await response.json()) as { error: { code: string } }).error.code).toBe('sold_out');
+      expect(drive.uploads).toBe(0);
+    });
+
+    it('refreshes the dashboard with only new or changed registrations', async () => {
+      // An uncapped competition, so the CTF entry below still has a seat.
+      await seedRecords(40, { competitionId: 'cloud-quest' });
+      const all = await json<RegistrationRecord[]>(await adminGet('/api/admin/registrations'));
+      expect(all).toHaveLength(40);
+      expect(lastMetrics()?.reads).toBe(40);
+
+      const since = new Date().toISOString();
+      const nothing = await json<RegistrationRecord[]>(
+        await adminGet(`/api/admin/registrations?since=${encodeURIComponent(since)}`),
+      );
+      expect(nothing).toEqual([]);
+      // An empty result bills one read per query.
+      expect(lastMetrics()?.reads).toBe(2);
+
+      const created = await json<{ registrationId: string }>(await submit(ctfRequest(content)));
+      const decided = await send(
+        'POST',
+        `/api/admin/registrations/${all[0]?.id}/verify`,
+        { decision: 'approve' },
+        adminToken,
+      );
+      expect(decided.status).toBe(200);
+      const changes = await json<RegistrationRecord[]>(
+        await adminGet(`/api/admin/registrations?since=${encodeURIComponent(since)}`),
+      );
+      expect(changes.map((r) => r.id).sort()).toEqual([all[0]?.id, created.registrationId].sort());
+      expect(changes.find((r) => r.id === all[0]?.id)?.status).toBe('confirmed');
+      expect(changes[0]).not.toHaveProperty('updatedAt');
+      expect(changes[0]).not.toHaveProperty('identityKeys');
+      expect(lastMetrics()?.reads).toBe(2);
+    });
+
+    it('refuses a malformed refresh time and unauthenticated refreshes', async () => {
+      expect((await adminGet('/api/admin/registrations?since=yesterday')).status).toBe(422);
+      expect(
+        (
+          await adminGet(
+            `/api/admin/registrations?since=${encodeURIComponent(new Date().toISOString())}`,
+            '',
+          )
+        ).status,
+      ).toBe(401);
+    });
+
+    it('builds the DJ Night guest list from confirmed registrations only', async () => {
+      await seedRecords(30, { socialEntitlement: 'addon' });
+      await seedRecords(2, { status: 'confirmed', socialEntitlement: 'addon' });
+      const guests = await json<unknown[]>(await adminGet('/api/admin/dj-night-guests'));
+      expect(guests).toHaveLength(2);
+      expect(lastMetrics()?.reads).toBe(2);
+    });
+
+    it('lists discount codes reading only registrations that used one', async () => {
+      await seedRecords(50);
+      expect((await adminGet('/api/admin/coupons')).status).toBe(200);
+      // Coupons (empty query: 1) + discounted registrations (empty: 1) + config (1).
+      expect(lastMetrics()?.reads).toBe(3);
+    });
+
+    it('checks a new cap against counted holds when settings are saved', async () => {
+      await seedRecords(4);
+      const save = (cap: number) =>
+        send(
+          'PUT',
+          '/api/admin/settings',
+          {
+            globalOpen: true,
+            deadline: null,
+            competitions: { ctf: { registrationOpen: true, cap, deadline: null } },
+          },
+          adminToken,
+        );
+      const tooLow = await save(3);
+      expect(tooLow.status).toBe(422);
+      expect(
+        ((await tooLow.json()) as { error: { fieldErrors: Record<string, string> } }).error
+          .fieldErrors['cap.ctf'],
+      ).toMatch(/4 entries already hold seats/);
+      expect((await save(4)).status).toBe(200);
+      expect(lastMetrics()?.reads).toBeLessThanOrEqual(4);
     });
   });
 });

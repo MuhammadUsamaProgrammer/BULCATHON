@@ -34,10 +34,15 @@ import {
 import { screenshotFileName, sniffImageType } from './files';
 import { firestore } from './firebase';
 import { errorResponse, HttpError, httpError, json, okResponse, UNAVAILABLE_MESSAGE } from './http';
-import { enforceRateLimit } from './rateLimit';
+import { countQuery, isQuotaError, markCache, markQuotaExhausted, metered } from './monitor';
+import { enforceRateLimit, resetLocalRateLimits } from './rateLimit';
 import {
+  countActiveHolds,
   deleteTestRegistrations,
   findReplay,
+  ISO_TIMESTAMP,
+  listConfirmedRegistrations,
+  listRegistrationChanges,
   listRegistrations,
   liveContent,
   precheckSubmission,
@@ -58,27 +63,73 @@ interface Context {
   now: () => Date;
 }
 
+/**
+ * Public configuration cache. Three layers keep this, the most requested
+ * endpoint, nearly free:
+ * - Vercel's CDN caches the response for PUBLIC_CDN_SECONDS (plus as long
+ *   again while it revalidates in the background), shared by every visitor;
+ * - each server instance keeps its last answer for PUBLIC_CACHE_MS;
+ * - concurrent requests on one instance share a single Firestore read.
+ * A miss costs the config document plus two count() aggregations per capped
+ * competition (about 1 read each), never a read per registration.
+ *
+ * The cache only decides what the public pages show. Every submission reads
+ * the configuration and seat holds again inside its own transaction, so a
+ * stale answer can never let a registration through. Errors are never cached.
+ */
 let publicCache: { at: number; body: unknown } | null = null;
-const PUBLIC_CACHE_MS = 30_000;
+let publicPending: Promise<unknown> | null = null;
+/** Bumped by every invalidation, so a load that started before a change is not cached. */
+let publicGeneration = 0;
+const PUBLIC_CACHE_MS = 20_000;
+const PUBLIC_CDN_SECONDS = 20;
+export const PUBLIC_CACHE_CONTROL = `public, max-age=0, s-maxage=${PUBLIC_CDN_SECONDS}, stale-while-revalidate=${PUBLIC_CDN_SECONDS}`;
 
-async function publicConfig(ctx: Context) {
-  if (publicCache && Date.now() - publicCache.at < PUBLIC_CACHE_MS) return publicCache.body;
+/** Drops this instance's cached public configuration after a change. */
+function invalidatePublicConfig(): void {
+  publicCache = null;
+  publicPending = null;
+  publicGeneration += 1;
+}
+
+/** Tests only: a fresh instance's caches (the emulator database is reset between tests). */
+export function resetInstanceCaches(): void {
+  invalidatePublicConfig();
+  resetLocalRateLimits();
+}
+
+async function publicConfig(ctx: Context): Promise<unknown> {
+  if (publicCache && Date.now() - publicCache.at < PUBLIC_CACHE_MS) {
+    markCache('hit');
+    return publicCache.body;
+  }
+  if (publicPending) {
+    markCache('shared');
+    return publicPending;
+  }
+  markCache('miss');
+  const generation = publicGeneration;
+  const pending = loadPublicConfig(ctx).then((body) => {
+    if (generation === publicGeneration) publicCache = { at: Date.now(), body };
+    return body;
+  });
+  publicPending = pending;
+  void pending
+    .finally(() => {
+      if (publicPending === pending) publicPending = null;
+    })
+    .catch(() => undefined);
+  return pending;
+}
+
+async function loadPublicConfig(ctx: Context): Promise<unknown> {
   const config = await readLiveConfig(ctx.db);
   const content = liveContent(config);
   const capped = content.competitions.filter((c) => c.capacity.cap !== null);
-  const soldOut: CompetitionId[] = [];
-  for (const competition of capped) {
-    const snapshot = await ctx.db
-      .collection('registrations')
-      .where('competitionId', '==', competition.id)
-      .get();
-    const held = snapshot.docs.filter((doc) => {
-      const status = doc.get('status') as string;
-      return status === 'pending_verification' || status === 'confirmed';
-    }).length;
-    if (competition.capacity.cap !== null && held >= competition.capacity.cap)
-      soldOut.push(competition.id);
-  }
+  const held = await Promise.all(capped.map((c) => countActiveHolds(ctx.db, c.id)));
+  const soldOut: CompetitionId[] = capped
+    .filter((competition, index) => (held[index] ?? 0) >= (competition.capacity.cap ?? Infinity))
+    .map((competition) => competition.id);
   // Seat counts stay private (F06); only whether a capped competition is full.
   const body = {
     liveEnabled: config.liveEnabled,
@@ -94,7 +145,6 @@ async function publicConfig(ctx: Context) {
     } satisfies RegistrationSettingsUpdate,
     soldOut,
   };
-  publicCache = { at: Date.now(), body };
   return body;
 }
 
@@ -219,7 +269,8 @@ async function submit(request: Request, ctx: Context): Promise<Response> {
   const organizerTest = hasToken ? (await requireAdmin(request, ctx.config), true) : false;
   const read = await readSubmission(request);
   const { key, bytes, type, fingerprint } = read;
-  const content = liveContent(await readLiveConfig(ctx.db));
+  const config = await readLiveConfig(ctx.db);
+  const content = liveContent(config);
   // Teammates' DJ Night tickets follow the server's rules: all of them when
   // the fee includes DJ Night, otherwise only explicit selections.
   const registration: RegistrationRequest = {
@@ -230,7 +281,7 @@ async function submit(request: Request, ctx: Context): Promise<Response> {
   const replay = await findReplay(ctx.db, key, fingerprint);
   if (replay) return okResponse(receipt(replay, content));
 
-  await precheckSubmission(ctx.db, registration, ctx.now(), organizerTest);
+  await precheckSubmission(ctx.db, registration, ctx.now(), organizerTest, config);
 
   let fileId: string;
   try {
@@ -253,7 +304,7 @@ async function submit(request: Request, ctx: Context): Promise<Response> {
       organizerTest,
     });
     if (result.replayed) await deleteDriveFile(ctx.config, fileId);
-    publicCache = null;
+    invalidatePublicConfig();
     return okResponse(receipt(result.record, content), result.replayed ? 200 : 201);
   } catch (error) {
     // Nothing was saved, so the uploaded screenshot must not linger.
@@ -326,14 +377,15 @@ async function checkConflicts(request: Request, ctx: Context): Promise<Response>
     ),
   ].filter((k): k is string => k !== null);
   const content = liveContent(await readLiveConfig(ctx.db));
-  const related = keys.length
-    ? (
-        await ctx.db
-          .collection('registrations')
-          .where('identityKeys', 'array-contains-any', keys.slice(0, 30))
-          .get()
-      ).docs.map((doc) => doc.data() as RegistrationRecord)
-    : [];
+  let related: RegistrationRecord[] = [];
+  if (keys.length) {
+    const snapshot = await ctx.db
+      .collection('registrations')
+      .where('identityKeys', 'array-contains-any', keys.slice(0, 30))
+      .get();
+    countQuery(snapshot.size);
+    related = snapshot.docs.map((doc) => doc.data() as RegistrationRecord);
+  }
   const name = (id: CompetitionId | null) =>
     content.competitions.find((c) => c.id === id)?.name ?? 'a competition';
   const conflicts = findRegistrationConflicts(content, related, {
@@ -407,7 +459,12 @@ async function route(request: Request, ctx: Context): Promise<Response> {
   const path = url.pathname.replace(/\/+$/, '');
   const method = request.method;
 
-  if (method === 'GET' && path === '/api/public/config') return okResponse(await publicConfig(ctx));
+  if (method === 'GET' && path === '/api/public/config') {
+    // Not personal data: the same answer for every visitor, so shared caches may keep it briefly.
+    return json({ ok: true, data: await publicConfig(ctx) }, 200, {
+      'Cache-Control': PUBLIC_CACHE_CONTROL,
+    });
+  }
   if (method === 'POST' && path === '/api/registrations') return submit(request, ctx);
   if (method === 'POST' && path === '/api/registrations/check') return checkConflicts(request, ctx);
   if (method === 'POST' && path === '/api/coupons/preview') return previewCoupon(request, ctx);
@@ -420,11 +477,20 @@ async function route(request: Request, ctx: Context): Promise<Response> {
       return okResponse({ displayName: admin.displayName, role: admin.role });
     }
     if (method === 'GET' && path === '/api/admin/registrations') {
-      const records = await listRegistrations(ctx.db);
+      // `?since=<ISO time>`: only registrations created or changed after it,
+      // for a dashboard refresh; without it, every registration (first load).
+      const since = url.searchParams.get('since');
+      if (since !== null && !ISO_TIMESTAMP.test(since)) {
+        throw httpError('validation', 'Invalid refresh time.');
+      }
+      const records = since
+        ? await listRegistrationChanges(ctx.db, since)
+        : await listRegistrations(ctx.db);
       return okResponse(viewer ? records.map(viewerRecord) : records);
     }
     if (method === 'GET' && path === '/api/admin/dj-night-guests') {
-      return okResponse(guestList(await listRegistrations(ctx.db), viewer));
+      // The guest list admits confirmed registrations only, so only those are read.
+      return okResponse(guestList(await listConfirmedRegistrations(ctx.db), viewer));
     }
     // Everything below changes data or exposes screenshots, coupons, settings,
     // diagnostics or accounts: super admin only (403 for viewers).
@@ -449,7 +515,10 @@ async function route(request: Request, ctx: Context): Promise<Response> {
         decision?: unknown;
         reason?: unknown;
       };
-      return okResponse(await verifyPayment(ctx.db, match[1], body, admin, ctx.now()));
+      const decided = await verifyPayment(ctx.db, match[1], body, admin, ctx.now());
+      // A rejection frees a seat: the public "full" flag may change.
+      invalidatePublicConfig();
+      return okResponse(decided);
     }
     if (match?.[1] && match[2] === 'screenshot' && method === 'GET')
       return screenshot(match[1], ctx);
@@ -487,7 +556,7 @@ async function route(request: Request, ctx: Context): Promise<Response> {
       const result = await deleteTestRegistrations(ctx.db, (fileId) =>
         deleteDriveFile(ctx.config, fileId),
       );
-      publicCache = null;
+      invalidatePublicConfig();
       return okResponse(result);
     }
     if (path === '/api/admin/settings' && method === 'GET')
@@ -495,7 +564,7 @@ async function route(request: Request, ctx: Context): Promise<Response> {
     if (path === '/api/admin/settings' && method === 'PUT') {
       const body = (await request.json().catch(() => null)) as RegistrationSettingsUpdate;
       const saved = await updateSettings(ctx.db, body, admin, ctx.now());
-      publicCache = null;
+      invalidatePublicConfig();
       return okResponse(saved);
     }
   }
@@ -517,13 +586,25 @@ export async function handle(request: Request): Promise<Response> {
       message: 'Cross-origin requests are not allowed.',
     });
   }
-  try {
-    return await route(request, { config, db: firestore(config), now: () => new Date() });
-  } catch (error) {
-    if (error instanceof HttpError) return errorResponse(error.body);
-    console.error('request failed:', error instanceof Error ? error.message : 'unknown error');
-    return errorResponse({ code: 'unavailable', message: UNAVAILABLE_MESSAGE });
-  }
+  return metered(request, async () => {
+    try {
+      return await route(request, { config, db: firestore(config), now: () => new Date() });
+    } catch (error) {
+      if (error instanceof HttpError) return errorResponse(error.body, error.headers);
+      if (isQuotaError(error)) {
+        // Firestore quota or rate exhausted: fail closed and tell clients
+        // not to retry at once (retries would only add load).
+        markQuotaExhausted();
+        console.error('firestore quota exhausted (RESOURCE_EXHAUSTED)');
+        return errorResponse(
+          { code: 'unavailable', message: UNAVAILABLE_MESSAGE },
+          { 'Retry-After': '60' },
+        );
+      }
+      console.error('request failed:', error instanceof Error ? error.message : 'unknown error');
+      return errorResponse({ code: 'unavailable', message: UNAVAILABLE_MESSAGE });
+    }
+  });
 }
 
 export { json };

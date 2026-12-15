@@ -4,14 +4,14 @@ import {
   validateSettingsUpdate,
   type RegistrationSettingsUpdate,
 } from '@/domain/admin/settings';
-import { isActiveStatus } from '@/domain/registration/conflicts';
 import { canTransition } from '@/domain/registration/status';
 import { REGISTRATION_STATUS_LABELS, type RegistrationRecord } from '@/domain/registration/types';
 import type { CompetitionId } from '@/domain/types';
 import type { ServerConfig } from './env';
 import { adminAuth } from './firebase';
 import { httpError } from './http';
-import { listRegistrations, liveContent, readLiveConfig, toRecord } from './store';
+import { countReads, countWrites } from './monitor';
+import { countActiveHolds, liveContent, readLiveConfig, toRecord } from './store';
 
 const MAX_REASON = 300;
 
@@ -104,6 +104,7 @@ export async function verifyPayment(
   const ref = db.doc(`registrations/${id}`);
   return db.runTransaction(async (tx) => {
     const snapshot = await tx.get(ref);
+    countReads(1);
     if (!snapshot.exists) throw httpError('not_found', 'Registration not found.');
     const record = toRecord(snapshot.data() as RegistrationRecord);
     if (!canTransition(record.status, target)) {
@@ -118,7 +119,14 @@ export async function verifyPayment(
       actor: admin.displayName,
       note,
     } as const;
-    tx.update(ref, { status: target, history: [...record.history, entry] });
+    // `updatedAt` lets organizer dashboards fetch only what changed since
+    // their last refresh (see `listRegistrationChanges`).
+    tx.update(ref, {
+      status: target,
+      history: [...record.history, entry],
+      updatedAt: entry.at,
+    });
+    countWrites(1);
     return { ...record, status: target, history: [...record.history, entry] };
   });
 }
@@ -137,9 +145,19 @@ export async function updateSettings(
     throw httpError('validation', 'Invalid settings.');
   }
   const content = liveContent(await readLiveConfig(db));
-  const registrations = await listRegistrations(db);
-  const holds = (id: CompetitionId) =>
-    registrations.filter((r) => r.competitionId === id && isActiveStatus(r.status)).length;
+  // Seat holds are needed only where a cap is being set: counted, not downloaded.
+  const capped = content.competitions
+    .map((c) => c.id)
+    .filter((id) => {
+      const cap = update.competitions?.[id]?.cap;
+      return typeof cap === 'number' && Number.isInteger(cap) && cap >= 1;
+    });
+  const counted = new Map<CompetitionId, number>(
+    await Promise.all(
+      capped.map(async (id) => [id, await countActiveHolds(db, id)] as [CompetitionId, number]),
+    ),
+  );
+  const holds = (id: CompetitionId) => counted.get(id) ?? 0;
   const errors = validateSettingsUpdate(content, update, holds);
   if (Object.keys(errors).length > 0) {
     throw httpError('validation', 'Some settings need attention.', { fieldErrors: errors });

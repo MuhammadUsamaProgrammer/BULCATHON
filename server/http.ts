@@ -46,7 +46,11 @@ export function okResponse(data: unknown, status = 200): Response {
 
 /** Thrown inside handlers to end the request with a typed error. */
 export class HttpError extends Error {
-  constructor(public readonly body: ErrorBody) {
+  constructor(
+    public readonly body: ErrorBody,
+    /** Extra response headers, such as `Retry-After`. */
+    public readonly headers: Record<string, string> = {},
+  ) {
     super(body.message);
   }
 }

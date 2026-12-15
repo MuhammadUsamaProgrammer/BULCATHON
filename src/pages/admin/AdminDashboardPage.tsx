@@ -1,5 +1,5 @@
-import { ChevronLeft, ChevronRight, Download, Search } from 'lucide-react';
-import { useCallback, useId, useState } from 'react';
+import { ChevronLeft, ChevronRight, Download, RefreshCw, Search } from 'lucide-react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import { Link } from 'react-router';
 import { DjNightGuestList } from '@/components/admin/DjNightGuestList';
 import { StatusBadge } from '@/components/admin/StatusBadge';
@@ -23,10 +23,50 @@ import { formatPKR } from '@/domain/money';
 import { REGISTRATION_STATUS_LABELS } from '@/domain/registration/types';
 import { useAdminQuery } from '@/hooks/useAdminQuery';
 import { useAdminSession } from '@/hooks/useAdminSession';
+import { useAdminSync } from '@/hooks/useAdminSync';
 import { useEventContent } from '@/hooks/useEventContent';
 import { useServices } from '@/hooks/useServices';
 import { downloadTextFile } from '@/lib/download';
 import { isReadOnly } from '@/services/contracts/auth';
+
+/** Search runs after typing pauses this long. */
+const SEARCH_DEBOUNCE_MS = 250;
+
+const timeFormat = new Intl.DateTimeFormat('en-PK', {
+  hour: 'numeric',
+  minute: '2-digit',
+  second: '2-digit',
+  timeZone: 'Asia/Karachi',
+});
+
+/**
+ * Live mode: registrations load once, then refresh on request (only new or
+ * changed registrations are fetched). There is no automatic polling.
+ */
+function RefreshBar() {
+  const sync = useAdminSync();
+  if (!sync) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-3 text-sm text-fg-muted">
+      <span role="status" aria-live="polite">
+        {sync.refreshing
+          ? 'Refreshing…'
+          : sync.refreshedAt
+            ? `Last refreshed ${timeFormat.format(sync.refreshedAt)} PKT`
+            : 'Not loaded yet'}
+      </span>
+      <Button
+        size="sm"
+        variant="secondary"
+        disabled={sync.refreshing}
+        onClick={sync.refresh}
+        leadingIcon={<RefreshCw aria-hidden className="size-4" />}
+      >
+        Refresh
+      </Button>
+    </div>
+  );
+}
 
 const selectClass =
   'min-h-11 w-full rounded-[var(--radius-control)] border border-line-strong bg-surface/80 px-3 text-sm text-fg';
@@ -207,6 +247,7 @@ function RegistrationList() {
   const { admin } = useServices();
   const { content } = useEventContent();
   const [query, setQuery] = useState<RegistrationQuery>(DEFAULT_QUERY);
+  const [searchText, setSearchText] = useState(DEFAULT_QUERY.search);
   const ids = {
     search: useId(),
     competition: useId(),
@@ -218,6 +259,17 @@ function RegistrationList() {
   const page = useAdminQuery(load);
   const update = (patch: Partial<RegistrationQuery>) =>
     setQuery((current) => ({ ...current, page: 1, ...patch }));
+  // Debounced: the search applies once typing pauses, not on every keystroke.
+  useEffect(() => {
+    const timer = setTimeout(
+      () =>
+        setQuery((current) =>
+          current.search === searchText ? current : { ...current, page: 1, search: searchText },
+        ),
+      SEARCH_DEBOUNCE_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [searchText]);
   const nameFor = (id: string | null) =>
     id ? (content.competitions.find((c) => c.id === id)?.shortName ?? id) : 'DJ Night ticket only';
 
@@ -238,8 +290,8 @@ function RegistrationList() {
           <input
             id={ids.search}
             type="search"
-            value={query.search}
-            onChange={(event) => update({ search: event.target.value })}
+            value={searchText}
+            onChange={(event) => setSearchText(event.target.value)}
             className={`${selectClass} pl-9`}
           />
         </div>
@@ -486,7 +538,10 @@ export function AdminDashboardPage() {
     <div className="space-y-10">
       <PageMeta title="Admin dashboard" />
       <div className="space-y-3">
-        <h1 className="text-3xl font-bold">Dashboard</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-3xl font-bold">Dashboard</h1>
+          <RefreshBar />
+        </div>
         {readOnly ? (
           <Notice tone="info" title="Read-only access">
             You can view registrations, statuses, team details and the DJ Night guest list. Contact

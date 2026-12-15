@@ -103,5 +103,10 @@ export interface AdminService {
   revokeViewer?(uid: string): Promise<Result<{ uid: string }>>;
   /** Live mode: the payment screenshot, for authorized organizers only. */
   getPaymentScreenshot?(id: string): Promise<Result<Blob>>;
+  /** Live mode: fetches registrations created or changed since the last load. */
+  refresh?(): Promise<Result<true>>;
+  /** Live mode: when the registrations were last refreshed, and whether a refresh is running. */
+  getSyncState?(): { refreshedAt: number | null; refreshing: boolean };
+  subscribeSync?(listener: () => void): () => void;
   subscribe(listener: () => void): () => void;
 }
