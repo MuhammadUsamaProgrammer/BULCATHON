@@ -13,7 +13,7 @@ import { Notice } from '@/components/ui/Notice';
 import { DJ_TICKET_LABELS, formatPktTimestamp } from '@/domain/admin/export';
 import { AFFILIATION_LABELS } from '@/domain/feeDisplay';
 import { formatPKR } from '@/domain/money';
-import { maskCnic } from '@/domain/registration/cnic';
+import { displayCnic } from '@/domain/registration/cnic';
 import { describeCouponValue } from '@/domain/registration/coupons';
 import { paidAmountMismatch } from '@/domain/registration/sender';
 import { REGISTRATION_STATUS_LABELS } from '@/domain/registration/types';
@@ -258,12 +258,11 @@ export function AdminRegistrationPage() {
             {record.affiliation === 'bulc' && (
               <Field label="Enrollment number" value={p.enrollmentNumber} />
             )}
-            {p.cnic && (
-              <Field
-                label="CNIC (masked)"
-                value={<span className="font-mono">{maskCnic(p.cnic)}</span>}
-              />
-            )}
+            {/* Full for the super admin; the server masks it for viewers. */}
+            <Field
+              label={readOnly ? 'CNIC (masked)' : 'CNIC'}
+              value={<span className="font-mono">{displayCnic(p.cnic)}</span>}
+            />
             {record.studentIdFile && (
               <Field
                 label="Student ID card (legacy)"
@@ -353,7 +352,7 @@ export function AdminRegistrationPage() {
                       member.email,
                       member.university,
                       AFFILIATION_LABELS[member.affiliation],
-                      member.cnic && `CNIC ${maskCnic(member.cnic)}`,
+                      `CNIC ${displayCnic(member.cnic)}`,
                       member.inGameId && `ID: ${member.inGameId}`,
                       member.djNight === true ? 'DJ Night ticket' : 'No DJ Night ticket',
                     ]

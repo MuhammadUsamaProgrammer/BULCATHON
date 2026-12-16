@@ -92,6 +92,7 @@ function djNightGuests(record) {
 		name: record.participant.fullName,
 		email: record.participant.email,
 		phone: record.participant.phone,
+		cnic: record.participant.cnic ?? "",
 		role: "registrant",
 		ticket: own
 	});
@@ -102,6 +103,7 @@ function djNightGuests(record) {
 			name: member.name,
 			email: member.email,
 			phone: member.phone,
+			cnic: member.cnic ?? "",
 			role: "team member",
 			ticket: memberTicket
 		});
@@ -148,12 +150,29 @@ function normalizeCnic(raw) {
 	if (DASHED.test(value)) return value.replace(/-/g, "");
 	return null;
 }
+/** 13 digits → `12345-1234567-1`. */
+function formatCnic(digits) {
+	return PLAIN.test(digits) ? `${digits.slice(0, 5)}-${digits.slice(5, 12)}-${digits.slice(12)}` : digits;
+}
 /** Shows only the last four digits: `•••••-••••567-1`. */
 function maskCnic(raw) {
 	if (raw.includes("•")) return raw;
 	const digits = normalizeCnic(raw);
 	if (!digits) return "";
 	return `•••••-••••${digits.slice(9, 12)}-${digits.slice(12)}`;
+}
+/**
+* A CNIC as organizers see it. A full stored CNIC (super admin) is shown in
+* full in the card layout `12345-1234567-1`; a value the server already masked
+* (read-only viewers) is shown as received; an empty one is "N/A". The dashed
+* text also keeps spreadsheets from turning it into a number.
+*/
+function displayCnic(raw) {
+	const value = (raw ?? "").trim();
+	if (!value) return "N/A";
+	if (value.includes("•")) return value;
+	const digits = normalizeCnic(value);
+	return digits ? formatCnic(digits) : value;
 }
 function isSyntheticCnic(digits) {
 	return digits.startsWith(SYNTHETIC_CNIC_PREFIX);
@@ -2180,11 +2199,18 @@ function formatPktTimestamp(iso) {
 	return `${get("year")}-${get("month")}-${get("day")} ${get("hour")}:${get("minute")}`;
 }
 const has = (competition, key) => competition?.extraFields.some((field) => field.key === key) ?? false;
+/** Every teammate's CNIC as `name | CNIC`, in member order ("N/A" when none). */
+const memberCnicsColumn = {
+	header: "Member CNICs (name | CNIC)",
+	value: (r) => r.team?.members.map((m) => `${m.name} | ${displayCnic(m.cnic)}`).join("; ") ?? ""
+};
 /**
-* Columns for an export. Each competition list includes only the fields that
-* competition collects. Payment screenshots, pitch files and CNICs are never
-* exported; payments are identified by sender details with the account masked
-* (or the transaction ID on legacy records).
+* Columns for an export (super admin only: viewers cannot export). Each
+* competition list includes only the fields that competition collects. Full
+* CNICs are included for identity checks at the event, written as
+* `12345-1234567-1` so spreadsheets keep them as text. Payment screenshots and
+* pitch files are never exported; payments are identified by sender details
+* with the account masked (or the transaction ID on legacy records).
 */
 function exportColumns(competition) {
 	const columns = [
@@ -2231,6 +2257,10 @@ function exportColumns(competition) {
 		{
 			header: "Enrollment number",
 			value: (r) => r.participant.enrollmentNumber
+		},
+		{
+			header: "CNIC",
+			value: (r) => displayCnic(r.participant.cnic)
 		}
 	];
 	if (competition === null) columns.push({
@@ -2239,7 +2269,7 @@ function exportColumns(competition) {
 	}, {
 		header: "Competition",
 		value: (r) => r.competitionId ?? ""
-	});
+	}, memberCnicsColumn);
 	if (competition?.entry.kind === "team") {
 		const pubg = has(competition, "inGameId");
 		const pitch = has(competition, "startupDescription");
@@ -2253,7 +2283,7 @@ function exportColumns(competition) {
 		}, {
 			header: "Other members (name | WhatsApp | university)",
 			value: (r) => r.team?.members.map((m) => `${m.name} | ${m.phone} | ${m.university}`).join("; ") ?? ""
-		});
+		}, memberCnicsColumn);
 		if (pubg) columns.push({
 			header: "Captain in-game ID",
 			value: (r) => r.team?.captainInGameId
@@ -2327,7 +2357,7 @@ const DJ_KIND_LABELS = {
 };
 /**
 * The DJ Night guest list: one row per admitted person, without duplicates,
-* from confirmed (payment-verified) registrations only. No CNICs.
+* from confirmed (payment-verified) registrations only, with each guest's CNIC.
 */
 function exportDjNightGuestsCsv(records) {
 	const guests = djNightGuestList(records);
@@ -2344,6 +2374,10 @@ function exportDjNightGuestsCsv(records) {
 			{
 				header: "WhatsApp",
 				value: (g) => g.phone
+			},
+			{
+				header: "CNIC",
+				value: (g) => displayCnic(g.cnic)
 			},
 			{
 				header: "Role",
@@ -3794,7 +3828,8 @@ function guestList(records, masked) {
 	return masked ? list.map((guest) => ({
 		...guest,
 		email: maskEmail(guest.email),
-		phone: maskPhone(guest.phone)
+		phone: maskPhone(guest.phone),
+		cnic: guest.cnic ? maskCnic(guest.cnic) : ""
 	})) : list;
 }
 // server/viewers.ts

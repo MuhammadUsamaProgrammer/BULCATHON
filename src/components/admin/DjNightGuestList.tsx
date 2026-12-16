@@ -5,6 +5,7 @@ import { ErrorState, LoadingState } from '@/components/ui/feedback';
 import { useAdminQuery } from '@/hooks/useAdminQuery';
 import { useEventContent } from '@/hooks/useEventContent';
 import { useServices } from '@/hooks/useServices';
+import { displayCnic } from '@/domain/registration/cnic';
 import type { DjNightGuestRow } from '@/services/contracts/admin';
 
 const TICKET_LABELS: Record<DjNightGuestRow['ticket'], string> = {
@@ -15,7 +16,7 @@ const TICKET_LABELS: Record<DjNightGuestRow['ticket'], string> = {
 
 /**
  * The DJ Night guest list on screen: everyone admitted through a verified
- * registration, each person once. Contact details arrive masked for
+ * registration, each person once. Contact details and CNICs arrive masked for
  * read-only viewers; the server decides. Loaded only once the section is
  * opened, so a dashboard visit does not fetch it.
  */
@@ -57,12 +58,15 @@ export function DjNightGuestList() {
           <p className="px-5 pb-5 text-sm text-fg-muted">No verified DJ Night guests yet.</p>
         ) : (
           <div className="max-h-[28rem] overflow-auto border-t border-line">
-            <table className="w-full min-w-[40rem] text-sm">
+            <table className="w-full min-w-[48rem] text-sm">
               <caption className="sr-only">DJ Night guests from verified registrations</caption>
               <thead className="sticky top-0 bg-surface-2 text-left text-xs text-fg-subtle">
                 <tr>
                   <th scope="col" className="px-4 py-2 font-medium">
                     Name
+                  </th>
+                  <th scope="col" className="px-3 py-2 font-medium">
+                    CNIC
                   </th>
                   <th scope="col" className="px-3 py-2 font-medium">
                     Ticket
@@ -86,6 +90,9 @@ export function DjNightGuestList() {
                         </span>
                       )}
                     </th>
+                    <td className="px-3 py-2 font-mono text-xs whitespace-nowrap">
+                      {displayCnic(guest.cnic)}
+                    </td>
                     <td className="px-3 py-2">{TICKET_LABELS[guest.ticket]}</td>
                     <td className="px-3 py-2">
                       <Link

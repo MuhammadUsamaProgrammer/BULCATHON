@@ -45,6 +45,8 @@ export interface DjNightGuestRow {
   name: string;
   email: string;
   phone: string;
+  /** Full for the super admin; masked by the server for read-only viewers. */
+  cnic: string;
   role: 'registrant' | 'team member';
   ticket: 'included' | 'addon' | 'standalone';
   registrationId: string;

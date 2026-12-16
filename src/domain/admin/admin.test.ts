@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { DEMO_REGISTRATIONS } from '@/data/demoFixtures';
 import { eventContent } from '@/data/eventContent';
-import { record } from '@/tests/registrationFactory';
+import { member, participant, record, team } from '@/tests/registrationFactory';
 import type { Competition, CompetitionId } from '../types';
 import { UTF8_BOM } from './csv';
 import {
   exportColumns,
+  exportDjNightGuestsCsv,
   exportRegistrationsCsv,
   formatPktTimestamp,
   holdsDjTicket,
@@ -19,6 +20,37 @@ import {
   settingsFromContent,
   validateSettingsUpdate,
 } from './settings';
+
+/** Minimal RFC 4180 reader: header → value for every data row. */
+function readCsv(csv: string): Record<string, string>[] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = '';
+  let quoted = false;
+  const text = csv.slice(UTF8_BOM.length);
+  for (let i = 0; i < text.length; i += 1) {
+    const char = text[i];
+    if (quoted) {
+      if (char === '"' && text[i + 1] === '"') {
+        field += '"';
+        i += 1;
+      } else if (char === '"') quoted = false;
+      else field += char;
+    } else if (char === '"') quoted = true;
+    else if (char === ',') {
+      row.push(field);
+      field = '';
+    } else if (char === '\r' && text[i + 1] === '\n') {
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = '';
+      i += 1;
+    } else field += char;
+  }
+  const [header = [], ...data] = rows;
+  return data.map((cells) => Object.fromEntries(header.map((name, i) => [name, cells[i] ?? ''])));
+}
 
 const competition = (id: CompetitionId) =>
   eventContent.competitions.find((c) => c.id === id) as Competition;
@@ -249,7 +281,57 @@ describe('DJ Night and discount views', () => {
       'Discount (PKR)': '30',
       'Amount due (PKR)': '270',
     });
-    for (const name of Object.keys(cells)) expect(name).not.toMatch(/cnic/i);
+  });
+
+  it('exports the full CNIC of the registrant and every team member', () => {
+    const teamEntry = record({
+      competitionId: 'launchpad-live',
+      participant: participant({ cnic: '3520212345671' }),
+      team: {
+        ...team(2),
+        members: [member(2, { cnic: '0000012345678' }), member(3, { cnic: '' })],
+      },
+    });
+    for (const scope of [competition('launchpad-live'), null]) {
+      const [row] = readCsv(exportRegistrationsCsv([teamEntry], scope));
+      expect(row).toMatchObject({
+        CNIC: '35202-1234567-1',
+        'Member CNICs (name | CNIC)': 'Member 2 | 00000-1234567-8; Member 3 | N/A',
+      });
+    }
+    // Columns already there stay.
+    const headers = exportColumns(competition('launchpad-live')).map((c) => c.header);
+    expect(headers).toEqual(
+      expect.arrayContaining(['Other members (name | WhatsApp | university)', 'Member emails']),
+    );
+    const [solo] = readCsv(exportRegistrationsCsv([record()], competition('ctf')));
+    expect(solo?.CNIC).toBe('N/A');
+  });
+
+  it('exports each DJ Night guest with their CNIC, verified registrations only', () => {
+    const confirmed = record({
+      id: 'BULC-CNICTEST',
+      status: 'confirmed',
+      participant: participant({ cnic: '3520212345671' }),
+      socialEntitlement: 'addon',
+      team: {
+        ...team(1),
+        members: [member(2, { cnic: '35202-7654321-3', djNight: true })],
+      },
+    });
+    const pending = record({
+      id: 'BULC-PENDING1',
+      status: 'pending_verification',
+      participant: participant({ email: 'other@example.com', phone: '0300 9999999' }),
+      socialEntitlement: 'standalone',
+    });
+    const { csv, rowCount } = exportDjNightGuestsCsv([confirmed, pending]);
+    const rows = readCsv(csv);
+    expect(rowCount).toBe(2);
+    expect(rows.map((row) => [row.Name, row.CNIC])).toEqual([
+      ['Test Participant', '35202-1234567-1'],
+      ['Member 2', '35202-7654321-3'],
+    ]);
   });
 
   it('keeps legacy records without a discount exportable', () => {

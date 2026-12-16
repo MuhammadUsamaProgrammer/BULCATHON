@@ -108,6 +108,20 @@ describe('viewer view', () => {
     expect(guestList(records, false)[0]?.email).toBe('ab1@example.com');
   });
 
+  it('gives the super admin full guest CNICs and viewers masked ones', () => {
+    const records = [full({ status: 'confirmed', socialEntitlement: 'addon' })];
+    expect(guestList(records, false).map((guest) => guest.cnic)).toEqual([
+      '35202-1234567-1',
+      '35202-7654321-3',
+    ]);
+    const masked = guestList(records, true);
+    expect(masked.map((guest) => guest.cnic)).toEqual(['•••••-••••567-1', '•••••-••••321-3']);
+    const text = JSON.stringify(masked);
+    for (const secret of ['35202-1234567-1', '3520212345671', '35202-7654321-3', '1234567']) {
+      expect(text).not.toContain(secret);
+    }
+  });
+
   it('masks short and empty values safely', () => {
     expect(maskEmail('')).toBe('');
     expect(maskEmail('a@b.co')).toBe('a•••@b.co');

@@ -1,4 +1,5 @@
 import { AFFILIATION_LABELS } from '../feeDisplay';
+import { displayCnic } from '../registration/cnic';
 import type { RegistrationRecord, SocialEntitlement } from '../registration/types';
 import { djNightGuestList, djNightGuests } from '../registration/djTickets';
 import { paymentReference } from '../registration/sender';
@@ -50,11 +51,19 @@ export function formatPktTimestamp(iso: string): string {
 const has = (competition: Competition | null, key: string) =>
   competition?.extraFields.some((field) => field.key === key) ?? false;
 
+/** Every teammate's CNIC as `name | CNIC`, in member order ("N/A" when none). */
+const memberCnicsColumn: CsvColumn<RegistrationRecord> = {
+  header: 'Member CNICs (name | CNIC)',
+  value: (r) => r.team?.members.map((m) => `${m.name} | ${displayCnic(m.cnic)}`).join('; ') ?? '',
+};
+
 /**
- * Columns for an export. Each competition list includes only the fields that
- * competition collects. Payment screenshots, pitch files and CNICs are never
- * exported; payments are identified by sender details with the account masked
- * (or the transaction ID on legacy records).
+ * Columns for an export (super admin only: viewers cannot export). Each
+ * competition list includes only the fields that competition collects. Full
+ * CNICs are included for identity checks at the event, written as
+ * `12345-1234567-1` so spreadsheets keep them as text. Payment screenshots and
+ * pitch files are never exported; payments are identified by sender details
+ * with the account masked (or the transaction ID on legacy records).
  */
 export function exportColumns(competition: Competition | null): CsvColumn<RegistrationRecord>[] {
   const columns: CsvColumn<RegistrationRecord>[] = [
@@ -72,6 +81,7 @@ export function exportColumns(competition: Competition | null): CsvColumn<Regist
     { header: 'Department / program', value: (r) => r.participant.department },
     { header: 'Semester', value: (r) => r.participant.semester },
     { header: 'Enrollment number', value: (r) => r.participant.enrollmentNumber },
+    { header: 'CNIC', value: (r) => displayCnic(r.participant.cnic) },
   ];
 
   if (competition === null) {
@@ -81,6 +91,7 @@ export function exportColumns(competition: Competition | null): CsvColumn<Regist
         value: (r) => (r.mode === 'social_only' ? 'DJ Night ticket only' : 'Competition entry'),
       },
       { header: 'Competition', value: (r) => r.competitionId ?? '' },
+      memberCnicsColumn,
     );
   }
 
@@ -100,6 +111,7 @@ export function exportColumns(competition: Competition | null): CsvColumn<Regist
         value: (r) =>
           r.team?.members.map((m) => `${m.name} | ${m.phone} | ${m.university}`).join('; ') ?? '',
       },
+      memberCnicsColumn,
     );
     if (pubg) {
       columns.push(
@@ -155,7 +167,7 @@ export function exportColumns(competition: Competition | null): CsvColumn<Regist
     { header: 'Discount code', value: (r) => r.quote.discount?.code ?? '' },
     { header: 'Discount (PKR)', value: (r) => r.quote.discount?.discount ?? 0 },
     { header: 'Amount due (PKR)', value: (r) => r.quote.total },
-    // Sender name and transaction ID (admin-only export); never CNICs.
+    // Sender name and transaction ID (admin-only export).
     { header: 'Paid from', value: (r) => paymentReference(r.payment) },
   );
   return columns;
@@ -172,7 +184,7 @@ const DJ_KIND_LABELS = { included: 'Included', addon: 'Add-on', standalone: 'DJ 
 
 /**
  * The DJ Night guest list: one row per admitted person, without duplicates,
- * from confirmed (payment-verified) registrations only. No CNICs.
+ * from confirmed (payment-verified) registrations only, with each guest's CNIC.
  */
 export function exportDjNightGuestsCsv(records: RegistrationRecord[]): {
   csv: string;
@@ -184,6 +196,7 @@ export function exportDjNightGuestsCsv(records: RegistrationRecord[]): {
       { header: 'Name', value: (g) => g.name },
       { header: 'Email', value: (g) => g.email },
       { header: 'WhatsApp', value: (g) => g.phone },
+      { header: 'CNIC', value: (g) => displayCnic(g.cnic) },
       { header: 'Role', value: (g) => (g.role === 'registrant' ? 'Registrant' : 'Team member') },
       { header: 'Ticket', value: (g) => DJ_KIND_LABELS[g.ticket] },
       { header: 'Registration ID', value: (g) => g.registrationId },

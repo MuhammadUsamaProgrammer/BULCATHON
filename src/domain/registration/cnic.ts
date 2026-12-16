@@ -33,6 +33,20 @@ export function maskCnic(raw: string): string {
   return `•••••-••••${digits.slice(9, 12)}-${digits.slice(12)}`;
 }
 
+/**
+ * A CNIC as organizers see it. A full stored CNIC (super admin) is shown in
+ * full in the card layout `12345-1234567-1`; a value the server already masked
+ * (read-only viewers) is shown as received; an empty one is "N/A". The dashed
+ * text also keeps spreadsheets from turning it into a number.
+ */
+export function displayCnic(raw: string | null | undefined): string {
+  const value = (raw ?? '').trim();
+  if (!value) return 'N/A';
+  if (value.includes('•')) return value;
+  const digits = normalizeCnic(value);
+  return digits ? formatCnic(digits) : value;
+}
+
 export function isSyntheticCnic(digits: string): boolean {
   return digits.startsWith(SYNTHETIC_CNIC_PREFIX);
 }

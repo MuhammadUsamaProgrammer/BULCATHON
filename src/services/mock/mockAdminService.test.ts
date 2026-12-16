@@ -333,7 +333,8 @@ describe('mock admin coupons', () => {
       DEMO_REGISTRATIONS.filter((r) => r.socialEntitlement !== 'none' && r.status === 'confirmed')
         .length,
     );
-    expect(result.data.csv).not.toMatch(/cnic/i);
+    // Super admin export: each guest's CNIC is a column (viewers cannot export).
+    expect(result.data.csv.split('\r\n')[0]).toContain(',CNIC,');
   });
 });
 

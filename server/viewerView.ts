@@ -115,6 +115,7 @@ export function guestList(records: RegistrationRecord[], masked: boolean): Guest
         ...guest,
         email: maskEmail(guest.email),
         phone: maskPhone(guest.phone),
+        cnic: guest.cnic ? maskCnic(guest.cnic) : '',
       }))
     : list;
 }

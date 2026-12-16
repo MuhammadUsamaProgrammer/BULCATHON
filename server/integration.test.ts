@@ -855,6 +855,31 @@ describe.skipIf(!EMULATOR || !AUTH_EMULATOR)('live API (emulators)', () => {
       expect((await adminGet('/api/admin/dj-night-guests', token)).status).toBe(200);
     });
 
+    it('gives guest CNICs in full to the super admin and masked to viewers', async () => {
+      const { token } = await viewer();
+      const id = await seed();
+      await db
+        .doc(`registrations/${id}`)
+        .update({ status: 'confirmed', socialEntitlement: 'addon' });
+      interface Guest {
+        registrationId: string;
+        role: string;
+        cnic: string;
+      }
+      const leader = (guests: Guest[]) =>
+        guests.find((g) => g.registrationId === id && g.role === 'registrant');
+      const full = await json<Guest[]>(await adminGet('/api/admin/dj-night-guests'));
+      expect(leader(full)?.cnic).toBe('3520212345670');
+      const masked = await adminGet('/api/admin/dj-night-guests', token);
+      expect(masked.headers.get('cache-control')).toBe('no-store');
+      const guests = await json<Guest[]>(masked);
+      expect(leader(guests)?.cnic).toBe('•••••-••••567-0');
+      const text = JSON.stringify(guests);
+      for (const secret of ['3520212345670', '35202-1234567-0']) {
+        expect(text).not.toContain(secret);
+      }
+    });
+
     it('refuses every change, screenshot, coupon, setting, diagnostic and account call', async () => {
       const { token } = await viewer();
       const id = await seed();

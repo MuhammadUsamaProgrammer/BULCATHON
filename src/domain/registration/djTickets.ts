@@ -14,6 +14,8 @@ export interface DjNightGuest {
   name: string;
   email: string;
   phone: string;
+  /** As stored ('' when none was collected); viewers receive it masked. */
+  cnic: string;
   role: 'registrant' | 'team member';
   ticket: DjTicketKind;
 }
@@ -91,6 +93,7 @@ export function djNightGuests(record: RegistrationRecord): DjNightGuest[] {
       name: record.participant.fullName,
       email: record.participant.email,
       phone: record.participant.phone,
+      cnic: record.participant.cnic ?? '',
       role: 'registrant',
       ticket: own,
     });
@@ -104,6 +107,7 @@ export function djNightGuests(record: RegistrationRecord): DjNightGuest[] {
       name: member.name,
       email: member.email,
       phone: member.phone,
+      cnic: member.cnic ?? '',
       role: 'team member',
       ticket: memberTicket,
     });
